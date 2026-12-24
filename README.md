@@ -30,7 +30,7 @@ HDMI, antena y cable en una sola lista. Mientras ves algo, la tecla Menú abre v
 <table><tr><td width="50%"><img src="docs/tomas/fuentes.jpg" alt="Fuentes"><br><sub>Fuentes</sub></td><td width="50%"><img src="docs/tomas/panel.jpg" alt="Panel rápido"><br><sub>Panel rápido</sub></td></tr></table>
 
 ### Cuatro estilos
-Tarjetas, Muelle, Tira y Panel. Cada uno cambia el inicio y las pantallas interiores, y se combina con tres juegos de iconos, lo elegido de vidrio o de color, iconos con bandeja o sueltos, vidrio de transparente a muy borroso y la hora, el clima y las apps donde prefieras.
+Tarjetas, Muelle, Tira y Panel. Cada uno cambia el inicio y las pantallas interiores, y se combina con tres juegos de iconos, lo elegido con la forma de cada estilo, de vidrio o de color, iconos con bandeja o sueltos, vidrio de transparente a muy borroso y la hora, el clima y las apps donde prefieras.
 
 <table><tr><td width="50%"><img src="docs/estilos/0.jpg" alt="Estilo Tarjetas"><br><sub>Tarjetas</sub></td><td width="50%"><img src="docs/estilos/1.jpg" alt="Estilo Muelle"><br><sub>Muelle</sub></td></tr><tr><td><img src="docs/estilos/2.jpg" alt="Estilo Tira"><br><sub>Tira</sub></td><td><img src="docs/estilos/3.jpg" alt="Estilo Panel"><br><sub>Panel</sub></td></tr></table>
 
