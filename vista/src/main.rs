@@ -122,10 +122,6 @@ fn main() {
                 d.viendo = j;
                 u.ve(p);
             }
-            if j == 9 {
-                u.tecla(Menu, d);
-                u.tecla(Abajo, d);
-            }
             u.pintar(&mut l, &f, d);
             let mut o = std::fs::File::create(format!("{n}.ppm")).unwrap();
             o.write_all(b"P6 1280 720 255\n").unwrap();
@@ -152,14 +148,20 @@ fn main() {
         d.barra = true;
         d.canal = "Unsion TV".into();
         pi("e3", P::Toca, 1, &mut d);
-        pi("e4", P::Toca, 9, &mut d);
         d.pos = 5;
         d.lugar = "Ecuador".into();
         d.resto = "1080p".into();
         d.canal = "Real Madrid TV".into();
         d.lugar = "Deportes".into();
         d.salto = true;
+        d.num = 7;
         pi("e5", P::Toca, 1, &mut d);
+        d.arch = ["Oromar TV", "Telerama", "Unsion TV", "UTN Canal"].iter().map(|n| Arch { n: format!("{n}\t1080p"), t: 2 }).collect();
+        d.canal = "Unsion TV".into();
+        d.lugar = "Ecuador".into();
+        d.resto = "1080p".into();
+        d.salto = false;
+        pi("e6", P::Toca, 2, &mut d);
         d.salto = false;
         d.cat = 0;
         d.arch = ar;
@@ -176,22 +178,6 @@ fn main() {
             .map(|n| Arch { n: (*n).into(), t: 1 })
             .collect();
         g("d2", &a5, 2, true, 1, &e);
-        // Inicio → menú lateral → Fuentes → Canales, como se hace con el control
-        let ca = [Izq, Abajo, Ok, Abajo, Abajo, Abajo, Abajo, Ok, Abajo];
-        e.cat = ui::PAISES;
-        e.arch = ["Deportes\t9 canales", "Ecuador\t2 canales", "Argentina\t4 canales", "Costa Rica\t7 canales"]
-            .iter()
-            .map(|n| Arch { n: (*n).into(), t: 0 })
-            .collect();
-        g("e1", &ca, 2, false, 1, &e);
-        e.cat = ui::CANALES;
-        e.pais = "Ecuador".into();
-        e.arch = ["MakroDigital Television\t720p", "Unsion TV\t1080p"]
-            .iter()
-            .map(|n| Arch { n: (*n).into(), t: 2 })
-            .collect();
-        g("e2", &ca, 2, false, 0, &e);
-        e.barra = true;
     }
     for (n, ap, b) in [("todas1", vec![0, 1, 2, 3, 4, 5, 6], 0usize), ("todas2", vec![6, 7, 1, 0], 3)] {
         let mut u = Ui::new();
@@ -288,7 +274,7 @@ fn main() {
             o.write_all(&l.b.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect::<Vec<_>>())
                 .unwrap()
         };
-        let e = Vivo { cat: ui::PAISES, ..Default::default() };
+        let e = Vivo { cat: ui::CANALES, ..Default::default() };
         let f = fo(4);
         let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
         let mut u = Ui::new();
@@ -337,16 +323,91 @@ fn main() {
     }
     // la lista propia se junta con la de la TV
     {
-        let t = ui::junta("@Todo el mundo\nA\tPerú\thttp://a/@x\n@Perú\nA\t720p\thttp://a/@x\n", "Perú\tM\thttp://m\nCuba\tC\thttp://c\n");
+        let t = ui::junta(
+            "@Todo el mundo\nA\tPerú\thttp://a/@x\n@Anime\nB\tPerú\thttp://b\n@Perú\nA\t720p\thttp://a/@x\n",
+            "Perú\tM\thttp://m\nCuba\tC\thttp://c\n",
+        );
         let (mut e, mut v) = (Vivo::default(), Vec::new());
-        ui::paises(&t, &mut e);
-        let n: Vec<_> = e.arch.iter().map(|a| a.n.as_str()).collect();
-        assert_eq!(n, ["Todo el mundo\t1 canal", "Mis canales\t2 canales", "Añadir un canal\tcon su dirección", "Perú\t2 canales", "Cuba\t1 canal"]);
-        ui::canales(&t, &mut e, &mut v, 3);
+        ui::apunta(&t, &mut e);
+        let n: Vec<_> = e.grupos.iter().map(|a| (a.0.as_str(), a.1)).collect();
+        assert_eq!(n, [("Todo el mundo", 1), ("Anime", 1), ("Mis canales", 2), ("Añadir un canal", 0), ("Perú", 2), ("Cuba", 1)]);
+        ui::canales(&t, &mut e, &mut v, 4);
         assert_eq!(v, ["http://m", "http://a/@x"]);
-        assert_eq!((ui::otro_grupo(&t, 1, true), ui::otro_grupo(&t, 3, false), ui::otro_grupo(&t, 4, true)), (3, 1, 0));
-        ui::paises(&ui::junta("", ""), &mut e);
-        assert_eq!(e.arch.len(), 1)
+        assert_eq!((ui::otro_grupo(&t, 2, true), ui::otro_grupo(&t, 4, false), ui::otro_grupo(&t, 5, true)), (4, 2, 0));
+        ui::apunta(&ui::junta("", ""), &mut e);
+        assert_eq!(e.grupos.len(), 1)
+    }
+    // lista de canales: tomas, y teclas al azar con el menú de fondo y encima de un canal
+    {
+        let t = ui::junta(&std::fs::read_to_string("../tv/canales").unwrap(), "Ecuador\tMi canal\thttp://m\n");
+        let f = fo(4);
+        let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
+        let (mut u, mut v) = (Ui::new(), Vec::new());
+        u.nfondos = 17;
+        let mut e = Vivo { v: d.v, hora: Some((20, 45)), ..Default::default() };
+        let guarda = |n: &str, l: &gfx::Lienzo| {
+            let mut o = std::fs::File::create(format!("{n}.ppm")).unwrap();
+            o.write_all(b"P6 1280 720 255\n").unwrap();
+            o.write_all(
+                &l.b.iter()
+                    .flat_map(|c| if *c == 0 { [70, 110, 90] } else { [(c >> 16) as u8, (c >> 8) as u8, *c as u8] })
+                    .collect::<Vec<_>>(),
+            )
+            .unwrap()
+        };
+        u.p = P::Usb;
+        ui::apunta(&t, &mut e);
+        ui::canales(&t, &mut e, &mut v, 0);
+        e.viendo = usize::MAX;
+        let mut z = 4242u32;
+        let guion = [Abajo, Abajo, Abajo, Der, Abajo, Ok, Menu, Izq, Abajo];
+        for i in 0..2500 {
+            z = z.wrapping_mul(1664525).wrapping_add(1013904223);
+            let al = [Arriba, Abajo, Abajo, Izq, Der, Der, Ok, Ok, Largo, Atras, Menu, CanalMas, CanalMenos][(z >> 16) as usize % 13];
+            let k = guion.get(i).copied().unwrap_or(al);
+            match u.tecla(k, &e) {
+                Pide::Ver(j) => {
+                    ui::canales(&t, &mut e, &mut v, j);
+                    e.viendo = v.iter().position(|x| *x == e.suena).unwrap_or(usize::MAX);
+                    if u.lado && e.viendo < v.len() {
+                        u.lf = e.viendo
+                    }
+                }
+                Pide::Abre(j) | Pide::Salta(j) => {
+                    e.viendo = j;
+                    ui::anota(&mut e);
+                    e.suena = v[j].clone();
+                    e.pos = 9;
+                    e.barra = true;
+                    u.lado = false;
+                    u.ve(P::Toca);
+                    u.todo()
+                }
+                _ => {}
+            }
+            if !matches!(u.p, P::Usb | P::Toca) || e.arch.is_empty() && u.col == 1 {
+                u = Ui::new();
+                u.nfondos = 17;
+                u.p = P::Usb;
+                ui::canales(&t, &mut e, &mut v, 0)
+            }
+            if u.p == P::Toca && !u.lado {
+                assert!(e.viendo < v.len(), "se perdió el canal en {i}")
+            }
+            u.ajustar(&e);
+            u.pintar(&mut l, &f, &e);
+            match i {
+                4 => guarda("e1", &l),
+                5 => guarda("e6", &l),
+                8 => guarda("e4", &l),
+                _ => {}
+            }
+            if i % 9 == 0 {
+                u.todo();
+                u.pintar(&mut m, &f, &e);
+                assert!(l.b == m.b, "lista distinta en {i} {k:?}")
+            }
+        }
     }
     // teclas al azar: nunca debe romperse ni pintar distinto por partes
     let mut u = Ui::new();

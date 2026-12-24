@@ -281,7 +281,8 @@ fn espera_libre(s: i32) {
 }
 fn abre_arch(base: &str, d: &mut Vivo, dires: &[String]) {
     if d.cat == CANALES {
-        anota(d)
+        anota(d);
+        d.suena = dires.get(d.viendo).cloned().unwrap_or_default()
     }
     let a = &d.arch[d.viendo];
     let canal = if d.cat == CANALES { dires.get(d.viendo) } else { None };
@@ -644,9 +645,8 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
     let mut casita = 0;
     let mut todo_usb: Vec<Arch> = Vec::new();
     let mut dires: Vec<String> = Vec::new();
-    let mut pais_f = 0;
+    let mut lis = String::new();
     let mut sigue: Option<usize> = None;
-    let mut suena = String::new();
     let mut prueba = 0;
     let mut quita: Option<usize> = None;
     let mut tquita = 0;
@@ -1258,38 +1258,41 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                     u.todo()
                 }
                 Pide::Canales => {
-                    // entra directo al último canal; si no hay, a los filtros
-                    let l = lista();
+                    // entra directo al último canal; si no hay, a la lista
+                    lis = lista();
                     let b = tv::leer(ULTIMO).unwrap_or_default();
                     let b = String::from_utf8_lossy(&b);
                     let mut n = b.lines();
                     let (g0, dir) = (n.next().unwrap_or(""), n.next().unwrap_or(""));
-                    paises(&l, &mut d);
-                    hito(c"canales, grupos", d.arch.len() as c_int);
-                    u.f = 0;
-                    pais_f = d.arch.iter().position(|a| a.n.split('\t').next() == Some(g0)).unwrap_or(0);
-                    if !dir.is_empty() {
-                        canales(&l, &mut d, &mut dires, pais_f);
-                        if let Some(j) = dires.iter().position(|x| x == dir) {
-                            u.f = j;
-                            sigue = Some(j)
-                        } else {
-                            paises(&l, &mut d)
-                        }
+                    apunta(&lis, &mut d);
+                    hito(c"canales, grupos", d.grupos.len() as c_int);
+                    d.viendo = usize::MAX;
+                    d.suena.clear();
+                    u.col = 0;
+                    u.lf = 0;
+                    u.gf = d.grupos.iter().position(|g| g.0 == g0).unwrap_or(0);
+                    canales(&lis, &mut d, &mut dires, u.gf);
+                    if let Some(j) = dires.iter().position(|x| x == dir) {
+                        sigue = Some(j)
                     }
                     u.todo()
                 }
-                Pide::Sube if d.cat == PAISES => {
+                Pide::Sube if d.cat == CANALES => {
                     d.cat = 0;
                     d.arch.clear();
+                    d.grupos = Vec::new();
+                    dires = Vec::new();
+                    lis = String::new();
                     u.atras()
                 }
-                Pide::Sube if d.cat == CANALES => {
-                    paises(&lista(), &mut d);
-                    u.f = pais_f.min(d.arch.len().saturating_sub(1));
-                    u.todo()
+                Pide::Ver(j) => {
+                    canales(&lis, &mut d, &mut dires, j);
+                    d.viendo = dires.iter().position(|x| *x == d.suena).unwrap_or(usize::MAX);
+                    if u.lado && d.viendo < dires.len() {
+                        u.lf = d.viendo
+                    }
                 }
-                Pide::Abre(j) if d.cat == PAISES && d.arch.get(j).map_or(false, |a| a.n.starts_with(ANADIR)) => u.anade(),
+                Pide::Anade => u.anade(),
                 Pide::Prueba => {
                     unlink(c"/tmp/prueba.fin".as_ptr());
                     let r = comillas(&u.nuevo.dir);
@@ -1304,15 +1307,14 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                     m.push_str(&format!("{}\t{n}\t{x}\n", PAIS[u.nuevo.pais % PAIS.len()]));
                     tv::guardar(PROPIOS, c"/OAD/indice/mios.n", m.as_bytes());
                     hito(c"canal propio guardado", m.lines().count() as c_int);
-                    let l = lista();
-                    paises(&l, &mut d);
-                    pais_f = d.arch.iter().position(|a| a.n.starts_with(MIOS)).unwrap_or(0);
-                    canales(&l, &mut d, &mut dires, pais_f);
+                    lis = lista();
+                    apunta(&lis, &mut d);
+                    u.gf = d.grupos.iter().position(|g| g.0 == MIOS).unwrap_or(0);
+                    canales(&lis, &mut d, &mut dires, u.gf);
                     prueba = 0;
-                    let i = dires.len().saturating_sub(1);
-                    u.vuelve_usb(i);
+                    u.vuelve_usb(0);
                     if !dires.is_empty() {
-                        sigue = Some(i)
+                        sigue = Some(dires.len() - 1)
                     }
                 }
                 // se pide dos veces, para no quitarlo sin querer
@@ -1326,24 +1328,17 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                         tv::guardar(PROPIOS, c"/OAD/indice/mios.n", v.as_bytes());
                         quita = None;
                         u.aviso = "Canal quitado";
-                        let l = lista();
-                        if v.is_empty() {
-                            paises(&l, &mut d);
-                            u.f = 0
-                        } else {
-                            canales(&l, &mut d, &mut dires, pais_f);
-                        }
+                        lis = lista();
+                        apunta(&lis, &mut d);
+                        u.gf = d.grupos.iter().position(|g| g.0 == MIOS).unwrap_or(0);
+                        u.col = !v.is_empty() as u8;
+                        u.lf = 0;
+                        canales(&lis, &mut d, &mut dires, u.gf)
                     } else {
                         quita = Some(j);
                         tquita = ms();
                         u.aviso = "Mantén OK otra vez para quitarlo"
                     }
-                    u.todo()
-                }
-                Pide::Abre(j) if d.cat == PAISES => {
-                    pais_f = j;
-                    canales(&lista(), &mut d, &mut dires, j);
-                    u.f = 0;
                     u.todo()
                 }
                 Pide::Sube if d.cat > 1 => {
@@ -1416,9 +1411,9 @@ hito(c"reproductor: sin entrada", t.entrada(34));
                         if d.cat == CANALES && d.viendo < d.arch.len() {
                             let mas = b == b'd';
                             if d.viendo == if mas { d.arch.len() - 1 } else { 0 } {
-                                let l = lista();
-                                pais_f = otro_grupo(&l, pais_f, mas);
-                                canales(&l, &mut d, &mut dires, pais_f);
+                                u.gs = otro_grupo(&lis, u.gs, mas);
+                                u.gf = u.gs;
+                                canales(&lis, &mut d, &mut dires, u.gs);
                                 d.viendo = usize::MAX;
                             }
                         }
@@ -1464,20 +1459,6 @@ hito(c"reproductor: sin entrada", t.entrada(34));
                     barra = ms().max(1);
                     u.lado = false;
                     u.todo()
-                }
-                Pide::Grupo(mas) => {
-                    let l = lista();
-                    if !l.is_empty() {
-                        // se recuerda qué suena, para marcarlo si también está en el otro grupo
-                        if let Some(x) = dires.get(d.viendo) {
-                            suena = x.clone()
-                        }
-                        pais_f = otro_grupo(&l, pais_f, mas);
-                        canales(&l, &mut d, &mut dires, pais_f);
-                        d.viendo = dires.iter().position(|x| *x == suena).unwrap_or(usize::MAX);
-                        u.lf = if d.viendo < dires.len() { d.viendo } else { 0 };
-                        u.todo()
-                    }
                 }
                 Pide::Fabrica => {
                     if habla {
@@ -1691,6 +1672,9 @@ hito(c"reproductor: sin entrada", t.entrada(34));
         }
         if let Some(j) = sigue.take() {
             d.viendo = j;
+            u.gs = u.gf;
+            u.lf = j;
+            u.col = 1;
             hito(c"sigo en el ultimo canal", j as c_int);
             espera_libre(suelta);
 suelta = 0;
@@ -1708,7 +1692,7 @@ hito(c"reproductor: sin entrada", t.entrada(34));
             u.ve(P::Toca)
         }
         // se recuerda solo un canal que de verdad se vio 10 s
-        if toco && d.cat == CANALES && d.pos >= 10 && visto != d.viendo.wrapping_add(1) {
+        if toco && !u.lado && d.cat == CANALES && d.pos >= 10 && visto != d.viendo.wrapping_add(1) {
             visto = d.viendo.wrapping_add(1);
             if let Some(x) = dires.get(d.viendo) {
                 tv::guardar(ULTIMO, c"/OAD/indice/canal.n", format!("{}\n{x}\n", d.pais).as_bytes());
@@ -1869,7 +1853,7 @@ hito(c"reproductor: sin entrada", t.entrada(34));
             }
             if us != d.usb {
                 hito(c"usb", d.usb);
-                if matches!(u.p, P::Usb | P::Foto) && foto_t == 0 && d.cat < PAISES {
+                if matches!(u.p, P::Usb | P::Foto) && foto_t == 0 && d.cat < CANALES {
                     if u.p == P::Foto {
                         u.vuelve_usb(0)
                     }

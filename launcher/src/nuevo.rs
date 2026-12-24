@@ -25,7 +25,7 @@ pub const PAIS: [&str; 24] = [
     "Uruguay",
     "Venezuela",
     "Deportes",
-    "Cine y series",
+    "Películas y series",
     "Otros",
 ];
 const LETRAS: [&str; 4] = ["1234567890", "qwertyuiop", "asdfghjkl-", "zxcvbnm._/"];

@@ -50,13 +50,14 @@ pub enum Pide {
     Archivos,
     Canales,
     Abre(usize),
-    /// Desde la lista lateral: pasa a ese canal, o al grupo anterior o siguiente.
+    /// De la lista de canales: pasar a ese canal, mirar un grupo, añadir uno propio.
     Salta(usize),
     /// Del asistente para añadir un canal, y quitar uno propio.
     Prueba,
     Guarda,
     Borra(usize),
-    Grupo(bool),
+    Ver(usize),
+    Anade,
     Sube,
     Toca(u8),
     Cierra,
@@ -67,7 +68,6 @@ pub struct Arch {
     pub n: String,
     pub t: u8,
 }
-pub const PAISES: u8 = 10;
 pub const CANALES: u8 = 11;
 /// Valores vivos de la TV; `i32::MIN` = la TV no respondió.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -119,12 +119,17 @@ pub struct Vivo {
     pub lugar: String,
     pub resto: String,
     pub salto: bool,
+    pub num: usize,
+    /// Dirección de lo que suena, para marcarlo en cualquier lista donde salga.
+    pub suena: String,
+    /// Temas y países, con cuántos canales trae cada uno. `arch` es lo que hay en el que se está mirando.
+    pub grupos: Vec<(String, usize)>,
     pub foto: Vec<u16>,
     pub pos: i32,
     pub dur: i32,
     pub pausa: bool,
     pub barra: bool,
-    /// 0 carpetas, 1 a 4 archivos por tipo, `PAISES` y `CANALES` canales de internet.
+    /// 0 carpetas, 1 a 4 archivos por tipo, `CANALES` canales de internet.
     pub cat: u8,
     pub pais: String,
     pub cuenta: [usize; 3],
@@ -238,6 +243,10 @@ pub struct Ui {
     /// Lista de canales abierta encima del canal, y por dónde va.
     pub lado: bool,
     pub lf: usize,
+    /// Lista de canales: columna (0 temas y países, 1 canales), grupo que se mira y grupo del canal que suena.
+    pub col: u8,
+    pub gf: usize,
+    pub gs: usize,
     pub nuevo: Nuevo,
     pub cambio: bool,
     pub abre: Option<usize>,
@@ -246,6 +255,10 @@ pub struct Ui {
 pub const TODO_MUNDO: &str = "Todo el mundo";
 pub const MIOS: &str = "Mis canales";
 pub const ANADIR: &str = "Añadir un canal";
+/// Los grupos que no son países.
+const TEMAS: [&str; 9] = [
+    TODO_MUNDO, "Fútbol", "Deportes", "Películas y series", "Anime", "Infantil", "Documentales", "Música", "Noticias",
+];
 /// Lista de canales: una línea «@Grupo» (un filtro o un país) y debajo, uno por línea, «nombre TAB detalle TAB dirección».
 fn grupos(t: &str) -> impl Iterator<Item = &str> {
     t.strip_prefix('@').unwrap_or("").split("\n@").filter(|g| !g.is_empty())
@@ -273,8 +286,10 @@ pub fn junta(t: &str, mios: &str) -> String {
     let mut primero = true;
     for g in grupos(t) {
         let (n, r) = g.split_once('\n').unwrap_or((g, ""));
-        if primero && n != TODO_MUNDO {
-            medio(&mut o)
+        // lo propio va detrás de los temas y delante de los países
+        if primero && !TEMAS.contains(&n) {
+            medio(&mut o);
+            primero = false
         }
         o.push_str(&format!("@{n}\n"));
         for (p, m, u) in v.iter().filter(|x| x.0 == n) {
@@ -285,10 +300,6 @@ pub fn junta(t: &str, mios: &str) -> String {
         if !r.is_empty() && !r.ends_with('\n') {
             o.push('\n')
         }
-        if primero && n == TODO_MUNDO {
-            medio(&mut o)
-        }
-        primero = false
     }
     if primero {
         medio(&mut o)
@@ -318,17 +329,16 @@ pub fn otro_grupo(t: &str, j: usize, mas: bool) -> usize {
     }
     i
 }
-pub fn paises(t: &str, d: &mut Vivo) {
-    d.cat = PAISES;
+/// Anota en `d` qué grupos hay.
+pub fn apunta(t: &str, d: &mut Vivo) {
+    d.cat = CANALES;
     d.dir.clear();
-    d.arch.clear();
-    for g in grupos(t) {
-        let mut l = g.lines();
-        let n = l.next().unwrap_or("");
-        let c = l.filter(|x| !x.is_empty()).count();
-        let q = if n == ANADIR { "con su dirección".into() } else { format!("{c} {}", if c == 1 { "canal" } else { "canales" }) };
-        d.arch.push(Arch { n: format!("{n}\t{q}"), t: 0 })
-    }
+    d.grupos = grupos(t)
+        .map(|g| {
+            let mut l = g.lines();
+            (l.next().unwrap_or("").into(), l.filter(|x| !x.is_empty()).count())
+        })
+        .collect()
 }
 /// Abre el grupo `j`: los nombres van a la pantalla y las direcciones a `dires`, en el mismo orden.
 pub fn canales(t: &str, d: &mut Vivo, dires: &mut Vec<String>, j: usize) {
@@ -354,12 +364,13 @@ pub fn anota(d: &mut Vivo) {
     let (n, lugar, resto): (String, String, String) = (n.into(), lugar.into(), resto.into());
     d.salto = !d.lugar.is_empty() && d.lugar != lugar;
     d.canal = n;
+    d.num = d.viendo + 1;
     d.lugar = lugar;
     d.resto = resto
 }
 /// Parte de la pantalla que ocupa la barra del reproductor o el aviso del canal.
 pub fn zona(d: &Vivo) -> R {
-    if d.cat == CANALES { (0, 28, 1280, 108) } else { (100, 500, 1180, 700) }
+    if d.cat == CANALES { (0, 28, 1280, 180) } else { (100, 500, 1180, 700) }
 }
 fn modos(v: V) -> &'static [&'static str] {
     match v {
@@ -453,6 +464,9 @@ impl Ui {
         Ui {
             lado: false,
             lf: 0,
+            col: 0,
+            gf: 0,
+            gs: 0,
             nuevo: Nuevo::new(),
             p: P::Inicio,
             f: 0,
@@ -745,29 +759,7 @@ impl Ui {
                     }
                 })
                 .collect(),
-            // el nombre trae detrás de un tabulador la cuenta o la calidad
-            P::Usb if d.cat >= PAISES => d
-                .arch
-                .iter()
-                .enumerate()
-                .map(|(j, a)| {
-                    let (n, c) = a.n.split_once('\t').unwrap_or((&a.n, ""));
-                    Fila {
-                        i: match (d.cat, n) {
-                            (CANALES, _) | (_, TODO_MUNDO) => ic::TV,
-                            (_, "Deportes") => ic::ESTRELLA,
-                            (_, "Noticias") => ic::INFO,
-                            (_, "Música") => ic::SONIDO,
-                            (_, "Cine y series") => ic::CINE,
-                            _ => ic::WEB,
-                        },
-                        n: n.into(),
-                        d: c.into(),
-                        niv: None,
-                        ac: Ac::Abre(j),
-                    }
-                })
-                .collect(),
+            P::Usb if d.cat == CANALES => Vec::new(),
             P::Usb if d.cat > 1 => d
                 .arch
                 .iter()
@@ -892,10 +884,53 @@ impl Ui {
         self.nuevo = Nuevo::new();
         self.ir(P::Nuevo)
     }
-    fn baja_lado(&mut self, f: usize) -> Pide {
-        self.lf = f;
-        self.sucio.push((24, 24, 64 + PW, 696));
+    /// Teclas de la lista de canales; es la misma con el menú de fondo que encima del canal.
+    fn tecla_canales(&mut self, k: K, d: &Vivo) -> Pide {
+        let (n, g) = (d.arch.len(), d.grupos.len());
+        let anadir = d.grupos.get(self.gf).map_or(false, |x| x.0 == ANADIR);
+        match (k, self.col) {
+            (K::Arriba | K::Abajo, 0) if g > 0 => {
+                self.gf = (self.gf + if k == K::Abajo { 1 } else { g - 1 }) % g;
+                self.lf = 0;
+                self.sucio.push(self.marco().0);
+                return Pide::Ver(self.gf);
+            }
+            (K::Der | K::Ok, 0) if n > 0 => self.col = 1,
+            (K::Ok, 0) if anadir && !self.lado => return Pide::Anade,
+            (K::Izq, 0) if !self.lado => {
+                self.a_riel();
+                return Pide::Nada;
+            }
+            (K::Arriba, 1) if n > 0 => self.lf = (self.lf + n - 1) % n,
+            (K::Abajo, 1) if n > 0 => self.lf = (self.lf + 1) % n,
+            // con la lista abierta, CH+ y CH− saltan de diez en diez
+            (K::CanalMas, _) if n > 0 => self.lf = (self.lf + 10).min(n - 1),
+            (K::CanalMenos, _) => self.lf = self.lf.saturating_sub(10),
+            (K::Largo, 1) if d.pais == MIOS && !self.lado => return Pide::Borra(self.lf),
+            (K::Ok | K::Largo, 1) if self.lf < n => {
+                self.gs = self.gf;
+                return if self.lado { Pide::Salta(self.lf) } else { Pide::Abre(self.lf) };
+            }
+            (K::Izq | K::Atras, 1) => self.col = 0,
+            (K::Menu | K::Atras, _) if self.lado => {
+                // se cierra sin elegir: vuelve la lista del canal que suena, que es la que siguen CH+ y CH−
+                self.lado = false;
+                self.todo();
+                if self.gf != self.gs {
+                    self.gf = self.gs;
+                    return Pide::Ver(self.gs);
+                }
+                return Pide::Nada;
+            }
+            (K::Atras, _) => return Pide::Sube,
+            _ => return Pide::Nada,
+        }
+        self.sucio.push(self.marco().0);
         Pide::Nada
+    }
+    /// Sitio de la lista de canales, y el ancho de sus dos columnas.
+    fn marco(&self) -> (R, i32, i32) {
+        if self.lado { ((24, 24, 896, 696), 352, 500) } else { ((150, 112, 1256, 700), 350, 736) }
     }
     pub fn ve(&mut self, p: P) {
         self.lado = false;
@@ -970,31 +1005,14 @@ impl Ui {
                     }
                 };
             }
-            P::Usb if k == K::Largo && !self.riel && d.cat == CANALES && d.pais == MIOS => {
-                return Pide::Borra(self.f)
-            }
-            P::Toca if d.cat == CANALES && self.lado => {
-                let n = d.arch.len();
-                return match k {
-                    K::Arriba if n > 0 => self.baja_lado((self.lf + n - 1) % n),
-                    K::Abajo if n > 0 => self.baja_lado((self.lf + 1) % n),
-                    K::Izq => Pide::Grupo(false),
-                    K::Der => Pide::Grupo(true),
-                    K::Ok if self.lf < n => Pide::Salta(self.lf),
-                    K::CanalMas => Pide::Toca(b'd'),
-                    K::CanalMenos => Pide::Toca(b'a'),
-                    K::Menu | K::Atras => {
-                        self.lado = false;
-                        self.todo();
-                        Pide::Nada
-                    }
-                    _ => Pide::Nada,
-                };
-            }
+            P::Usb if d.cat == CANALES && !self.riel && k != K::Menu => return self.tecla_canales(k, d),
+            P::Toca if d.cat == CANALES && self.lado => return self.tecla_canales(k, d),
+            // en un canal las flechas no cambian nada: para eso están CH+ y CH−
             P::Toca if d.cat == CANALES => {
                 return match k {
                     K::Menu | K::Ok => {
                         self.lado = true;
+                        self.col = 1;
                         self.lf = if d.viendo < d.arch.len() { d.viendo } else { 0 };
                         self.todo();
                         Pide::Nada
@@ -1002,7 +1020,9 @@ impl Ui {
                     K::CanalMas => Pide::Toca(b'd'),
                     K::CanalMenos => Pide::Toca(b'a'),
                     K::Atras => {
-                        self.vuelve_usb(if d.viendo < d.arch.len() { d.viendo } else { 0 });
+                        self.col = 1;
+                        self.lf = if d.viendo < d.arch.len() { d.viendo } else { 0 };
+                        self.vuelve_usb(0);
                         Pide::Nada
                     }
                     _ => Pide::Toca(0),
@@ -1372,38 +1392,111 @@ impl Ui {
         }
         l.texto(F26, PX + 16, 668, "Menú o Atrás: seguir viendo", t.sub);
     }
-    /// Lista de canales encima del canal que se ve: el resto de la pantalla queda transparente.
-    fn dib_lado(&self, l: &mut Lienzo, d: &Vivo, ac: u32, t: &Tono) {
-        const CABEN: usize = 9;
-        l.redondo(24, 24, PW + 40, 672, 28, t.caja, true);
-        l.texto_en(F40, PX + 16, 84, 330, &d.pais, t.tinta);
-        l.derecha(F26, PX + PW - 16, 82, &format!("{} de {}", self.lf + 1, d.arch.len()), t.sub);
-        let ini = self.lf.saturating_sub(CABEN / 2).min(d.arch.len().saturating_sub(CABEN));
-        for (i, a) in d.arch.iter().enumerate().skip(ini).take(CABEN) {
-            let y = PY + (i - ini) as i32 * PH;
-            let s = i == self.lf;
-            if s {
-                l.redondo(PX, y, PW, PH - 6, 18, ac, true)
+    /// Lista de canales: temas y países a la izquierda, canales a la derecha.
+    fn dib_vivo(&self, l: &mut Lienzo, d: &Vivo, ac: u32, t: &Tono) {
+        const AL: i32 = 50;
+        let ((x, y, x1, y1), wi, wd) = self.marco();
+        l.redondo(x, y, x1 - x, y1 - y, 28, t.caja, true);
+        if d.grupos.len() < 2 {
+            l.texto(F30, x + 32, y + 60, "Falta la lista de canales", t.tinta);
+            return;
+        }
+        let raya = mezcla(t.caja, t.sub, 50) & 0xffffff;
+        // izquierda: los títulos ocupan su propio renglón
+        let corte = d.grupos.iter().position(|g| g.0 == ANADIR).map_or(0, |i| i + 1);
+        let mut v: Vec<(Option<usize>, &str)> = Vec::with_capacity(d.grupos.len() + 2);
+        for (i, g) in d.grupos.iter().enumerate() {
+            if i == 0 {
+                v.push((None, "TEMAS"))
             }
-            let c = if s { SOBRE } else if i == d.viendo { ac } else { t.tinta };
-            l.icono(ic::TV, 0, PX + 14, y + 6, c);
-            l.texto_en(F30, PX + 70, y + 37, PW - 90, a.n.split('\t').next().unwrap_or(""), c);
+            if i == corte {
+                v.push((None, "PAÍSES"))
+            }
+            v.push((Some(i), &g.0))
         }
-        l.texto(F26, PX + 16, 668, "Izquierda y derecha: otro grupo", t.sub);
+        let caben = ((y1 - y - 28) / AL) as usize;
+        let aqui = v.iter().position(|r| r.0 == Some(self.gf)).unwrap_or(0);
+        let ini = if aqui + 1 < caben { 0 } else { (aqui - caben / 2).min(v.len().saturating_sub(caben)) };
+        for (k, (i, n)) in v.iter().enumerate().skip(ini).take(caben) {
+            let ry = y + 14 + (k - ini) as i32 * AL;
+            let Some(i) = *i else {
+                l.texto(F26, x + 30, ry + 36, n, ac);
+                continue;
+            };
+            let (s, foco) = (i == self.gf, self.col == 0 && !self.riel);
+            if s {
+                l.redondo(x + 14, ry, wi - 14, AL - 4, 16, if foco { ac } else { raya }, true)
+            }
+            let c = if s && foco { SOBRE } else { t.tinta };
+            let q = d.grupos[i].1;
+            let cu = if q > 0 { format!("{q}") } else { "+".into() };
+            l.texto_en(F30, x + 30, ry + 34, wi - 110, n, c);
+            l.derecha(F26, x + wi - 16, ry + 33, &cu, if s && foco { SOBRE } else { t.sub });
+        }
+        let dx = x + wi + 14;
+        l.rect(dx - 7, y + 24, 2, y1 - y - 48, raya);
+        // derecha
+        let q = d.arch.len();
+        l.texto_en(F40, dx + 16, y + 54, wd - 200, d.grupos.get(self.gf).map_or("", |g| &g.0), t.tinta);
+        if q == 0 {
+            l.texto(F30, dx + 16, y + 118, "Pulsa OK: dirección, nombre y país", t.sub);
+            return;
+        }
+        l.derecha(F26, x1 - 28, y + 52, &format!("{} de {q}", self.lf.min(q - 1) + 1), t.sub);
+        let ry0 = y + 76;
+        let caben = ((y1 - ry0 - 12) / AL) as usize;
+        let ini = self.lf.saturating_sub(caben / 2).min(q.saturating_sub(caben));
+        for (i, a) in d.arch.iter().enumerate().skip(ini).take(caben) {
+            let ry = ry0 + (i - ini) as i32 * AL;
+            let s = i == self.lf && self.col == 1 && !self.riel;
+            if s {
+                l.redondo(dx, ry, wd - 14 + 6, AL - 4, 16, ac, true)
+            }
+            let suena = self.lado && i == d.viendo;
+            let (n, r) = a.n.split_once('\t').unwrap_or((&a.n, ""));
+            let (c, u) = if s { (SOBRE, SOBRE) } else if suena { (ac, ac) } else { (t.tinta, t.sub) };
+            l.derecha(F26, dx + 62, ry + 33, &format!("{}", i + 1), u);
+            let r = if suena { "Viendo" } else { r };
+            let ar = ancho(F26, r).min(230);
+            l.texto_en(F30, dx + 78, ry + 34, wd - 120 - ar, n, c);
+            l.texto_en(F26, dx + wd - 24 - ar, ry + 33, 230, r, u);
+        }
     }
-    /// Qué canal es, al cambiar: pequeño, arriba, y se va solo. Si se pasó a otro país o filtro, ese nombre va en color.
+    /// Qué canal es, al cambiar: número, nombre y país, y los vecinos de CH+ y CH-. Arriba a la izquierda, y se va solo.
+    /// Si se pasó a otro país o filtro, ese nombre va en color.
     fn dib_aviso(&self, l: &mut Lienzo, d: &Vivo, ac: u32) {
-        let abre = if d.pos == 0 { "Abriendo…" } else { "" };
-        let c = if abre.is_empty() { 0 } else { ancho(F26, abre) + 18 };
-        let (a, b) = (ancho(F30, &d.lugar) + 44, ancho(F30, &d.canal).min(560) + 44);
-        let x = 640 - (a + b + c) / 2;
-        l.redondo(x, 36, a + b + c, 60, 30, 0x14121a, true);
-        if d.salto {
-            l.redondo(x + 5, 41, a - 10, 50, 25, ac, true)
+        const F: (u32, u32, u32) = (0x14121a, 0x26222f, 0xa7a1b5);
+        let n = d.arch.len();
+        let num = format!("{}", d.num);
+        let cifra = if num.len() > 3 { F40 } else { F64 };
+        let caja = (ancho(cifra, &num) + 44).max(112);
+        let resto = if d.pos == 0 { "Abriendo…" } else { d.resto.as_str() };
+        let chapa = ancho(F26, &d.lugar) + 32;
+        let medio = ancho(F40, &d.canal).min(480).max(chapa + 16 + ancho(F26, resto));
+        let vecino = |k: usize| d.arch.get(k).map_or("", |a| a.n.split('\t').next().unwrap_or(""));
+        let hay = n > 2 && d.viendo < n;
+        let (mas, menos) = (vecino((d.viendo.min(n) + 1) % n.max(1)), vecino((d.viendo.min(n) + n.max(1) - 1) % n.max(1)));
+        let lado = if hay { ancho(F26, mas).max(ancho(F26, menos)).min(260) + 118 } else { 0 };
+        let (x, y) = (48, 40);
+        l.redondo(x, y, caja + medio + 60 + lado, 128, 30, F.0, true);
+        // el número, en el color del menú
+        l.redondo(x + 8, y + 8, caja, 112, 24, ac, true);
+        let base = y + 64 + alto(cifra) / 2;
+        l.texto(cifra, x + 8 + (caja - ancho(cifra, &num)) / 2, base, &num, SOBRE);
+        let tx = x + caja + 32;
+        l.texto_en(F40, tx, y + 56, 480, &d.canal, 0xffffff);
+        l.redondo(tx, y + 74, chapa, 38, 19, if d.salto { ac } else { F.1 }, true);
+        l.texto(F26, tx + 16, y + 102, &d.lugar, if d.salto { SOBRE } else { 0xffffff });
+        l.texto(F26, tx + chapa + 16, y + 102, resto, F.2);
+        if hay {
+            let vx = tx + medio + 28;
+            l.rect(vx, y + 24, 2, 80, F.1);
+            for (k, (t, v)) in [("CH+", mas), ("CH-", menos)].iter().enumerate() {
+                let by = y + 54 + k as i32 * 44;
+                l.texto(F26, vx + 22, by, t, ac);
+                l.texto_en(F26, vx + 82, by, 260, v, F.2);
+            }
         }
-        l.texto(F30, x + 22, 77, &d.lugar, if d.salto { SOBRE } else { ac });
-        l.texto_en(F30, x + a + 12, 77, 560, &d.canal, 0xffffff);
-        l.texto(F26, x + a + b - 14, 76, abre, 0x9a95a6);
     }
     /// Barra del reproductor. En los videos aparece al tocar el control y se va sola.
     fn dib_toca(&self, l: &mut Lienzo, d: &Vivo, ac: u32, musica: bool) {
@@ -1473,7 +1566,7 @@ impl Ui {
         }
         if self.p == P::Toca {
             if self.lado && d.cat == CANALES {
-                return self.dib_lado(l, d, ac, t);
+                return self.dib_vivo(l, d, ac, t);
             }
             return self.dib_toca(l, d, ac, musica);
         }
@@ -1592,7 +1685,7 @@ impl Ui {
                 P::Red => "Red",
                 P::Apps => "Apps",
                 P::Usb => {
-                    if d.cat >= PAISES {
+                    if d.cat == CANALES {
                         "TV en vivo"
                     } else if d.cat > 0 {
                         "Archivos"
@@ -1629,8 +1722,7 @@ impl Ui {
                     82,
                     620,
                     match d.cat {
-                        PAISES => "elige un filtro o un país",
-                        CANALES => &d.pais,
+                        CANALES => "",
                         c => ["Fotos", "Videos", "Música"][(c - 2).min(2) as usize],
                     },
                     0xffffff,
@@ -1642,15 +1734,15 @@ impl Ui {
                 dibuja(l, x, y, q, d.seg, self.reloj, ac);
             }
             let fs = self.filas(d);
-            if self.p == P::Usb && fs.is_empty() {
+            if self.p == P::Usb && d.cat == CANALES {
+                self.dib_vivo(l, d, ac, t)
+            } else if self.p == P::Usb && fs.is_empty() {
                 caja(l, (168, 124, 920, 84), 22, false);
                 l.texto(
                     F30,
                     196,
                     176,
-                    if d.cat >= PAISES {
-                        "Falta la lista de canales"
-                    } else if d.dir.is_empty() && d.cat < 2 {
+                    if d.dir.is_empty() && d.cat < 2 {
                         "Conecta una memoria USB a la TV"
                     } else {
                         "Aquí no hay fotos, videos ni música"
