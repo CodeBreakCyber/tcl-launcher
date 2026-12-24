@@ -87,10 +87,7 @@ Aun así, modificar una TV tiene riesgo y esto se ofrece sin garantía. No abras
 
 ## Cómo funciona
 
-```mermaid
-flowchart LR
-  A["Linux de la TV"] --> B["Programa de fábrica<br>canales, HDMI e imagen"] --> C["TCL Launcher<br>en lugar del menú original"] --> D["DirectFB<br>lleva la imagen al panel"]
-```
+**Linux de la TV** → **programa de fábrica** (canales, HDMI e imagen) → **TCL Launcher**, en lugar del menú original → **DirectFB**, que lleva la imagen al panel.
 
 El menú se dibuja sin navegador ni motor gráfico y solo repinta lo que cambia. Por eso responde rápido en una TV de un núcleo y 228 MB de memoria: aparece a los 8,6 segundos de encender y usa unos 10 MB.
 

@@ -31,7 +31,7 @@ fn main() {
         clima: Some(Clima {
             icono: ic::NUBE,
             ahora: 26,
-            ciudad: "Quito".into(),
+            ciudad: "Tu ciudad".into(),
             dias: vec![("jue".into(), ic::SOL, 28), ("vie".into(), ic::NUBESOL, 27), ("sáb".into(), ic::NUBE, 26)],
         }),
         ..Default::default()
@@ -176,7 +176,7 @@ fn main() {
             mem: "96 MB libres de 228".into(),
             disco: "150 MB libres".into(),
             encendida: "2 h 14 min".into(),
-            clima: Some(Clima { icono: ic::NUBESOL, ahora: 18, ciudad: "Quito".into(), dias: vec![] }),
+            clima: Some(Clima { icono: ic::NUBESOL, ahora: 18, ciudad: "Tu ciudad".into(), dias: vec![] }),
             ..Default::default()
         };
         e.fuente = 24;
@@ -279,7 +279,7 @@ fn main() {
             (0..96usize).flat_map(|k| [(P::Reloj, k, (9, 37)), (P::Reposo, k, (23, 46)), (P::Inicio, k, (20, 48))])
         {
             e.hora = Some(hh);
-            e.clima = Some(Clima { icono: ic::NUBE, ahora: 17, ciudad: "Quito".into(), dias: vec![] });
+            e.clima = Some(Clima { icono: ic::NUBE, ahora: 17, ciudad: "Tu ciudad".into(), dias: vec![] });
             let mut u = Ui::new();
             u.nfondos = 17;
             u.p = p;
@@ -314,7 +314,7 @@ fn main() {
     {
         let mut e = Vivo { v: d.v, wifi: 80, red: "Mi casa".into(), ..Default::default() };
         e.arch = d.arch.clone();
-        let cl = |a| Clima { icono: ic::NUBE, ahora: a, ciudad: "Quito".into(), dias: vec![] };
+        let cl = |a| Clima { icono: ic::NUBE, ahora: a, ciudad: "Tu ciudad".into(), dias: vec![] };
         for p in
             [P::Inicio, P::Reposo, P::Ajustes, P::Fuentes, P::Imagen, P::Red, P::Sistema, P::Apps, P::Usb, P::Panel]
         {

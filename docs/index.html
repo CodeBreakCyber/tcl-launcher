@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.open-meteo.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>TCL Launcher: un menú nuevo para tu TV TCL</title>
 <meta name="description" content="Launcher gratis y de código abierto para TV TCL con Linux (probado en la TCL L32S4600). Hecho en Rust: 12 relojes, 17 fondos, clima y control remoto. Pruébalo aquí mismo.">
@@ -146,7 +146,7 @@ footer p{max-width:80ch}
 summary{list-style:none;display:flex;justify-content:space-between;gap:16px;align-items:center}summary::-webkit-details-marker{display:none}
 summary::after{content:"";flex:none;width:9px;height:9px;border:solid var(--ac);border-width:0 2.500px 2.500px 0;transform:rotate(45deg);transition:transform .2s;margin-right:4px}details[open] summary::after{transform:rotate(-135deg)}
 section{scroll-margin-top:0}
-@media(max-width:860px){.guiado .pasos{grid-template-columns:1fr}.viaje{grid-template-columns:1fr;gap:46px}.viaje li{max-width:380px;margin:auto}.viaje li+li::before{left:50%;top:-34px;transform:translateX(-50%) rotate(135deg)}.hace{grid-template-columns:1fr 1fr}.hace .entera{grid-template-columns:1fr;gap:12px}.tv{grid-template-columns:1fr;gap:18px}.control{grid-template-columns:auto 1fr;border-radius:28px;align-items:center;padding:18px}.dos{grid-template-columns:1fr}nav a:not([href="#instalar"],[href="documentacion.html"]){display:none}nav{gap:16px}header{gap:12px}section{padding-top:58px}.marco{padding:7px 7px 20px;border-radius:12px}.marco::after{bottom:7px}}
+@media(max-width:860px){.guiado .pasos{grid-template-columns:1fr}.viaje{grid-template-columns:1fr;gap:46px}.viaje li{max-width:380px;margin:auto}.viaje li+li::before{left:50%;top:-34px;transform:translateX(-50%) rotate(135deg)}.hace{grid-template-columns:1fr 1fr}.hace .entera{grid-template-columns:1fr;gap:12px}.tv{grid-template-columns:1fr;gap:18px}.control{grid-template-columns:auto 1fr;border-radius:28px;align-items:center;padding:18px}.dos{grid-template-columns:1fr}nav a:not([href="#instalar"],[href="documentacion.html"]){display:none}nav{gap:14px;flex-wrap:nowrap;font-size:16px}header{gap:10px}.marca{white-space:nowrap;font-size:18px}section{padding-top:58px}.marco{padding:7px 7px 20px;border-radius:12px}.marco::after{bottom:7px}}
 @media(max-width:560px){.hace{grid-template-columns:1fr}.hace .ancha{grid-column:auto}.pestanas{display:flex}.pestanas label{flex:1;text-align:center;padding:11px 6px}#lr,#lf{grid-template-columns:1fr 1fr;gap:10px}#lr .pieza{font-size:16px}}
 @media(max-width:430px){.cruz{grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px)}.pasos li{padding:76px 20px 10px}.pasos li::before{left:20px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

@@ -121,18 +121,14 @@ $('#prende').onclick = () => { if (w) { para(); enciende(!encendida); } };
 const TECLAS = { ArrowUp: 0, ArrowDown: 1, ArrowLeft: 2, ArrowRight: 3, Enter: 4, Escape: 6, Backspace: 6, Home: 7, m: 8 };
 lienzo.addEventListener('keydown', e => { if (e.key in TECLAS) { e.preventDefault(); para(); tecla(TECLAS[e.key]); } });
 
-// Clima real de Quito, como ejemplo; si no hay red, el menú simplemente no lo muestra
-const icono = c => c === 0 ? 12 : c < 3 ? 30 : c === 3 ? 29 : c === 45 || c === 48 ? 34 : c > 70 && c < 78 || c === 85 || c === 86 ? 33 : c > 94 ? 32 : 31;
-async function clima() {
-  const r = await (await fetch('https://api.open-meteo.com/v1/forecast?latitude=-0.23&longitude=-78.52&current=temperature_2m,weather_code')).json();
-  w.clima(icono(r.current.weather_code), Math.round(r.current.temperature_2m)); texto(1, 'Quito'); w.todo(); pinta();
-}
+// Clima de ejemplo: la página no consulta nada fuera de aquí
+function clima() { w.clima(30, 18); texto(1, 'Tu ciudad'); }
 
 (async () => {
   try {
     const r = await fetch('menu.wasm'); if (!r.ok) throw 0;
     w = (await WebAssembly.instantiate(await r.arrayBuffer(), {})).instance.exports;
-    w.pon_fondo(3); w.pon_reloj(0); await foto(3); reloj(); enciende(true); setInterval(reloj, 1000); clima().catch(() => {}); if (!quieto) recorre();
+    w.pon_fondo(3); w.pon_reloj(0); await foto(3); clima(); reloj(); enciende(true); setInterval(reloj, 1000); if (!quieto) recorre();
   } catch { w = null; dice.textContent = 'Tu navegador no pudo cargar la demostración. La imagen es una captura del menú.'; }
 })();
 
