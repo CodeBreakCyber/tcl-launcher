@@ -119,6 +119,10 @@ impl Pantalla {
             }
         }
     }
+    /// Hay una tecla esperando.
+    pub fn hay_evento(&mut self) -> bool {
+        unsafe { ll!(self.ev, 0x24) == 0 }
+    }
     /// Duerme hasta que haya una tecla o pasen `m` milisegundos, como hace el original.
     pub fn esperar(&mut self, m: c_int) {
         unsafe {

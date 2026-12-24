@@ -35,6 +35,12 @@ pub struct Dentro {
     pub tit: (i32, i32, i32),
     pub marca: i32,
 }
+/// Lo elegido, de camino a su nuevo sitio: de dónde salió, cuánto lleva (de 256) y cuándo empezó.
+pub struct Paso {
+    pub de: (i32, i32),
+    pub t: i32,
+    pub ini: Option<i32>,
+}
 /// Sitio de cada cosa del inicio; `x0` y `x1` son los bordes que siguen la fecha y el saludo.
 struct Sitios {
     reloj: (i32, i32, Est),
@@ -197,35 +203,140 @@ impl Ui {
         .min(n);
         (f.saturating_sub(m / 2).min(n - m), m)
     }
-    /// Lo que cambia al pasar de la app `v` a la elegida. Si se desplaza la fila o el muelle cambia de forma, todo.
-    pub fn zona_paso(&self, v: usize, antes: (usize, usize)) -> R {
-        let z = self.zona_apps();
-        let (de, m) = self.ventana();
-        if (de, m) != antes || v < de || v >= de + m {
-            return z;
+    /// Sitio de lo elegido cuando es el número `i`: en el muelle, su posición en 256avos; en lo demás, píxeles.
+    fn punto(&self, i: usize) -> (i32, i32) {
+        if !self.casa() {
+            let q = self.dentro(false);
+            return (0, q.y + i.saturating_sub(self.desde()) as i32 * q.paso);
         }
-        let k = self.val(TAMA);
-        let (a, b) = (v.min(self.f), v.max(self.f));
+        let i = i.min(self.apps.len());
+        let (de, m) = self.ventana();
+        let j = i.saturating_sub(de) as i32;
+        let (ox, oy) = self.corre(2);
         match self.est[EST] {
+            0 => {
+                let q = T[(i - self.desde().min(i)).min(T.len() - 1)];
+                (q.0 + self.dx() + ox, q.1 + oy)
+            }
+            1 => (i as i32 * 256, 0),
+            2 => {
+                let w = [112, 128, 150][self.val(TAMA)];
+                let (a, b) = self.area();
+                (anclado(self.val(HOR), a, b, w * m as i32 + 24) + ox + 12 + w * j + w / 2, 0)
+            }
+            _ => {
+                let ((x, y, ..), g, _) = self.cuadro();
+                let c = self.columnas() as i32;
+                (x + 14 + g * (j % c) + g / 2, y + 14 + g * (j / c) + g / 2)
+            }
+        }
+    }
+    /// Dónde está ahora lo elegido: en su sitio, o de camino.
+    pub fn donde(&self) -> (i32, i32) {
+        let b = self.punto(self.f);
+        match &self.paso {
+            None => b,
+            Some(p) => {
+                // sale rápido y llega frenando
+                let q = 256 - p.t;
+                let k = 256 - q * q / 256;
+                (p.de.0 + (b.0 - p.de.0) * k / 256, p.de.1 + (b.1 - p.de.1) * k / 256)
+            }
+        }
+    }
+    /// Qué hay justo debajo de lo elegido mientras se desliza.
+    pub fn cual(&self) -> usize {
+        if self.paso.is_none() {
+            return self.f;
+        }
+        let p = self.donde();
+        let (de, m) = match (self.casa(), self.est[EST]) {
+            (true, 1..) => self.ventana(),
+            (true, _) => (self.desde(), T.len()),
+            _ => (self.desde(), 6),
+        };
+        (de..de + m)
+            .filter(|i| !self.casa() || *i <= self.apps.len())
+            .min_by_key(|i| {
+                let q = self.punto(*i);
+                (q.0 - p.0).abs() + (q.1 - p.1).abs()
+            })
+            .unwrap_or(self.f)
+    }
+    /// Lo elegido echa a andar desde donde estaba.
+    pub fn desliza(&mut self, de: (i32, i32)) {
+        self.paso = Some(Paso { de, t: 0, ini: None });
+        self.sucio.push(self.zona_paso())
+    }
+    /// Un cuadro más de la animación; `ahora` en milisegundos. Falso cuando ya llegó.
+    pub fn anima(&mut self, ahora: i32) -> bool {
+        const DURA: i32 = 150;
+        let de = self.donde();
+        let Some(p) = &mut self.paso else { return false };
+        // el primer cuadro ya se nota: la tecla responde al instante
+        let ini = *p.ini.get_or_insert(ahora - 30);
+        p.t = (ahora.wrapping_sub(ini) * 256 / DURA).clamp(0, 256);
+        let fin = p.t == 256;
+        let z = self.zona_entre(de);
+        self.sucio.push(z);
+        if fin {
+            self.paso = None
+        }
+        !fin
+    }
+    fn zona_paso(&self) -> R {
+        self.zona_entre(self.paso.as_ref().map_or((0, 0), |p| p.de))
+    }
+    /// Lo que cambia entre el punto `a` y el sitio al que va.
+    fn zona_entre(&self, a: (i32, i32)) -> R {
+        let b = self.punto(self.f);
+        let (x0, x1, y0, y1) = (a.0.min(b.0), a.0.max(b.0), a.1.min(b.1), a.1.max(b.1));
+        if !self.casa() {
+            let q = self.dentro(false);
+            return (q.x - 32, y0 - q.paso - 24, q.x + q.w + 32, y1 + 2 * q.paso + 28);
+        }
+        let (z, k) = (self.zona_apps(), self.val(TAMA));
+        match self.est[EST] {
+            0 => (x0 - 170, y0 - 124, x1 + 250 + 170, y1 + 150 + 124),
+            1 => {
+                let (b, sep, m, n) = self.muelle();
+                let de = self.ventana().0 as i32;
+                let (i, j) = (x0.div_euclid(256) - 1, (x1 + 255).div_euclid(256) + 2);
+                let c = self.ocupa();
+                let izq = c.0 + 24;
+                // el nombre puede ser más ancho que su icono
+                let vi = self.visibles();
+                let a = (i.max(0)..j).map(|i| ancho(F30, self.corto(vi.get(i as usize).copied())).min(360)).max().unwrap_or(0) / 2 + 26;
+                let lado = b + sep;
+                let (p, q) = (izq + (i - de) * lado, izq + (j - de) * lado + m);
+                let (g, h) = (izq + (i + 1 - de) * lado + b / 2, izq + (j - 2 - de) * lado + b + m);
+                let _ = n;
+                (p.min(g - a).max(0), c.1 - 8, q.max(h + a), 720.min(c.3 + 24))
+            }
             2 => {
                 let w = [112, 128, 150][k];
-                let (x0, x1) = self.area();
-                let x = anclado(self.val(HOR), x0, x1, w * m as i32 + 24) + 12 + self.corre(2).0;
-                (x + w * (a - de) as i32 - 34, z.1, x + w * (b - de + 1) as i32 + 34, z.3)
+                (x0 - w - 16, z.1, x1 + w + 16, z.3)
             }
-            3 => {
-                let ((x, y, ..), g, _) = self.cuadro();
-                let c = self.columnas();
-                let (c0, c1) = ((v % c).min(self.f % c), (v % c).max(self.f % c));
-                let (f0, f1) = ((a - de) / c, (b - de) / c);
-                (
-                    x + 14 + g * c0 as i32 - 34,
-                    y + 14 + g * f0 as i32 - 38,
-                    x + 14 + g * (c1 + 1) as i32 + 34,
-                    y + 14 + g * (f1 + 1) as i32 + 34,
-                )
+            _ => {
+                let g = self.cuadro().1;
+                (x0 - g - 16, y0 - g - 16, x1 + g + 16, y1 + g + 16)
             }
-            _ => z,
+        }
+    }
+    /// Medidas del muelle: lado de una app, separación, lo que crece alrededor de la elegida y ancho total.
+    fn muelle(&self) -> (i32, i32, i32, i32) {
+        let k = self.val(TAMA);
+        let (b, sep) = ([52, 66, 80][k], [12, 16, 18][k]);
+        let m = b * 112 / 100;
+        (b, sep, m, 48 + self.ventana().1 as i32 * (b + sep) + if self.riel { 0 } else { m } + 34 + 5 * 52 - 8)
+    }
+    /// Cambió el foco entre las apps y la barra. En el muelle están juntas y basta con repintarlo.
+    pub fn foco(&mut self) {
+        if self.est[EST] == 1 && self.casa() {
+            self.paso = None;
+            self.sucio.push(self.zona_apps())
+        } else {
+            self.todo()
         }
     }
     /// Lo que hay que repintar al moverse entre las apps.
@@ -458,49 +569,65 @@ impl Ui {
         let vi = self.visibles();
         let (n, k) = (vi.len() + 1, self.val(TAMA));
         let (de, m) = self.ventana();
-        let sel = if self.riel { usize::MAX } else { self.f.min(n - 1) };
+        let sel = if self.riel { usize::MAX } else { self.cual().min(n - 1) };
+        let pt = self.donde();
         let quien = |i: usize| vi.get(i).copied();
         let (ox, oy) = self.corre(2);
         match self.est[EST] {
             1 => {
-                let (b, sep) = ([52, 66, 80][k], [12, 16, 18][k]);
-                let lado = |i: usize| {
-                    if i == sel {
-                        b * 164 / 100
-                    } else if sel != usize::MAX && i.abs_diff(sel) == 1 {
-                        b * 124 / 100
-                    } else {
-                        b
-                    }
-                };
-                let apps: i32 = (de..de + m).map(|i| lado(i) + sep).sum();
-                let w = 48 + apps + 34 + 5 * 52 - 8;
+                let (b, sep, _, w) = self.muelle();
                 let (x0, y0) = (640 - w / 2 + ox, 652 - b + oy);
                 elevado(l, (x0, y0, w, b + 32), 32);
                 self.vidrio(l, (x0, y0, w, b + 32), 32);
-                let mut x = x0 + 24;
                 // hay más hacia ese lado
                 if de > 0 {
                     l.redondo(x0 + 9, 662 - b / 2 + oy, 6, 12, 3, t.sub, true)
                 }
-                for i in de..de + m {
-                    let q = lado(i);
-                    let cx = x + q / 2;
-                    if i == sel {
-                        let cy = 650 - q / 2 + oy;
-                        elevado(l, (cx - q / 2, cy - q / 2, q, q), q * 28 / 100);
-                        self.app(l, quien(i), cx, cy, q);
-                        let s = self.corto(quien(i));
-                        let a = ancho(F30, s).min(360) + 40;
-                        let xx = (cx - a / 2).clamp(12, 1268 - a);
-                        self.vidrio(l, (xx, cy - q / 2 - 60, a, 46), 23);
-                        l.texto_en(F30, xx + 20, cy - q / 2 - 27, 360, s, t.tinta);
-                        l.redondo(cx - 7, 672 + oy, 14, 6, 3, ac, true)
-                    } else {
-                        self.app(l, quien(i), cx, 668 - q / 2 + oy, q)
+                // cuánto crece cada app según lo lejos que está de la elegida: la suma no cambia, así que las lejanas no se mueven
+                let p = self.donde().0;
+                let crece = |i: i32| {
+                    let d = (i * 256 - p).abs();
+                    match d {
+                        _ if self.riel => 0,
+                        0..=255 => 64 * 256 - 40 * d,
+                        256..=511 => 24 * (512 - d),
+                        _ => 0,
                     }
-                    x += q + sep
+                };
+                let mut va = (1..3).map(|j| crece(de as i32 - j)).sum::<i32>() * b;
+                let mut altas = Vec::new();
+                let mut centro = 0;
+                for i in de..de + m {
+                    let g = crece(i as i32);
+                    let x = x0 + 24 + (i - de) as i32 * (b + sep) + va / 25600;
+                    let q = b + b * g / 25600;
+                    va += b * g;
+                    let cerca = if self.riel { 0 } else { (256 - (i as i32 * 256 - p).abs()).max(0) };
+                    centro += (x + q / 2) * cerca;
+                    if cerca > 0 {
+                        altas.push((cerca, i, x + q / 2, q))
+                    } else {
+                        self.app(l, quien(i), x + q / 2, 668 - q / 2 + oy, q)
+                    }
                 }
+                altas.sort_unstable();
+                for (cerca, i, cx, q) in altas {
+                    let cy = 668 - q / 2 - 18 * cerca / 256 + oy;
+                    l.alfa = cerca as u32 * 255 / 256;
+                    elevado(l, (cx - q / 2, cy - q / 2, q, q), q * 28 / 100);
+                    l.alfa = 255;
+                    self.app(l, quien(i), cx, cy, q)
+                }
+                if !self.riel {
+                    let cx = centro / 256;
+                    let s = self.corto(quien(self.cual()));
+                    let a = ancho(F30, s).min(360) + 40;
+                    let (xx, y) = ((cx - a / 2).clamp(12, 1268 - a), 650 - b * 164 / 100 + oy);
+                    self.vidrio(l, (xx, y - 60, a, 46), 23);
+                    l.texto_en(F30, xx + 20, y - 27, 360, s, t.tinta);
+                    l.redondo(cx - 7, 672 + oy, 14, 6, 3, ac, true)
+                }
+                let x = x0 + w - 34 - 252 - 24;
                 l.alfa = 90;
                 l.redondo(x + 6, y0 + 20, 2, b - 8, 1, t.sub, true);
                 l.alfa = 255;
@@ -541,7 +668,7 @@ impl Ui {
                     }
                 }
                 if sel != usize::MAX {
-                    let cx = x0 + 12 + w * (sel - de) as i32 + w / 2;
+                    let cx = pt.0;
                     let (q, an) = (w * 70 / 100, w * 116 / 100);
                     let r = (cx - an / 2, y0 - 42, an, y1 + 30 - y0);
                     self.alza(l, r, 30);
@@ -567,7 +694,7 @@ impl Ui {
                     }
                 }
                 if sel != usize::MAX {
-                    let (cx, cy) = sitio(sel - de);
+                    let (cx, cy) = pt;
                     let (an, q) = (g * 106 / 100, g * 60 / 100);
                     let k = (cx - an / 2, cy - an / 2 - 5, an, an);
                     self.alza(l, k, 30);

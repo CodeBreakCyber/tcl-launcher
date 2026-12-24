@@ -686,7 +686,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
         hito(c"enciendo en la caja", 0);
     }
     while !apm::FIN.load(SeqCst) && (lim == 0 || ms() - t0 < lim * 1000) {
-        p.esperar(if ok != 0 { 50 } else { 200 });
+        p.esperar(if u.paso.is_some() { 1 } else if ok != 0 { 50 } else { 200 });
         let g = apm::FOCO.load(SeqCst) as c_int;
         if control && g != 1 && ms() < 40000 {
             if ms() - mira > 400 {
@@ -1967,8 +1967,15 @@ hito(c"reproductor: sin entrada", t.entrada(34));
         }
         if g == 1 {
             u.ajustar(&d);
-            for r in u.pintar(&mut l, &fo, &d) {
-                p.copiar(&l, r);
+            // lo elegido se desliza a su sitio; si llega otra tecla se atiende y sigue desde donde iba
+            loop {
+                let sigue = u.anima(ms());
+                for r in u.pintar(&mut l, &fo, &d) {
+                    p.copiar(&l, r);
+                }
+                if !sigue || p.hay_evento() {
+                    break;
+                }
             }
         }
     }

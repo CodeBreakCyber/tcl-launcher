@@ -338,7 +338,7 @@ impl Lienzo {
                 } - r * 8;
                 if d > -16 && d < L * 8 {
                     let k = (L * 8 - d.max(0)) as u32;
-                    self.px(i, j, 0, k * k * 88 / (L * L * 64) as u32)
+                    self.px(i, j, 0, k * k * 88 / (L * L * 64) as u32 * self.alfa / 255)
                 }
                 i += 1
             }

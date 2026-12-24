@@ -18,7 +18,10 @@ const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches, luz = $('
 function avisa(t) { dice.textContent = t; clearTimeout(limpia); limpia = setTimeout(() => dice.textContent = AYUDA, 6000); }
 function texto(q, t) { const b = new TextEncoder().encode(t).slice(0, 250); new Uint8Array(w.memory.buffer, w.texto(), 256).set(b); w.pon_texto(q, b.length); }
 
-function pinta() {
+let andando = false;
+function anda(t) { andando = w.anima(t | 0) === 1; copia(); if (andando) requestAnimationFrame(anda); }
+function pinta() { if (!andando) anda(performance.now()); }
+function copia() {
   if (!encendida || !w.pinta()) return;
   const a = new Uint32Array(w.memory.buffer, w.lienzo(), 1280 * 720), im = ctx.createImageData(1280, 720), b = new Uint32Array(im.data.buffer);
   for (let i = 0; i < b.length; i++) { const c = a[i]; b[i] = 0xff000000 | (c & 255) << 16 | c & 0xff00 | c >> 16 & 255; }

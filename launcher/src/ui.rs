@@ -308,6 +308,7 @@ pub struct Ui {
     pub est: [usize; 8],
     /// Lo que se movió a mano en cada estilo: hora, clima y apps.
     pub mov: [[(i32, i32); 3]; 4],
+    pub paso: Option<Paso>,
     borroso: Vec<u32>,
     de_quien: u64,
     pub extra: Vec<Extra>,
@@ -569,6 +570,7 @@ impl Ui {
             usos: alloc::vec![0; NA],
             est: [1, 0, 1, 1, 0, 0, 0, 2],
             mov: [[(0, 0); 3]; 4],
+            paso: None,
             borroso: Vec::new(),
             de_quien: 0,
             extra: Vec::new(),
@@ -997,6 +999,7 @@ impl Ui {
         self.todo()
     }
     pub fn todo(&mut self) {
+        self.paso = None;
         self.sucio.clear();
         self.sucio.push(TODO)
     }
@@ -1123,10 +1126,15 @@ impl Ui {
         }
     }
     fn mueve(&mut self, n: usize) {
+        let de = self.donde();
         if self.est[EST] != 0 && self.p == P::Inicio {
-            let (v, antes) = (self.f, self.ventana());
+            let antes = self.ventana();
             self.f = n;
-            return self.sucio.push(self.zona_paso(v, antes));
+            if self.ventana() != antes {
+                self.paso = None;
+                return self.sucio.push(self.zona_apps());
+            }
+            return self.desliza(de);
         }
         let a = self.desde();
         let v = self.caja_de(self.f);
@@ -1139,6 +1147,9 @@ impl Ui {
         if self.desde() != a {
             self.todo()
         } else {
+            if self.p != P::Panel {
+                return self.desliza(de);
+            }
             let q = self.caja_de(n);
             self.sucio.push(v);
             self.sucio.push(q)
@@ -1285,12 +1296,12 @@ impl Ui {
                 k if k == menos && min == 1 => {
                     self.riel = false;
                     self.f = self.apps.len();
-                    self.todo()
+                    self.foco()
                 }
                 K::Atras if self.p != P::Inicio => self.ir(P::Inicio),
                 k if k == sale || k == K::Atras => {
                     self.riel = false;
-                    self.todo()
+                    self.foco()
                 }
                 K::Ok => {
                     let p = RIEL[self.rf].2;
@@ -1519,7 +1530,7 @@ impl Ui {
         if self.barra() == MUELLE && self.p == P::Inicio {
             self.rf = 1
         }
-        self.todo()
+        self.foco()
     }
     /// Pinta sólo lo sucio y devuelve los rectángulos tocados.
     pub fn pintar(&mut self, l: &mut Lienzo, foto: &[u16], d: &Vivo) -> Vec<R> {
@@ -1877,20 +1888,22 @@ impl Ui {
                 let aqui = q as usize == self.f / 4;
                 l.redondo(1246 + dx, 516 + oy - filas * 12 + q * 24, 8, if aqui { 20 } else { 8 }, 4, if aqui { ac } else { 0xffffff }, true)
             }
+            let aqui = self.cual();
             for i in de..n.min(de + T.len()) {
                 let (x, y, w, h) = T[i - de];
                 let (x, y) = (x + dx, y + oy);
-                let s = !self.riel && i == self.f;
-                if !s {
+                if self.riel || i != aqui {
                     self.tarjeta(l, (x, y, w, h), vi.get(i).copied(), false)
+                } else if self.paso.is_some() {
+                    vidrio(l, (x, y, w, h))
                 }
             }
             // la elegida al final, para que su sombra caiga sobre las vecinas
             if !self.riel && self.f >= de && self.f < n.min(de + T.len()) {
-                let (x, y, w, h) = T[self.f - de];
-                let r = (x + dx - 7, y + oy - 12, w + 14, h + 14);
+                let ((x, y), (_, _, w, h)) = (self.donde(), T[0]);
+                let r = (x - 7, y - 12, w + 14, h + 14);
                 self.alza(l, r, 28);
-                self.tarjeta(l, r, vi.get(self.f).copied(), true)
+                self.tarjeta(l, r, vi.get(aqui).copied(), true)
             }
         } else {
             l.alfa = if self.est[EST] == 0 { 110 } else { 64 };
@@ -1965,10 +1978,19 @@ impl Ui {
                 l.alfa = 255;
                 l.redondo(q.marca, q.y + a, 8, b, 4, 0xffffff, true);
             }
+            // primero las filas, luego la elegida, que se desliza entre ellas, y encima los textos
+            let aqui = if self.riel { usize::MAX } else { self.cual() };
+            if !vivo {
+                for i in (de..fs.len()).take(6).filter(|i| *i != aqui || self.paso.is_some()) {
+                    self.dib_fila(l, &q, q.y + (i - de) as i32 * q.paso, false)
+                }
+                if !self.riel && !fs.is_empty() {
+                    self.dib_fila(l, &q, self.donde().1, true)
+                }
+            }
             for (i, f) in fs.iter().enumerate().skip(de).take(6).filter(|x| !vivo || x.0 > usize::MAX - 1) {
                 let y = q.y + (i - de) as i32 * q.paso;
-                let s = !self.riel && i == self.f;
-                self.dib_fila(l, &q, y, s);
+                let s = i == aqui;
                 let (c, u) = if s { (SOBRE, 0x4a3a26) } else { (t.tinta, t.sub) };
                 let (t, m) = (if q.alto > 80 { 60 } else { 44 }, y + q.alto / 2);
                 l.icono_en(f.i, q.x + 52 - t / 2, m - t / 2, t, c);

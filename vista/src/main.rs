@@ -23,6 +23,24 @@ fn clasico() -> Ui {
 fn con(e: [usize; 7], v: usize) -> [usize; 8] {
     core::array::from_fn(|i| if i < 7 { e[i] } else { v })
 }
+/// Pinta hasta que lo elegido llega a su sitio. Por el camino, cada cuadro es igual que pintarlo entero.
+fn anda(u: &mut Ui, l: &mut gfx::Lienzo, f: &[u16], d: &Vivo, m: Option<&mut gfx::Lienzo>) {
+    let (mut t, mut m) = (1000, m);
+    while u.anima(t) {
+        u.pintar(l, f, d);
+        t += 37;
+        if let Some(m) = &mut m {
+            u.sucio.push((0, 0, 1280, 720));
+            u.pintar(m, f, d);
+            if l.b != m.b {
+                let q: Vec<usize> = (0..l.b.len()).filter(|i| l.b[*i] != m.b[*i]).collect();
+                let x = q.iter().map(|i| i % 1280);
+                panic!("cuadro distinto {:?} {:?} f{} x{:?}-{:?} y{}-{}", u.p, u.est, u.f, x.clone().min(), x.max(), q[0] / 1280, q[q.len() - 1] / 1280)
+            }
+        }
+    }
+    u.pintar(l, f, d);
+}
 fn main() {
     let fo = |i: usize| -> Vec<u16> {
         std::fs::read(format!("../launcher/assets/fondos/{i}.565"))
@@ -61,7 +79,7 @@ fn main() {
         u.pintar(&mut l, &f, d);
         for k in ks {
             u.tecla(*k, d);
-            u.pintar(&mut l, &f, d);
+            anda(&mut u, &mut l, &f, d, None);
         } // el repintado parcial tiene que dar lo mismo que uno completo
         let parcial = l.b.clone();
         u.todo();
@@ -529,7 +547,15 @@ fn main() {
                 u.panel()
             }
             u.ajustar(&d);
-            u.pintar(&mut l, f, &d);
+            if i % 7 == 3 {
+                // otra tecla a mitad de camino
+                u.anima(1000);
+                u.pintar(&mut l, f, &d);
+                u.anima(1040);
+                u.pintar(&mut l, f, &d);
+                continue;
+            }
+            anda(&mut u, &mut l, f, &d, if i % 6 == 1 { Some(&mut m) } else { None });
             if i % 5 == 0 {
                 u.todo();
                 u.pintar(&mut m, f, &d);

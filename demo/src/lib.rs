@@ -195,6 +195,11 @@ pub extern "C" fn tecla(k: u32) -> u32 {
     e.u.ajustar(&e.d);
     r
 }
+/// Un cuadro más de la animación; 1 si todavía sigue.
+#[no_mangle]
+pub extern "C" fn anima(ms: i32) -> u32 {
+    s().u.anima(ms) as u32
+}
 #[no_mangle]
 pub extern "C" fn pinta() -> u32 {
     let e = s();
