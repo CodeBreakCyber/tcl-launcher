@@ -118,7 +118,25 @@ footer p{max-width:80ch}
 .hace .ancha{grid-column:span 2}.hace .ancha img{height:100%;min-height:0;flex:1;object-fit:cover;object-position:left top;aspect-ratio:2/1}
 .hace .caja:not(.ancha)>img{flex:1;object-fit:cover;object-position:left top;min-height:0}
 .hace .entera{grid-column:1/-1;display:grid;grid-template-columns:3fr 2fr;gap:28px;align-items:center}
-.entera-dos{grid-column:1/-1}.entera-dos p{max-width:80ch}.entera-dos p:last-child{margin:0}
+/* ¿sirve? */
+.prueba-tv{margin-top:26px;padding:34px 36px;min-height:230px}
+.puntos{display:flex;gap:8px;margin-bottom:22px}.puntos i{width:34px;height:6px;border-radius:3px;background:var(--panel2);transition:background .3s}.puntos i.ya-va{background:var(--ac)}
+#q h3{font-size:clamp(23px,3vw,31px);line-height:1.200;margin-bottom:18px;text-wrap:balance}#q.entra{animation:sube .45s both cubic-bezier(.2,.8,.2,1)}
+.opciones{display:flex;flex-wrap:wrap;gap:12px}
+.opciones button{font:700 18px Riel,system-ui,sans-serif;color:var(--tinta);background:var(--panel2);border:0;border-radius:16px;min-height:58px;padding:12px 26px;cursor:pointer;transition:transform .15s,background .15s}
+.opciones button:hover{background:var(--ac);color:var(--sobre);transform:translateY(-2px)}
+.fallo{display:grid;grid-template-columns:auto 1fr;gap:6px 22px;align-items:center}.fallo>b{grid-row:span 2;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font:700 36px system-ui}.fallo h3{margin:0!important}.fallo p{margin:0}
+.fallo.bien>b{background:#1d4a38;color:#8df0bd}.fallo.mal>b{background:#4d2326;color:#ffa79f}.fallo.duda>b{background:#4b3a1c;color:var(--ac)}
+.fallo+.opciones{margin-top:22px}
+.viaje{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:44px}
+.viaje li{position:relative}.viaje strong,.viaje span{display:block}.viaje strong{font-size:20px;margin-top:14px}.viaje span{color:var(--sub);max-width:30ch}
+.viaje .esc{display:block;width:100%;height:auto;aspect-ratio:240/150}
+.viaje li+li::before{content:"";position:absolute;left:-30px;top:33%;width:12px;height:12px;border:solid var(--ac);border-width:3px 3px 0 0;transform:rotate(45deg)}
+.abierto .arco{transform:translate(0,-7px) rotate(-24deg);transform-origin:-14px -4px}
+@media(prefers-reduced-motion:no-preference){.cerrado .arco{animation:tira 3.200s infinite}.abierto .arco{animation:abre 3.200s infinite}}
+@keyframes tira{0%,70%,100%{transform:none}76%,88%{transform:translateX(-2px)}82%,94%{transform:translateX(2px)}}
+@keyframes abre{0%,20%{transform:none}40%,90%{transform:translate(0,-7px) rotate(-24deg)}100%{transform:none}}
+.mas{margin-top:22px}.mas .dos{margin-top:18px}.mas .caja{background:var(--panel2)}
 .opc{font-size:15px;font-weight:400;color:var(--sub);margin-left:6px}
 .caja .si-no{list-style:none;padding:0}.si-no li{position:relative;padding-left:36px;margin:12px 0}
 .si-no li::before{content:"✓";position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;background:#1d4a38;color:#8df0bd;display:grid;place-items:center;font:700 14px system-ui}
@@ -132,6 +150,7 @@ footer p{max-width:80ch}
 #so-mac:checked~.p-mac{display:grid}#so-mac:checked~.pestanas [for=so-mac]{background:var(--ac);color:var(--sobre)}#so-mac:focus-visible~.pestanas [for=so-mac]{outline:3px solid var(--tinta);outline-offset:2px}
 #so-linux:checked~.p-linux{display:grid}#so-linux:checked~.pestanas [for=so-linux]{background:var(--ac);color:var(--sobre)}#so-linux:focus-visible~.pestanas [for=so-linux]{outline:3px solid var(--tinta);outline-offset:2px}
 .volver{margin-top:18px}
+.guiado .pasos{grid-template-columns:repeat(3,1fr)}.guiado .pasos li{padding:28px 26px 24px}.guiado .pasos li::before{left:auto;right:20px;top:20px}.guiado .pasos svg{display:block;margin-bottom:18px}.guiado .pasos .b{margin-top:8px}.guiado .pasos p{margin:0}
 /* especificaciones */
 .cifras{list-style:none;padding:0;margin:30px 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
 .cifras li{color:var(--sub);font-size:17px;line-height:1.400;max-width:24ch}.cifras b{display:block;font-size:clamp(36px,4.400vw,52px);line-height:1.100;letter-spacing:-.02em;color:var(--ac);margin-bottom:6px;white-space:nowrap}
@@ -140,11 +159,11 @@ footer p{max-width:80ch}
 .cadena li{position:relative;background:var(--panel);border-radius:18px;padding:18px 20px}.cadena strong,.cadena span{display:block}.cadena span{color:var(--sub);font-size:16px;line-height:1.400;margin-top:4px}
 .cadena li+li::before{content:"";position:absolute;left:-23px;top:50%;width:10px;height:10px;border:solid var(--sub);border-width:2.500px 2.500px 0 0;transform:translateY(-50%) rotate(45deg)}
 .cadena .mio{background:var(--ac);color:var(--sobre)}.cadena .mio span{color:inherit}
-pre{margin:14px 0 18px;padding:18px 20px;border-radius:14px;background:var(--noche);overflow-x:auto;line-height:1.700}pre code{background:none;padding:0;font-size:15px;overflow-wrap:normal}
+pre{margin:18px 0;padding:22px 26px;border-radius:var(--r);background:var(--panel);overflow-x:auto;line-height:1.700}pre code{background:none;padding:0;font-size:15px;overflow-wrap:normal}
 summary{list-style:none;display:flex;justify-content:space-between;gap:16px;align-items:center}summary::-webkit-details-marker{display:none}
 summary::after{content:"";flex:none;width:9px;height:9px;border:solid var(--ac);border-width:0 2.500px 2.500px 0;transform:rotate(45deg);transition:transform .2s;margin-right:4px}details[open] summary::after{transform:rotate(-135deg)}
 section{scroll-margin-top:0}
-@media(max-width:860px){.hace{grid-template-columns:1fr 1fr}.cifras{grid-template-columns:1fr 1fr}.cadena{grid-template-columns:1fr;gap:30px}.cadena li+li::before{left:50%;top:-20px;transform:translateX(-50%) rotate(135deg)}.hace .entera{grid-template-columns:1fr;gap:12px}.tv{grid-template-columns:1fr;gap:18px}.control{grid-template-columns:auto 1fr;border-radius:28px;align-items:center;padding:18px}.dos,.ficha{grid-template-columns:1fr}nav{display:none}section{padding-top:58px}.marco{padding:7px 7px 20px;border-radius:12px}.marco::after{bottom:7px}}
+@media(max-width:860px){.guiado .pasos{grid-template-columns:1fr}.viaje{grid-template-columns:1fr;gap:46px}.viaje li{max-width:380px;margin:auto}.viaje li+li::before{left:50%;top:-34px;transform:translateX(-50%) rotate(135deg)}.hace{grid-template-columns:1fr 1fr}.cifras{grid-template-columns:1fr 1fr}.cadena{grid-template-columns:1fr;gap:30px}.cadena li+li::before{left:50%;top:-20px;transform:translateX(-50%) rotate(135deg)}.hace .entera{grid-template-columns:1fr;gap:12px}.tv{grid-template-columns:1fr;gap:18px}.control{grid-template-columns:auto 1fr;border-radius:28px;align-items:center;padding:18px}.dos,.ficha{grid-template-columns:1fr}nav{display:none}section{padding-top:58px}.marco{padding:7px 7px 20px;border-radius:12px}.marco::after{bottom:7px}}
 @media(max-width:560px){.hace{grid-template-columns:1fr}.hace .ancha{grid-column:auto}.descargas{grid-template-columns:1fr}.pestanas{display:flex}.pestanas label{flex:1;text-align:center;padding:11px 6px}#lr,#lf{grid-template-columns:1fr 1fr;gap:10px}#lr .pieza{font-size:16px}}
 @media(max-width:430px){.cruz{grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px)}.pasos li{padding:76px 20px 10px}.pasos li::before{left:20px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
@@ -210,34 +229,42 @@ section{scroll-margin-top:0}
 
 <section id="compatible">
   <h2>¿Sirve en mi TV?</h2>
-  <p class="sub">No en cualquier TCL: está hecho y probado en una L32S4600. El instalador lo comprueba primero y, si no coincide, no cambia nada.</p>
-  <div class="dos">
-    <div class="caja"><h3>Tiene que cumplir las tres</h3><ul class="si-no"><li>Es una TCL con Linux, sin Android.</li><li>Tiene el mismo programa de fábrica que la L32S4600.</li><li>Ya tiene root: acceso de administrador por la red local (telnet).</li></ul></div>
-    <div class="caja"><h3>No sirve si</h3><ul class="si-no no"><li>Tiene Google TV, Android TV, Roku o Fire TV.</li><li>Es otro modelo con otra versión del sistema.</li><li>No tiene root. Sin ese acceso, el instalador no puede entrar.</li></ul></div>
-    <div class="caja entera-dos"><h3>Sobre el root</h3><p class="sub">Estas TV son un sistema cerrado: de fábrica no dejan cambiar el menú. En la de prueba, su dueño consiguió primero el acceso de administrador, en un trabajo aparte y anterior a este proyecto. Ese paso no viene incluido ni se explica aquí: cambia según la versión y, mal hecho, puede dejar la TV sin funcionar.</p><p class="sub">¿Tienes dudas o no sabes si la tuya sirve? <a href="https://github.com/CodeBreakCyber/tcl-launcher/issues/new">Escríbeme en GitHub</a> con el modelo y el mensaje del instalador.</p></div>
+  <p class="sub">Tres preguntas y lo sabes.</p>
+  <div class="prueba-tv caja" id="quiz">
+    <div class="puntos" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div id="q" aria-live="polite">
+      <h3>Solo en TCL con Linux y root</h3>
+      <p class="sub">Tiene que tener el mismo sistema que la L32S4600. No sirve con Google TV, Android TV, Roku ni Fire TV.</p>
+    </div>
   </div>
+  <h3 class="aparte" id="root">¿Qué es eso del root?</h3>
+  <ol class="viaje">
+    <li><svg class="esc cerrado" viewBox="0 0 240 150" aria-hidden="true"><rect x="12" y="8" width="216" height="122" rx="12" fill="#050609"/><rect x="19" y="15" width="202" height="104" rx="6" fill="var(--panel2)"/><path d="M88 142h64" stroke="#050609" stroke-width="8" stroke-linecap="round"/><rect x="32" y="92" width="38" height="16" rx="3" fill="#30354a"/><rect x="78" y="92" width="38" height="16" rx="3" fill="#30354a"/><rect x="124" y="92" width="38" height="16" rx="3" fill="#30354a"/><rect x="170" y="92" width="38" height="16" rx="3" fill="#30354a"/><g transform="translate(120 68)"><path class="arco" d="M-14 -4v-12a14 14 0 0 1 28 0v12" fill="none" stroke="#ffa79f" stroke-width="6" stroke-linecap="round"/><rect x="-22" y="-5" width="44" height="34" rx="8" fill="#ffa79f"/><circle cy="10" r="4.500" fill="#0b0d14"/><path d="M0 11v8" stroke="#0b0d14" stroke-width="4" stroke-linecap="round"/></g></svg><strong>De fábrica</strong><span>Cerrada. No deja cambiar el menú.</span></li>
+    <li><svg class="esc abierto" viewBox="0 0 240 150" aria-hidden="true"><rect x="12" y="8" width="216" height="122" rx="12" fill="#050609"/><rect x="19" y="15" width="202" height="104" rx="6" fill="var(--panel2)"/><path d="M88 142h64" stroke="#050609" stroke-width="8" stroke-linecap="round"/><rect x="32" y="92" width="38" height="16" rx="3" fill="#30354a"/><rect x="78" y="92" width="38" height="16" rx="3" fill="#30354a"/><rect x="124" y="92" width="38" height="16" rx="3" fill="#30354a"/><rect x="170" y="92" width="38" height="16" rx="3" fill="#30354a"/><g transform="translate(120 68)"><path class="arco" d="M-14 -4v-12a14 14 0 0 1 28 0v12" fill="none" stroke="#8df0bd" stroke-width="6" stroke-linecap="round"/><rect x="-22" y="-5" width="44" height="34" rx="8" fill="#8df0bd"/><circle cy="10" r="4.500" fill="#0b0d14"/><path d="M0 11v8" stroke="#0b0d14" stroke-width="4" stroke-linecap="round"/></g></svg><strong>Con root</strong><span>Abierta para su dueño. Se hace aparte y no viene aquí.</span></li>
+    <li><svg class="esc" viewBox="0 0 240 150" aria-hidden="true"><rect x="12" y="8" width="216" height="122" rx="12" fill="#050609"/><image href="tomas/inicio.jpg" x="19" y="10" width="202" height="113.600" clip-path="inset(0 round 5px)"/><path d="M88 142h64" stroke="#050609" stroke-width="8" stroke-linecap="round"/></svg><strong>Con TCL Launcher</strong><span>Ahora sí: menú nuevo.</span></li>
+  </ol>
 </section>
 
 <section id="instalar">
   <h2>Instalar</h2>
-  <p class="sub">Con la TV encendida y la computadora en el mismo Wi-Fi.</p>
+  <p class="sub">TV encendida y computadora en el mismo Wi-Fi. Si tu TV no sirve, te avisa y no cambia nada.</p>
   <div class="guiado">
     <input type="radio" name="so" id="so-windows" checked><input type="radio" name="so" id="so-mac"><input type="radio" name="so" id="so-linux">
     <div class="pestanas"><label for="so-windows">Windows</label><label for="so-mac">Mac</label><label for="so-linux">Linux</label></div>
     <ol class="pasos p-windows">
-      <li><h3>Descarga y descomprime</h3><p class="sub">Saca todo a una carpeta antes de abrirlo.</p><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-windows.zip">Descargar para Windows</a></li>
-      <li><h3>Abre el instalador</h3><p class="sub">Doble clic en <code>INSTALAR.bat</code>. Si Windows avisa que no está firmado, elige «Más información» y «Ejecutar de todas formas».</p><p class="sub">Busca la TV y te dice si es compatible antes de cambiar algo.</p></li>
-      <li><h3>Apaga y enciende la TV</h3><p class="sub">Espera 10 segundos entre una cosa y otra. Ya sale el menú nuevo.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v28M21 28l11 11 11-11M12 46v6a4 4 0 0 0 4 4h32a4 4 0 0 0 4-4v-6"/></svg><h3>Descarga y descomprime</h3><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-windows.zip">Descargar</a></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="12" width="48" height="32" rx="5"/><path d="M24 54h16M27 21l12 7-12 7z"/></svg><h3>Doble clic en <code>INSTALAR.bat</code></h3><p class="sub">Si sale un aviso: «Más información» y «Ejecutar de todas formas».</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v20M45 17a20 20 0 1 1-26 0"/></svg><h3>Apaga y enciende la TV</h3><p class="sub">Espera 10 segundos entre una cosa y otra.</p></li>
     </ol>
     <ol class="pasos p-mac">
-      <li><h3>Descarga y descomprime</h3><p class="sub">Saca todo a una carpeta antes de abrirlo.</p><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-mac.zip">Descargar para Mac</a></li>
-      <li><h3>Abre el instalador</h3><p class="sub">Clic derecho en <code>INSTALAR.command</code> y Abrir. Si falta Python, el Mac ofrece instalarlo.</p><p class="sub">Busca la TV y te dice si es compatible antes de cambiar algo.</p></li>
-      <li><h3>Apaga y enciende la TV</h3><p class="sub">Espera 10 segundos entre una cosa y otra. Ya sale el menú nuevo.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v28M21 28l11 11 11-11M12 46v6a4 4 0 0 0 4 4h32a4 4 0 0 0 4-4v-6"/></svg><h3>Descarga y descomprime</h3><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-mac.zip">Descargar</a></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="12" width="48" height="32" rx="5"/><path d="M24 54h16M27 21l12 7-12 7z"/></svg><h3>Clic derecho en <code>INSTALAR.command</code> y Abrir</h3><p class="sub">Si falta Python, el Mac ofrece instalarlo.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v20M45 17a20 20 0 1 1-26 0"/></svg><h3>Apaga y enciende la TV</h3><p class="sub">Espera 10 segundos entre una cosa y otra.</p></li>
     </ol>
     <ol class="pasos p-linux">
-      <li><h3>Descarga y descomprime</h3><p class="sub">Saca todo a una carpeta antes de abrirlo.</p><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-linux.tar.gz">Descargar para Linux</a></li>
-      <li><h3>Abre el instalador</h3><p class="sub">En una terminal, dentro de la carpeta: <code>./INSTALAR.sh</code>. Usa Python 3.</p><p class="sub">Busca la TV y te dice si es compatible antes de cambiar algo.</p></li>
-      <li><h3>Apaga y enciende la TV</h3><p class="sub">Espera 10 segundos entre una cosa y otra. Ya sale el menú nuevo.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v28M21 28l11 11 11-11M12 46v6a4 4 0 0 0 4 4h32a4 4 0 0 0 4-4v-6"/></svg><h3>Descarga y descomprime</h3><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-linux.tar.gz">Descargar</a></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="12" width="48" height="32" rx="5"/><path d="M24 54h16M27 21l12 7-12 7z"/></svg><h3><code>./INSTALAR.sh</code> en una terminal</h3><p class="sub">Usa Python 3.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v20M45 17a20 20 0 1 1-26 0"/></svg><h3>Apaga y enciende la TV</h3><p class="sub">Espera 10 segundos entre una cosa y otra.</p></li>
     </ol>
     
   </div>
@@ -260,23 +287,27 @@ section{scroll-margin-top:0}
     <li class="mio"><strong>TCL Launcher</strong><span>Toma el lugar del menú original</span></li>
     <li><strong>DirectFB</strong><span>Lleva cada pantalla al panel</span></li>
   </ol>
+  <details class="mas"><summary>Ver la ficha completa</summary>
   <div class="dos tecnica">
     <div class="caja"><h3>La TV</h3><dl><div><dt>Sistema</dt><dd>Linux 3.1.10, no Android</dd></div><div><dt>Procesador</dt><dd>MStar, MIPS 34Kc de 32 bits y 1 núcleo</dd></div><div><dt>Decimales</dt><dd>Sin FPU: los calcula por software</dd></div><div><dt>Memoria</dt><dd>228 MB para el sistema</dd></div><div><dt>Espacio para apps</dt><dd>183 MB</dd></div><div><dt>Bibliotecas</dt><dd>glibc 2.8, GLib 2.24</dd></div><div><dt>Gráficos y video</dt><dd>DirectFB 1.4, GStreamer 0.10</dd></div><div><dt>Consola</dt><dd>BusyBox 1.14.2</dd></div><div><dt>Menú</dt><dd>1280 × 720</dd></div></dl></div>
     <div class="caja"><h3>El programa</h3><dl><div><dt>Lenguaje</dt><dd>Rust, sin biblioteca estándar</dd></div><div><dt>Dibujo</dt><dd>Por software, solo lo que cambia</dd></div><div><dt>Fondos</dt><dd>RGB565, listos para copiar</dd></div><div><dt>Ayudantes</dt><dd>Cinco programas pequeños, también en Rust</dd></div><div><dt>Se instala en</dt><dd>/OAD/indice, sin tocar el firmware</dd></div><div><dt>Protección</dt><dd>Tras 3 encendidos fallidos vuelve el menú original</dd></div><div><dt>Internet</dt><dd>Solo para el clima y ajustar la hora</dd></div><div><dt>Idioma y licencia</dt><dd>Español, MIT</dd></div></dl></div>
   </div>
+  </details>
 </section>
 
 <section id="guia">
   <h2>Úsalo como guía</h2>
-  <p class="sub">Cópialo, cámbialo y haz el tuyo. Puedes empezar sin la TV: el menú también se dibuja en la computadora.</p>
-  <div class="dos tecnica">
-    <div class="caja"><h3>Pruébalo en tu computadora</h3><pre><code>git clone https://github.com/CodeBreakCyber/tcl-launcher
+  <p class="sub">Cópialo y haz el tuyo. Con esto ves el menú en tu computadora, sin tener la TV:</p>
+  <pre><code>git clone https://github.com/CodeBreakCyber/tcl-launcher
 cd tcl-launcher
 python3 launcher/herr/fondos.py
 cd vista
-cargo +nightly run --release</code></pre><p class="sub">Crea las pantallas como imágenes. Lo que hace falta está en <a href="https://github.com/CodeBreakCyber/tcl-launcher/blob/main/COMPILAR.md">cómo compilarlo</a>.</p><p class="sub">Si lo llevas a otro modelo, no quites la comprobación del instalador sin revisar antes <code>apm.rs</code>, <code>dfb.rs</code> y el arranque.</p><a class="b" href="https://github.com/CodeBreakCyber/tcl-launcher/fork">Hacer mi copia</a></div>
-    <div class="caja"><h3>Dónde está cada cosa</h3><dl><div><dt><code>ui.rs</code></dt><dd>Pantallas, tarjetas y teclas</dd></div><div><dt><code>reloj.rs</code></dt><dd>Los doce relojes</dd></div><div><dt><code>gfx.rs</code></dt><dd>Letras, fotos y sombras</dd></div><div><dt><code>tv.rs</code></dt><dd>Wi-Fi, clima y memoria</dd></div><div><dt><code>apm.rs</code> <code>dfb.rs</code></dt><dd>Conexión con la TV</dd></div><div><dt><code>ayudantes/</code></dt><dd>Fotos, video y TV Box</dd></div><div><dt><code>fotos/</code></dt><dd>Los fondos: pon los tuyos</dd></div></dl></div>
-  </div>
+cargo +nightly run --release</code></pre>
+  <div class="botones izq"><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/fork">Hacer mi copia</a><a class="b" href="https://github.com/CodeBreakCyber/tcl-launcher/blob/main/COMPILAR.md">Cómo compilarlo</a></div>
+  <details class="mas"><summary>Dónde está cada cosa en el código</summary>
+  <div class="tecnica"><div class="caja"><h3>Dónde está cada cosa</h3><dl><div><dt><code>ui.rs</code></dt><dd>Pantallas, tarjetas y teclas</dd></div><div><dt><code>reloj.rs</code></dt><dd>Los doce relojes</dd></div><div><dt><code>gfx.rs</code></dt><dd>Letras, fotos y sombras</dd></div><div><dt><code>tv.rs</code></dt><dd>Wi-Fi, clima y memoria</dd></div><div><dt><code>apm.rs</code> <code>dfb.rs</code></dt><dd>Conexión con la TV</dd></div><div><dt><code>ayudantes/</code></dt><dd>Fotos, video y TV Box</dd></div><div><dt><code>fotos/</code></dt><dd>Los fondos: pon los tuyos</dd></div></dl></div></div>
+  <p class="sub">Si lo llevas a otro modelo, no quites la comprobación del instalador sin revisar antes <code>apm.rs</code>, <code>dfb.rs</code> y el arranque.</p>
+  </details>
 </section>
 
 <section id="dudas">
@@ -296,6 +327,39 @@ cargo +nightly run --release</code></pre><p class="sub">Crea las pantallas como 
 </footer>
 </div>
 <script>
+// Tres preguntas: cada respuesta lleva a otra pregunta o a un resultado
+{
+  const P = {
+    menu: [1, '¿Qué sale al encender tu TV?', [['Google TV, Android, Roku o Fire TV', 'otra'], ['Un menú propio de TCL', 'modelo']]],
+    modelo: [2, '¿Qué modelo es? Míralo en la etiqueta de atrás.', [['L32S4600', 'root'], ['Otro o no sé', 'rootq']]],
+    root: [3, '¿Tiene root?', [['Sí', 'si'], ['No', 'noroot'], ['No sé', 'nose']]],
+    rootq: [3, '¿Tiene root?', [['Sí', 'quiza'], ['No', 'noroot'], ['No sé', 'nose']]],
+  }, R = {
+    si: ['bien', '✓', 'Debería servir', 'El instalador lo confirma antes de cambiar algo.', 1],
+    quiza: ['duda', '?', 'Quizá', 'Depende de la versión. El instalador lo revisa y, si no coincide, no cambia nada.', 1],
+    nose: ['duda', '?', 'Compruébalo', 'Abre el instalador: si no puede entrar a tu TV, te avisa y no cambia nada.', 1],
+    noroot: ['mal', '✕', 'Todavía no', 'Sin root la TV está cerrada y el instalador no puede entrar.'],
+    otra: ['mal', '✕', 'No sirve en esa TV', 'Usa otro sistema. Este menú es solo para TCL con Linux.'],
+  }, q = document.getElementById('q'), puntos = document.querySelectorAll('.puntos i');
+  const boton = (texto, hace) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = texto; b.onclick = hace; return b; };
+  const ve = (n, foco) => {
+    const caja = document.createElement('div'); caja.className = 'opciones'; q.classList.remove('entra'); void q.offsetWidth; q.classList.add('entra');
+    if (P[n]) {
+      const [paso, texto, ops] = P[n], h = document.createElement('h3'); h.textContent = texto;
+      caja.append(...ops.map(([t, a]) => boton(t, () => ve(a, true)))); q.replaceChildren(h, caja);
+      puntos.forEach((p, i) => p.classList.toggle('ya-va', i < paso));
+    } else {
+      const [tipo, signo, titulo, texto, baja] = R[n], f = document.createElement('div'); f.className = 'fallo ' + tipo;
+      const b = document.createElement('b'), h = document.createElement('h3'), p = document.createElement('p'); b.textContent = signo; b.ariaHidden = 'true'; h.textContent = titulo; p.textContent = texto; p.className = 'sub'; f.append(b, h, p);
+      if (baja) caja.append(boton('Ir a instalar', () => document.getElementById('instalar').scrollIntoView()));
+      if (n === 'noroot') caja.append(boton('¿Qué es el root?', () => document.getElementById('root').scrollIntoView({ block: 'center' })));
+      if (n !== 'si') caja.append(boton('Preguntar en GitHub', () => { location.href = 'https://github.com/CodeBreakCyber/tcl-launcher/issues/new'; }));
+      caja.append(boton('Empezar otra vez', () => ve('menu', true))); q.replaceChildren(f, caja); puntos.forEach(p => p.classList.add('ya-va'));
+    }
+    if (foco) caja.firstChild.focus({ preventScroll: true });
+  };
+  ve('menu');
+}
 // Abre los pasos del sistema que usa quien visita
 { const so = /Mac/.test(navigator.userAgent) ? 'mac' : /Linux|X11/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent) ? 'linux' : 'windows'; document.getElementById('so-' + so).checked = true; }
 </script>
