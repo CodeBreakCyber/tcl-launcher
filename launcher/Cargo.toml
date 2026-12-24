@@ -5,6 +5,7 @@ edition="2021"
 [features]
 host=[]
 [profile.release]
+trim-paths="all"
 panic="abort"
 opt-level=3
 lto=true

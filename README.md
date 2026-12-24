@@ -6,6 +6,8 @@
 
 Launcher libre para Smart TV TCL sin Android. Reemplaza el menú de fábrica por uno rápido, en español y manejado solo con el control. Hecho en Rust, probado en una **TCL L32S4600** (procesador MStar, Linux).
 
+> **Beta.** Ya funciona en la TV donde se hizo, pero todavía faltan cosas y pruebas en otras TV. Irá recibiendo actualizaciones; las novedades salen en [Releases](https://github.com/CodeBreakCyber/tcl-launcher/releases).
+
 ## ¿Sirve en mi TV?
 
 **No sirve en cualquier TCL.** Tiene que cumplir las tres:

@@ -1,6 +1,7 @@
 [build]
 target="mipsel-unknown-linux-gnu"
 [unstable]
+trim-paths=true
 build-std=["core","alloc"]
 [target.mipsel-unknown-linux-gnu]
 linker="rust-lld"
