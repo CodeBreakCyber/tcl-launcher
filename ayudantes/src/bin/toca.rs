@@ -219,8 +219,9 @@ impl Reproductor {
             printf(c"toca: no se pudo preparar\n".as_ptr());
             acaba(ERROR)
         }
-        // con candado: la descarga es nuestra y el reproductor solo recibe el video
-        if CStr::from_ptr(uri).to_bytes().starts_with(b"https://") {
+        // con candado, o video seguido sin lista: la descarga es nuestra y el reproductor solo recibe el video
+        let u = CStr::from_ptr(uri).to_bytes();
+        if u.starts_with(b"https://") || u.starts_with(b"http://") && !u.windows(5).any(|x| x == b".m3u8") {
             DIRECTO.store(uri, Relaxed);
             let une: extern "C" fn(Cosa, *const c_char, Cosa, Cosa, Cosa, c_int) -> c_ulong =
                 transmute(busca(objetos, c"g_signal_connect_data"));
@@ -284,12 +285,16 @@ unsafe fn red(uri: *const c_char) -> ! {
                     let r = c.trozo(&mut |p| {
                         bien |= p.first() == Some(&0x47);
                         n += p.len();
-                        bien.then_some(())
+                        // un video seguido no acaba: con 600 KB ya se sabe que llega
+                        (bien && n < 600_000).then_some(())
                     });
                     match r {
                         Trozo::Error(e) => {
-                            di(c"red", if bien { e } else { "no es TS" });
-                            n = 0
+                            if !bien || n < 100_000 {
+                                di(c"red", if bien { e } else { "no es TS" });
+                                n = 0
+                            }
+                            break;
                         }
                         _ => {}
                     }

@@ -58,6 +58,8 @@ pub struct Canal {
     texto: Option<String>,
     sigue: Option<u64>,
     clave: Option<(String, [u8; 16])>,
+    /// La dirección da el video seguido, sin lista: así emiten muchos aparatos por su IP.
+    seguido: bool,
     /// Segundos que conviene esperar si aún no hay nada nuevo.
     pub espera: u32,
 }
@@ -74,7 +76,16 @@ impl Canal {
         let mut red = Red::nueva().ok_or("no arranca la conexión")?;
         let mut u = String::from(u);
         for _ in 0..3 {
-            let (v, d) = red.baja(&u).ok_or("el servidor no responde")?;
+            let (mut d, mut ts) = (Vec::new(), false);
+            let v = red.baja_en(&u, &mut |x| {
+                ts |= d.is_empty() && x.first() == Some(&0x47);
+                d.extend_from_slice(x);
+                (!ts && d.len() < 2 << 20).then_some(())
+            });
+            if ts {
+                return Ok(Canal { red, lista: u, texto: None, sigue: None, clave: None, seguido: true, espera: 1 });
+            }
+            let v = v.ok_or("el servidor no responde")?;
             let t = String::from_utf8_lossy(&d).into_owned();
             if !t.trim_start_matches('\u{feff}').starts_with("#EXTM3U") {
                 return Err("eso no es un canal");
@@ -86,12 +97,18 @@ impl Canal {
             if t.contains("#EXT-X-MAP") {
                 return Err("formato que la TV no entiende");
             }
-            return Ok(Canal { red, lista: v, texto: Some(t), sigue: None, clave: None, espera: 2 });
+            return Ok(Canal { red, lista: v, texto: Some(t), sigue: None, clave: None, seguido: false, espera: 2 });
         }
         Err("lista sin fin")
     }
     /// Entrega el siguiente trozo a `da`, poco a poco: nunca hay un trozo entero en la memoria.
     pub fn trozo(&mut self, da: &mut Da) -> Trozo {
+        if self.seguido {
+            let u = self.lista.clone();
+            // no acaba nunca: si vuelve es que se cortó
+            let _ = self.red.baja_en(&u, da);
+            return Trozo::Error("se cortó el video");
+        }
         let t = match self.texto.take() {
             Some(t) => t,
             None => match self.red.baja(&self.lista) {

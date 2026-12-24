@@ -419,8 +419,10 @@ impl Red {
         } else {
             cerrar = true;
             loop {
-                da(&c.sobra)?;
-                c.sobra.clear();
+                if !c.sobra.is_empty() {
+                    da(&c.sobra)?;
+                    c.sobra.clear()
+                }
                 if !c.mas()? {
                     break;
                 }
