@@ -16,8 +16,12 @@ use ui::*;
 /// Menú con el estilo de tarjetas, para las tomas que cuentan teclas.
 fn clasico() -> Ui {
     let mut u = Ui::new();
-    u.est = [0; 7];
+    u.est = [0, 0, 0, 0, 0, 0, 0, 2];
     u
+}
+/// Un estilo con su nivel de vidrio.
+fn con(e: [usize; 7], v: usize) -> [usize; 8] {
+    core::array::from_fn(|i| if i < 7 { e[i] } else { v })
 }
 fn main() {
     let fo = |i: usize| -> Vec<u16> {
@@ -472,12 +476,12 @@ fn main() {
         [3, 2, 2, 2, 2, 2, 0],
     ];
     let extras = ui::extras(&std::fs::read_to_string("../vista/apps.txt").unwrap_or_default());
-    std::thread::scope(|hilos| for est in &estilos {
+    std::thread::scope(|hilos| for (nv, est) in estilos.iter().enumerate() {
         let (mut d, extras, foto) = (d.clone(), extras.clone(), &foto0);
         hilos.spawn(move || {
         let f = foto;
         let mut u = clasico();
-        u.est = *est;
+        u.est = con(*est, nv % 4);
         u.nfondos = 8;
         // con apps de la TV Box, para que haya más de las que caben
         u.pon_extras(extras.clone());
@@ -537,7 +541,7 @@ fn main() {
             for disf in 0..12 {
                 let mut e = Vivo { v: d.v, wifi: 80, red: "Mi casa".into(), hora: Some((9, 37)), fecha: "jueves 24 de diciembre".into(), ..Default::default() };
                 let mut u = clasico();
-                u.est = *est;
+                u.est = con(*est, nv % 4);
                 u.nfondos = 8;
                 u.p = p;
                 u.reloj = [disf, (disf + j) % 2, 0, j % 2];
@@ -590,6 +594,9 @@ fn main() {
         ("i3c", [3, 0, 1, 2, 0, 1, 0], 3, 0, P::Reloj, 0),
         ("i3d", [3, 0, 1, 2, 0, 1, 0], 3, 0, P::Red, 1),
         ("i0a", [0, 0, 1, 0, 0, 0, 0], 3, 0, P::Aspecto, 1),
+        ("v1", [1, 0, 1, 1, 0, 0, 0], 5, 0, P::Aspecto, 2),
+        ("v2", [3, 0, 1, 2, 0, 1, 0], 0, 0, P::Inicio, 4),
+        ("v3", [3, 0, 1, 2, 0, 1, 0], 0, 0, P::Inicio, 4),
         ("m1", [1, 0, 1, 1, 0, 0, 0], 5, 0, P::Mover, 0),
         ("m2", [2, 1, 1, 0, 3, 2, 0], 6, 1, P::Mover, 2),
         ("m3", [3, 0, 1, 2, 0, 1, 0], 3, 0, P::Mover, 1),
@@ -598,7 +605,8 @@ fn main() {
         u.nfondos = 17;
         u.pon_extras(extras.clone());
         u.apps = vec![0, 7, 8, 3, 9, 5, 4, 1];
-        (u.est, u.fondo, u.acento, u.p, u.f) = (est, bg, ac, p, f0);
+        let v = [2, 0, 1, 3][n.strip_prefix('v').and_then(|x| x.parse().ok()).unwrap_or(0)];
+        (u.est, u.fondo, u.acento, u.p, u.f) = (con(est, v), bg, ac, p, f0);
         if n == "m1" {
             for k in [Izq; 14].iter().chain(&[Arriba, Arriba, Ok, Der, Der, Der, Ok, Ok]) {
                 u.tecla(*k, &d);

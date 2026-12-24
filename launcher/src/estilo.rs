@@ -16,7 +16,9 @@ pub const HOR: usize = 3;
 pub const CLI: usize = 4;
 pub const BAR: usize = 5;
 pub const WIF: usize = 6;
-pub const NOMBRE: [&str; 7] = ["Estilo", "Iconos", "Tamaño", "Hora", "Clima", "Barra", "Wi-Fi"];
+pub const VID: usize = 7;
+const VIDRIO: [&str; 4] = ["Transparente", "Poco borroso", "Borroso", "Muy borroso"];
+pub const NOMBRE: [&str; 8] = ["Estilo", "Iconos", "Tamaño", "Hora", "Clima", "Barra", "Wi-Fi", "Vidrio"];
 /// Hora, clima y barra con que se estrena cada estilo.
 const RECOMIENDA: [[usize; 3]; 4] = [[0, 0, 0], [1, 0, 0], [0, 3, 2], [2, 0, 1]];
 /// En el muelle la barra va dentro, con las apps.
@@ -81,7 +83,7 @@ impl Ui {
     pub fn opciones(&self, k: usize) -> &'static [usize] {
         let e = self.est[EST];
         match k {
-            EST => &[0, 1, 2, 3],
+            EST | VID => &[0, 1, 2, 3],
             TAMA if e == 0 => &[],
             // en el panel las apps ocupan un lado y la hora va en el otro
             HOR if e == 3 => &[2, 0],
@@ -109,6 +111,7 @@ impl Ui {
             HOR => HORA[v],
             CLI => CLIMA[v],
             BAR => BARRA[v],
+            VID => VIDRIO[v],
             _ => WIFI[v],
         }
     }
@@ -129,6 +132,7 @@ impl Ui {
             HOR => (m[0], m[2]) = ((0, 0), (0, 0)),
             CLI => m[1] = (0, 0),
             TAMA | BAR => *m = [(0, 0); 3],
+            VID => self.de_quien = 0,
             _ => {}
         }
         self.cambio = true;
@@ -362,7 +366,7 @@ impl Ui {
     /// Lo elegido, igual en todo el menú: levantado, con sombra, y del color del menú mezclado con el fondo.
     pub fn alza(&self, l: &mut Lienzo, r: R, radio: i32) {
         elevado(l, r, radio);
-        l.esmerila(&self.borroso, r.0, r.1, r.2, r.3, radio, ac_de(self), (236, 196))
+        l.esmerila(&self.borroso, r.0, r.1, r.2, r.3, radio, ac_de(self), if self.est[VID] == 0 { (244, 226) } else { (236, 196) })
     }
     fn tono(&self) -> &'static Tono {
         if self.claro { &CLA } else { &OSC }
@@ -743,18 +747,15 @@ impl Ui {
             _ => self.ocupa(),
         };
         // se atenúa lo demás
-        l.alfa = 120;
-        let (a, b, c, e) = ((r.0 - 8).max(0), (r.1 - 8).max(0), (r.2 + 8).min(1280), (r.3 + 8).min(720));
-        l.rect(0, 0, 1280, b, 0x06060a);
-        l.rect(0, e, 1280, 720 - e, 0x06060a);
-        l.rect(0, b, a, e - b, 0x06060a);
-        l.rect(c, b, 1280 - c, e - b, 0x06060a);
-        l.alfa = 255;
+        l.atenua((r.0 - 14, r.1 - 10, r.2 + 14, r.3 + 10), 28, 120);
         let n = format!("Moviendo {}", ["la hora", "el clima", "las apps"][self.f.min(2)]);
         let m = "Flechas: mover   ·   OK: otra cosa   ·   Menú: como venía   ·   Atrás: guardar";
         let w = ancho(F40, &n).max(ancho(F26, m)) + 72;
         // el letrero, donde no tape lo que se mueve
-        let y = [312, 24, 588, 160, 450].into_iter().find(|y| y + 116 < b || *y > e).unwrap_or(24);
+        let c = s.clima.map_or((0, 0, 0, 0), |(x, y, w)| (x, y - 38, x + w, y + 14));
+        let pisa = |y: i32, b: R| (b.2.min(640 + w / 2) - b.0.max(640 - w / 2)).max(0) * (b.3.min(y + 116) - b.1.max(y)).max(0);
+        let tapa = |y: i32| pisa(y, r) as i64 * 50 + pisa(y, s.hora) as i64 + pisa(y, c) as i64 + pisa(y, self.ocupa()) as i64;
+        let y = (0..15).map(|i| 24 + i * 40).min_by_key(|y| tapa(*y)).unwrap_or(24);
         let t = self.tono();
         elevado(l, (640 - w / 2, y, w, 108), 30);
         self.vidrio(l, (640 - w / 2, y, w, 108), 30);
@@ -852,11 +853,6 @@ impl Ui {
         let (x, w, h) = (q.x, q.w, q.alto);
         if s {
             self.alza(l, (x - 6, y - 4, w + 12, h + 8), 24)
-        } else if self.est[EST] == 0 {
-            let t = self.tono();
-            l.alfa = t.op;
-            l.redondo(x, y, w, h, 22, t.caja, true);
-            l.alfa = 255
         } else if q.hoja.is_none() {
             self.vidrio(l, (x, y, w, h), 22)
         }

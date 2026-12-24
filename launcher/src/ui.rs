@@ -305,7 +305,7 @@ pub struct Ui {
     pub apps: Vec<usize>,
     pub usos: Vec<u32>,
     /// Estilo, iconos, tamaño y sitio de cada cosa; ver `estilo`.
-    pub est: [usize; 7],
+    pub est: [usize; 8],
     /// Lo que se movió a mano en cada estilo: hora, clima y apps.
     pub mov: [[(i32, i32); 3]; 4],
     borroso: Vec<u32>,
@@ -567,7 +567,7 @@ impl Ui {
             sucio: alloc::vec![TODO],
             apps: alloc::vec![0, 7, 6, 3, 2, 5, 4],
             usos: alloc::vec![0; NA],
-            est: [1, 0, 1, 1, 0, 0, 0],
+            est: [1, 0, 1, 1, 0, 0, 0, 2],
             mov: [[(0, 0); 3]; 4],
             borroso: Vec::new(),
             de_quien: 0,
@@ -669,8 +669,8 @@ impl Ui {
                         self.mov = core::array::from_fn(|e| core::array::from_fn(|q| (v[e * 6 + q * 2], v[e * 6 + q * 2 + 1])))
                     }
                 }
-                "estilo" if n.len() == 7 => {
-                    let t = [ESTILO.len(), 3, 3, 3, 5, 3, 3];
+                "estilo" if n.len() == 8 => {
+                    let t = [ESTILO.len(), 3, 3, 3, 5, 3, 3, 4];
                     self.est = core::array::from_fn(|i| if n[i] < t[i] { n[i] } else { 0 })
                 }
                 "uso" => {
@@ -784,6 +784,7 @@ impl Ui {
             P::Aspecto => alloc::vec![
                 es(ic::CASA, EST),
                 es(ic::TIENDA, ICO),
+                es(ic::NIEBLA, VID),
                 ir(ic::AJUSTES, "Posiciones", "Hora, clima, barra", P::Posicion),
                 Fila {
                     i: ic::FOTO,
@@ -1538,7 +1539,7 @@ impl Ui {
         let k = foto.iter().step_by(9973).fold(foto.len() as u64, |s, p| s.wrapping_mul(31).wrapping_add(*p as u64));
         if k != self.de_quien {
             self.de_quien = k;
-            self.borroso = borroso(foto)
+            self.borroso = borroso(foto, self.est[VID])
         }
         for r in &v {
             l.clip = *r;
@@ -1578,7 +1579,7 @@ impl Ui {
                 _ => {}
             };
         }
-        if self.p == P::Inicio && self.est != [0; 7] {
+        if self.p == P::Inicio && self.est[HOR..=WIF] != [0; 4] {
             return self.sucio.push((0, 0, 1280, 356));
         }
         match self.p {

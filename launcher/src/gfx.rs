@@ -118,9 +118,10 @@ fn muestra(s: i32, t: i32, x: i32, y: i32, dame: impl Fn(usize) -> u32) -> u32 {
     let en = |x: i32, y: i32| dame((y * s + x) as usize);
     ((en(a, b) * (64 - f) + en(c, b) * f) * (64 - g) + (en(a, d) * (64 - f) + en(c, d) * f) * g) >> 12
 }
-/// El fondo muy borroso, a 160x90: se calcula una vez por foto y con él se dibuja el vidrio.
-pub fn borroso(f: &[u16]) -> Vec<u32> {
-    if f.len() < 1280 * 720 {
+/// El fondo borroso, a 160x90: se calcula una vez por foto y con él se dibuja el vidrio. `n` es cuánto, de 1 a 3; 0 lo deja transparente.
+pub fn borroso(f: &[u16], n: usize) -> Vec<u32> {
+    let (veces, m) = [(0, 0), (1, 1), (3, 2), (4, 5)][n.min(3)];
+    if n == 0 || f.len() < 1280 * 720 {
         return Vec::new();
     }
     let mut v: Vec<[u32; 3]> = Vec::with_capacity(160 * 90);
@@ -136,21 +137,21 @@ pub fn borroso(f: &[u16]) -> Vec<u32> {
             v.push(s.map(|x| x / 16))
         }
     }
-    // tres pasadas a lo ancho y a lo alto
-    for _ in 0..3 {
+    // pasadas a lo ancho y a lo alto
+    for _ in 0..veces {
         for (n, salto, lineas, linea) in [(160i32, 1i32, 90, 160), (90, 160, 160, 1)] {
             for l in 0..lineas {
                 let o = (l * linea) as i32;
                 let u: Vec<[u32; 3]> = (0..n).map(|i| v[(o + i * salto) as usize]).collect();
                 for i in 0..n {
                     let mut s = [0; 3];
-                    for k in -3..=3 {
+                    for k in -m..=m {
                         let p = u[(i + k).clamp(0, n - 1) as usize];
                         for c in 0..3 {
                             s[c] += p[c]
                         }
                     }
-                    v[(o + i * salto) as usize] = s.map(|x| x / 7)
+                    v[(o + i * salto) as usize] = s.map(|x| x / (2 * m as u32 + 1))
                 }
             }
         }
@@ -247,13 +248,8 @@ impl Lienzo {
     }
     /// Vidrio esmerilado: el fondo borroso `b` (160x90) teñido, en un rectángulo redondeado.
     pub fn esmerila(&mut self, b: &[u32], x: i32, y: i32, w: i32, h: i32, r: i32, c: u32, (o0, o1): (u32, u32)) {
-        if b.len() < 160 * 90 {
-            let k = self.alfa;
-            self.alfa = 200;
-            self.redondo(x, y, w, h, r, c, true);
-            self.alfa = k;
-            return;
-        }
+        // sin fondo borroso el vidrio es transparente: se tiñe lo que haya detrás
+        let claro = b.len() < 160 * 90;
         let r = r.min(h / 2).min(w / 2);
         let v = self.clip;
         let (a0, a1) = (x.max(v.0), (x + w).min(v.2));
@@ -273,18 +269,20 @@ impl Lienzo {
             // más cuerpo abajo que arriba, o al revés: así no queda plano
             let op = (o0 * (y + h - j) as u32 + o1 * (j - y) as u32) / h as u32;
             let (q, f) = casilla(j, 90);
-            let (u, s) = (&b[q * 160..q * 160 + 160], (q + 1).min(89) * 160);
-            for (i, d) in fila[..160].iter_mut().enumerate() {
-                *d = mezcla(entre(u[i], b[s + i], f), c, op)
+            if !claro {
+                let (u, s) = (&b[q * 160..q * 160 + 160], (q + 1).min(89) * 160);
+                for (i, d) in fila[..160].iter_mut().enumerate() {
+                    *d = mezcla(entre(u[i], b[s + i], f), c, op)
+                }
+                fila[160] = fila[159]
             }
-            fila[160] = fila[159];
             let dy = if j - y < r { r - (j - y) } else { r - (y + h - 1 - j) };
             let o = (j * self.w) as usize;
             for i in a0..a1 {
                 let (q, f) = casilla(i, 160);
-                let k = 0xff000000 | entre(fila[q], fila[q + 1], f);
                 let dx = if i - x < r { r - (i - x) } else { r - (x + w - 1 - i) };
                 let d = &mut self.b[o + i as usize];
+                let k = if claro { mezcla(*d, c, op) } else { 0xff000000 | entre(fila[q], fila[q + 1], f) };
                 if dx > 0 && dy > 0 {
                     let (p, q) = ((2 * dx - 1) as u32, (2 * dy - 1) as u32);
                     let a = ((r * 64 + 32 - raiz((p * p + q * q) * 1024) as i32) * 4).clamp(0, 255) as u32;
@@ -293,6 +291,26 @@ impl Lienzo {
                     }
                 } else {
                     *d = k
+                }
+            }
+        }
+    }
+    /// Oscurece todo menos un rectángulo redondeado.
+    pub fn atenua(&mut self, (x, y, x1, y1): (i32, i32, i32, i32), r: i32, a: u32) {
+        let v = self.clip;
+        for j in v.1..v.3 {
+            let dy = (y + r - j).max(j - (y1 - 1 - r)).max(0);
+            for i in v.0..v.2 {
+                let dx = (x + r - i).max(i - (x1 - 1 - r)).max(0);
+                let k = if dy > r || dx > r {
+                    a
+                } else if dx == 0 || dy == 0 {
+                    0
+                } else {
+                    a * (raiz(((dx * dx + dy * dy) * 256) as u32) as i32 - r * 16 + 8).clamp(0, 16) as u32 / 16
+                };
+                if k > 0 {
+                    self.px(i, j, 0x06060a, k)
                 }
             }
         }
