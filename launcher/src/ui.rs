@@ -669,7 +669,7 @@ impl Ui {
                     if n.len() == 9 {
                         n.push(0)
                     }
-                    let t = [ESTILO.len(), 3, 3, 3, 5, 3, 3, 4, 2, 2];
+                    let t = [ESTILO.len(), 3, 3, 3, 5, 3, 3, 4, 2, 3];
                     self.est = core::array::from_fn(|i| if n[i] < t[i] { n[i] } else { 0 })
                 }
                 "uso" => {

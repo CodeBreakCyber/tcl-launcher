@@ -20,7 +20,15 @@ pub const VID: usize = 7;
 const VIDRIO: [&str; 4] = ["Transparente", "Poco borroso", "Borroso", "Muy borroso"];
 pub const FON: usize = 8;
 pub const RES: usize = 9;
-const RESALTE: [&str; 2] = ["De vidrio", "De color"];
+const RESALTE: [&str; 3] = ["Del estilo", "De color", "De vidrio"];
+#[derive(PartialEq, Clone, Copy)]
+enum Modo {
+    Vidrio,
+    Color,
+    Punto,
+    Linea,
+    Blanco,
+}
 const BANDEJA: [&str; 2] = ["De vidrio", "Sin bandeja"];
 pub const NOMBRE: [&str; 10] = ["Estilo", "Iconos", "Tamaño de las apps", "Hora", "Clima", "Barra", "Wi-Fi", "Vidrio", "Bandeja", "Lo elegido"];
 /// Hora, clima y barra con que se estrena cada estilo.
@@ -116,7 +124,8 @@ impl Ui {
         match k {
             EST | VID => &[0, 1, 2, 3],
             FON if e == 0 => &[],
-            FON | RES => &[0, 1],
+            FON => &[0, 1],
+            RES => &[0, 2, 1],
             // en el panel las apps ocupan un lado y la hora va en el otro
             HOR if e == 3 => &[2, 0],
             // la barra de arriba empieza a la izquierda
@@ -512,29 +521,69 @@ impl Ui {
         let (c, op) = if self.claro { (0xf7f3ec, (196, 164)) } else { (0x0e1018, (92, 140)) };
         l.esmerila(&self.borroso, x, y, w, h, r, c, op)
     }
-    /// Lo elegido, igual en todo el menú: levantado y con sombra. De vidrio, con un toque del color del menú, o de ese color.
+    /// Cómo se resalta lo elegido. Cada estilo tiene su forma, la misma en el inicio y en sus listas.
+    fn modo(&self) -> Modo {
+        match (self.est[RES], self.est[EST]) {
+            (1, _) => Modo::Color,
+            (2, _) | (_, 0) => Modo::Vidrio,
+            (_, 1) => Modo::Punto,
+            (_, 2) => Modo::Linea,
+            // sobre el tema claro el blanco no se vería
+            _ if self.claro => Modo::Color,
+            _ => Modo::Blanco,
+        }
+    }
+    /// Lo elegido lleva fondo lleno, con el texto oscuro encima.
+    fn lleno(&self) -> bool {
+        matches!(self.modo(), Modo::Color | Modo::Blanco)
+    }
+    /// Vidrio limpio: apenas toma el color del menú, para que no se ensucie con la foto.
+    fn limpio(&self) -> u32 {
+        mezcla(ac_de(self), if self.claro { 0xffffff } else { 0x454b5a }, 216) & 0xffffff
+    }
     pub fn alza(&self, l: &mut Lienzo, r: R, radio: i32) {
-        elevado(l, r, radio);
+        let (x, y, w, h) = r;
         let ac = ac_de(self);
-        let (c, op) = match (self.est[RES], self.claro) {
-            (1, _) => (ac, if self.est[VID] == 0 { (244, 226) } else { (236, 196) }),
-            (_, true) => (mezcla(ac, 0xffffff, 150), (214, 236)),
-            _ => (mezcla(ac, 0x0c0e16, 118), (128, 176)),
+        let m = self.modo();
+        let radio = if m == Modo::Punto { radio.max(h / 2).min(38) } else { radio };
+        elevado(l, r, radio);
+        let (c, op) = match m {
+            Modo::Color => (ac, if self.est[VID] == 0 { (244, 226) } else { (236, 196) }),
+            Modo::Blanco => (0xf6f4f0, (244, 228)),
+            _ if self.claro => (self.limpio(), (214, 236)),
+            Modo::Linea => (0x10131c, (150, 196)),
+            _ => (self.limpio(), (150, 186)),
         };
-        l.esmerila(&self.borroso, r.0, r.1, r.2, r.3, radio, c & 0xffffff, op)
+        l.esmerila(&self.borroso, x, y, w, h, radio, c, op);
+        match m {
+            // como el punto que lleva debajo la app del muelle
+            Modo::Punto => l.redondo(x + 9, y + h / 2 - 8, 5, 16, 2, ac, true),
+            Modo::Linea => l.redondo(x + radio, y + h - 6, w - 2 * radio, 4, 2, ac, true),
+            _ => {}
+        }
     }
     /// Los colores del texto que va encima de lo elegido.
     pub fn encima(&self) -> (u32, u32) {
-        if self.est[RES] == 1 { (SOBRE, 0x4a3a26) } else { (self.tono().tinta, self.tono().sub) }
+        if self.lleno() { (SOBRE, 0x4a3a26) } else { (self.tono().tinta, self.tono().sub) }
     }
     /// Lo elegido donde no hay foto detrás: encima de un canal.
     pub fn llano(&self) -> u32 {
-        if self.est[RES] == 1 { ac_de(self) } else { mezcla(self.tono().caja, ac_de(self), 96) & 0xffffff }
+        match self.modo() {
+            Modo::Color => ac_de(self),
+            Modo::Blanco => 0xf6f4f0,
+            _ if self.claro => mezcla(ac_de(self), 0xffffff, 130) & 0xffffff,
+            _ => self.limpio(),
+        }
     }
     /// La marca de la barra: más viva cuando se está en ella.
     pub fn marca_barra(&self, l: &mut Lienzo, (x, y, w, h): R, r: i32, foco: bool) {
-        l.alfa = if self.est[RES] == 1 { 255 } else if foco { 170 } else { 95 };
-        l.redondo(x, y, w, h, r, ac_de(self), true);
+        let c = match self.modo() {
+            Modo::Color => ac_de(self),
+            Modo::Blanco => 0xf6f4f0,
+            _ => self.tono().tinta,
+        };
+        l.alfa = if self.lleno() { 255 } else if foco { 96 } else { 50 };
+        l.redondo(x, y, w, h, r, c, true);
         l.alfa = 255
     }
     fn tono(&self) -> &'static Tono {
@@ -891,7 +940,7 @@ impl Ui {
             l.icono_en(ico, cx - 15, cy - 13, 32, 0);
             l.alfa = 255
         }
-        l.icono_en(ico, cx - 16, cy - 16, 32, if s && !solo { self.encima().0 } else if s && self.est[RES] == 1 { SOBRE } else if solo { 0xffffff } else { t.tinta });
+        l.icono_en(ico, cx - 16, cy - 16, 32, if s && (!solo || self.lleno()) { self.encima().0 } else if solo { 0xffffff } else { t.tinta });
         if letrero {
             let a = ancho(F30, n) + 40;
             let (x, y) = match self.barra() {

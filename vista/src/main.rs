@@ -21,7 +21,7 @@ fn clasico() -> Ui {
 }
 /// Un estilo con su nivel de vidrio.
 fn con(e: [usize; 7], v: usize, b: usize) -> [usize; 10] {
-    core::array::from_fn(|i| if i < 7 { e[i] } else { [v, b, v % 2][i - 7] })
+    core::array::from_fn(|i| if i < 7 { e[i] } else { [v, b, (v + b) % 3][i - 7] })
 }
 /// Pinta hasta que lo elegido llega a su sitio. Por el camino, cada cuadro es igual que pintarlo entero.
 fn anda(u: &mut Ui, l: &mut gfx::Lienzo, f: &[u16], d: &Vivo, m: Option<&mut gfx::Lienzo>) {
@@ -704,6 +704,7 @@ fn main() {
         u.apps = vec![0, 7, 8, 3, 9, 5, 4, 1];
         let v = [2, 0, 1, 3, 0, 0][n.strip_prefix('v').and_then(|x| x.parse().ok()).unwrap_or(0)];
         (u.est, u.fondo, u.acento, u.p, u.f) = (con(est, v, n.starts_with('t') as usize), bg, ac, p, f0);
+        u.est[9] = 0;
         if n == "p4" {
             u.tecla(CanalMenos, &d);
             u.tecla(CanalMenos, &d);
