@@ -74,7 +74,7 @@ function pieza(donde, src, nombre, ver, an, al, hace) {
   b.onclick = () => { if (!w) return; para(); if (!encendida) enciende(true); hace(b); $('#prueba').scrollIntoView({ block: 'center' }); };
   $(donde).append(b); return b;
 }
-NOMBRES.forEach((n, i) => pieza('#lr', `relojes/${i}.jpg`, n, true, 752, 220, b => {
+NOMBRES.forEach((n, i) => pieza('#lr', `relojes/${i}.jpg`, n, true, 752, 200, b => {
   w.inicio(); w.pon_reloj(i); pinta(); document.querySelectorAll('#lr .pieza').forEach(x => x.setAttribute('aria-pressed', x === b));
 }));
 for (let i = 0; i < 17; i++) pieza('#lf', `mini/${i}.jpg`, `Fondo ${i + 1}`, false, 400, 225, () => { w.inicio(); w.pon_fondo(i); foto(i); });

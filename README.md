@@ -8,7 +8,7 @@ Launcher libre para Smart TV TCL sin Android. Reemplaza el menú de fábrica por
 
 ## ¿Sirve en mi TV?
 
-**No sirve en cualquier TCL.** Hoy solo funciona en las que tienen el mismo programa de fábrica que la L32S4600 y dejan entrar por la red local (telnet). No funciona en TCL con Google TV, Android TV, Roku ni Fire TV.
+**No sirve en cualquier TCL.** Hoy solo funciona en las que tienen el mismo programa de fábrica que la L32S4600 y ya tienen abierto el acceso por red local (telnet, como administrador). La TV de prueba lo tenía abierto de antes; otras pueden venir cerradas, y este proyecto no lo abre ni explica cómo hacerlo. No funciona en TCL con Google TV, Android TV, Roku ni Fire TV.
 
 El instalador lo comprueba primero. Si tu TV no coincide, te lo dice y **no cambia nada**.
 
@@ -45,7 +45,9 @@ Necesitas una computadora en el mismo Wi-Fi que la TV.
 - El instalador entra por telnet sin clave, si la TV lo tiene abierto. No abras ese puerto hacia internet.
 - Modificar una TV tiene riesgo. Esto se ofrece **sin garantía**.
 
-## Para quien programa
+## Úsalo como guía
+
+Cópialo, cámbialo y haz el tuyo. Con `vista/` puedes dibujar y probar el menú en la computadora, sin tener la TV. Para otro modelo hay que revisar `apm.rs`, `dfb.rs` y el arranque.
 
 | Carpeta | Contenido |
 |---|---|

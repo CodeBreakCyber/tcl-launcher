@@ -97,6 +97,7 @@ section{padding:72px 0 0}
 .caja{background:var(--panel);border-radius:var(--r);padding:26px}
 .caja ul{margin:0;padding-left:20px;color:var(--sub)}
 .caja li{margin:7px 0}
+.tecnica dl{margin:14px 0 0}.tecnica dl div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;padding:9px 0}.tecnica dt{color:var(--sub)}.tecnica dd{margin:0;font-weight:600}.tecnica .sub a{color:var(--ac)}
 ol.pasos{list-style:none;counter-reset:p;padding:0;margin:26px 0 0;display:grid;gap:14px}
 .pasos li{counter-increment:p;background:var(--panel);border-radius:var(--r);padding:24px 26px 14px 84px;position:relative}
 .pasos li::before{content:counter(p);position:absolute;left:26px;top:20px;width:38px;height:38px;border-radius:12px;background:var(--ac);color:var(--sobre);display:grid;place-items:center;font-weight:700}
@@ -167,8 +168,8 @@ footer p{max-width:80ch}
   <h2>¿Sirve en mi TV?</h2>
   <p class="sub">Está hecho y probado en una TCL L32S4600. No funciona en cualquier TCL. No hace falta que adivines: el instalador lo comprueba primero y, si no coincide, no cambia nada.</p>
   <div class="dos">
-    <div class="caja"><h3>Puede servir si…</h3><ul><li>Es una TCL con Linux, sin Google TV ni Android TV ni Roku.</li><li>Tiene el mismo programa de fábrica que la L32S4600.</li><li>Deja entrar por la red local (telnet).</li></ul></div>
-    <div class="caja"><h3>No sirve si…</h3><ul><li>Tiene Google TV, Android TV, Roku o Fire TV.</li><li>Es otro modelo con otra versión del sistema.</li><li>El acceso por red está cerrado. No conozco una forma probada de abrirlo.</li></ul></div>
+    <div class="caja"><h3>Puede servir si…</h3><ul><li>Es una TCL con Linux, sin Google TV ni Android TV ni Roku.</li><li>Tiene el mismo programa de fábrica que la L32S4600.</li><li>Ya tiene abierto el acceso por red local (telnet, como administrador). La TV de prueba lo tenía abierto de antes; la tuya puede venir cerrada.</li></ul></div>
+    <div class="caja"><h3>No sirve si…</h3><ul><li>Tiene Google TV, Android TV, Roku o Fire TV.</li><li>Es otro modelo con otra versión del sistema.</li><li>El acceso por red está cerrado. Este proyecto no lo abre ni explica cómo hacerlo.</li></ul></div>
   </div>
 </section>
 
@@ -183,18 +184,20 @@ footer p{max-width:80ch}
 <section id="ficha">
   <h2>Especificaciones</h2>
   <p class="sub">Medidas en una TCL L32S4600 de verdad.</p>
-  <dl class="ficha">
-    <div><dt>TV probada</dt><dd>TCL L32S4600, procesador MStar (MIPS32r2), Linux 3.1.10</dd></div>
-    <div><dt>Hecho en</dt><dd>Rust sin biblioteca estándar, con ayudantes en C</dd></div>
-    <div><dt>Pantalla</dt><dd>1280 × 720, dibujada por software</dd></div>
-    <div><dt>Menú visible</dt><dd>8,6 segundos después de encender</dd></div>
-    <div><dt>Memoria que ocupa</dt><dd>Unos 10 MB</dd></div>
-    <div><dt>Espacio en la TV</dt><dd>30 MB, casi todo fondos. Pide 60 MB libres para instalar</dd></div>
-    <div><dt>Programa</dt><dd>Un archivo de 2 MB</dd></div>
-    <div><dt>Internet</dt><dd>Solo para el clima y poner en hora el reloj</dd></div>
-    <div><dt>Idioma</dt><dd>Español</dd></div>
-    <div><dt>Licencia</dt><dd>MIT</dd></div>
-  </dl>
+   <div class="dos tecnica">
+     <div class="caja"><h3>La TV de prueba</h3><dl><div><dt>Modelo</dt><dd>TCL L32S4600</dd></div><div><dt>Procesador</dt><dd>MStar, MIPS 34Kc (MIPS32r2)</dd></div><div><dt>Sistema</dt><dd>Linux 3.1.10, glibc 2.8</dd></div><div><dt>Memoria</dt><dd>228 MB para el sistema</dd></div><div><dt>Pantalla del menú</dt><dd>1280 × 720</dd></div></dl></div>
+     <div class="caja"><h3>El menú</h3><dl><div><dt>Hecho en</dt><dd>Rust, unas 5000 líneas, con ayudantes en C</dd></div><div><dt>Tamaño</dt><dd>Un archivo de 2 MB</dd></div><div><dt>Memoria que usa</dt><dd>Unos 10 MB; 13 MB como máximo medido</dd></div><div><dt>Procesador en reposo</dt><dd>0,3 % en una muestra de 10 segundos</dd></div><div><dt>Espacio</dt><dd>34 MB, casi todo fondos. Pide 60 MB libres</dd></div><div><dt>Idioma</dt><dd>Español</dd></div></dl></div>
+     <div class="caja"><h3>Cómo dibuja</h3><dl><div><dt>Imagen</dt><dd>Por software, y la entrega con DirectFB</dd></div><div><dt>Repintado</dt><dd>Solo las zonas que cambian</dd></div><div><dt>Letras e iconos</dt><dd>Ya convertidos en imagen, sin calcularlos en la TV</dd></div><div><dt>Fondos</dt><dd>RGB565, listos para copiar a pantalla</dd></div></dl></div>
+     <div class="caja"><h3>Arranque y red</h3><dl><div><dt>Menú visible</dt><dd>8,6 segundos después de encender</dd></div><div><dt>Protección</dt><dd>Si 3 encendidos seguidos salen mal, vuelve el menú original</dd></div><div><dt>Internet</dt><dd>Solo para el clima y poner en hora el reloj</dd></div><div><dt>Sin internet</dt><dd>Reloj de la TV y pronóstico guardado de 7 días</dd></div><div><dt>Licencia</dt><dd>MIT</dd></div></dl></div>
+   </div>
+</section>
+<section id="guia">
+  <h2>Úsalo como guía</h2>
+  <p class="sub">El código es libre: cópialo, cámbialo y haz el tuyo. Puedes empezar sin tener la TV, porque el menú también se dibuja en la computadora.</p>
+  <div class="dos tecnica">
+    <div class="caja"><h3>Dónde está cada cosa</h3><dl><div><dt><code>ui.rs</code></dt><dd>Pantallas, tarjetas y lo que hace cada tecla</dd></div><div><dt><code>reloj.rs</code></dt><dd>Los doce relojes. Aquí se agrega uno nuevo</dd></div><div><dt><code>gfx.rs</code></dt><dd>Dibujo: letras, fotos, sombras y esquinas</dd></div><div><dt><code>tv.rs</code></dt><dd>Lo que se lee de la TV: Wi-Fi, clima, memoria</dd></div><div><dt><code>apm.rs y dfb.rs</code></dt><dd>Conexión con el sistema de la TV</dd></div><div><dt><code>vista/</code></dt><dd>Dibuja y prueba el menú en tu computadora, sin TV</dd></div></dl></div>
+    <div class="caja"><h3>Para empezar</h3><ul><li>Cambia los fondos: pon tus fotos en <code>fotos/</code> y vuelve a crearlos.</li><li>Cambia colores, textos u orden de las tarjetas en <code>ui.rs</code>.</li><li>Para otro modelo hay que revisar <code>apm.rs</code>, <code>dfb.rs</code> y el arranque. No quites la comprobación del instalador sin haberlo hecho.</li></ul><p class="sub"><a href="https://github.com/CodeBreakCyber/tcl-launcher/blob/main/COMPILAR.md">Cómo compilarlo</a> · <a href="https://github.com/CodeBreakCyber/tcl-launcher/fork">Hacer mi copia</a></p></div>
+  </div>
 </section>
 
 <section id="instalar">
