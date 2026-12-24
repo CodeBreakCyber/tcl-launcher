@@ -138,15 +138,24 @@ pub extern "C" fn tecla(k: u32) -> u32 {
             0
         }
         Pide::Canales => {
-            ui::paises(&ui::junta(LISTA, ""), &mut e.d);
-            e.u.f = 0;
+            let t = ui::junta(LISTA, "");
+            ui::apunta(&t, &mut e.d);
+            ui::canales(&t, &mut e.d, &mut Vec::new(), 0);
+            e.u.gf = 0;
+            e.u.col = 0;
             e.u.todo();
             0
         }
-        Pide::Abre(j) if e.d.cat == ui::PAISES && e.d.arch[j].n.starts_with(ui::ANADIR) => {
+        Pide::Ver(j) => {
+            ui::canales(&ui::junta(LISTA, ""), &mut e.d, &mut Vec::new(), j);
+            0
+        }
+        Pide::Anade => {
             e.u.anade();
             0
         }
+        // la página no reproduce canales
+        Pide::Abre(_) if e.d.cat == ui::CANALES => 0,
         // en la página no hay TV que lo compruebe: se enseña cómo queda el último paso
         Pide::Prueba => {
             e.u.nuevo.res = 1;
@@ -157,19 +166,7 @@ pub extern "C" fn tecla(k: u32) -> u32 {
             e.u.atras();
             0
         }
-        Pide::Abre(j) if e.d.cat == ui::PAISES => {
-            ui::canales(&ui::junta(LISTA, ""), &mut e.d, &mut Vec::new(), j);
-            e.u.f = 0;
-            e.u.todo();
-            0
-        }
         Pide::Sube if e.d.cat == ui::CANALES => {
-            ui::paises(&ui::junta(LISTA, ""), &mut e.d);
-            e.u.f = 0;
-            e.u.todo();
-            0
-        }
-        Pide::Sube if e.d.cat == ui::PAISES => {
             e.d.cat = 0;
             e.d.arch.clear();
             e.u.atras();
