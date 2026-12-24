@@ -81,9 +81,6 @@ section{padding:72px 0 0}
 .fondos{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
 .fondos .pieza{line-height:0}
 .fondos .pieza[aria-pressed=true]{outline:4px solid var(--ac);outline-offset:-4px}
-.flujo{list-style:none;padding:0;margin:26px 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
-.flujo img{width:100%;height:auto;border-radius:14px;margin-bottom:14px;display:block}
-.flujo p{font-size:17px}
 .tomas{grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:24px 18px}
 .tomas a{text-decoration:none;color:var(--tinta)}
 .tomas img{display:block;width:100%;height:auto;border-radius:16px;margin-bottom:12px}
@@ -97,6 +94,7 @@ section{padding:72px 0 0}
 .caja{background:var(--panel);border-radius:var(--r);padding:26px}
 .caja ul{margin:0;padding-left:20px;color:var(--sub)}
 .caja li{margin:7px 0}
+.chapas{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:22px 0 0;padding:0}.chapas li{background:var(--panel);border-radius:999px;padding:9px 18px;font-weight:600;font-size:16px}.chapas a{color:var(--ac)}
 .tecnica dl{margin:14px 0 0}.tecnica dl div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;padding:9px 0}.tecnica dt{color:var(--sub)}.tecnica dd{margin:0;font-weight:600}.tecnica .sub a{color:var(--ac)}
 ol.pasos{list-style:none;counter-reset:p;padding:0;margin:26px 0 0;display:grid;gap:14px}
 .pasos li{counter-increment:p;background:var(--panel);border-radius:var(--r);padding:24px 26px 14px 84px;position:relative}
@@ -107,8 +105,46 @@ summary{cursor:pointer;font-weight:700;font-size:19px}
 details p{margin-top:10px;color:var(--sub)}
 footer{padding:80px 0 50px;color:var(--sub);font-size:16px}
 footer p{max-width:80ch}
-@media(max-width:860px){.tv{grid-template-columns:1fr;gap:18px}.control{grid-template-columns:auto 1fr;border-radius:28px;align-items:center;padding:18px}.dos,.ficha{grid-template-columns:1fr}.flujo{grid-template-columns:1fr 1fr}nav{display:none}section{padding-top:58px}.marco{padding:7px 7px 20px;border-radius:12px}.marco::after{bottom:7px}}
-@media(max-width:560px){#lr,#lf{grid-template-columns:1fr 1fr;gap:10px}#lr .pieza{font-size:16px}.flujo{grid-template-columns:1fr}}
+/* descargas */
+.descargas{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px auto 16px;max-width:820px}
+.baja-so{display:flex;align-items:center;gap:16px;padding:20px 22px;border-radius:var(--r);background:var(--panel);color:var(--tinta);text-decoration:none;text-align:left;transition:transform .2s,background .2s}
+.baja-so:hover{transform:translateY(-3px);background:var(--panel2)}
+.baja-so.si{background:var(--ac);color:var(--sobre)}
+.baja-so svg{flex:none}.baja-so strong,.baja-so small{display:block}.baja-so strong{font-size:20px;line-height:1.200}.baja-so small{font-size:15px;opacity:.8}
+/* qué hace */
+.hace{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:26px}
+.hace p{margin:0;color:var(--sub)}.hace img{display:block;width:100%;height:auto}
+.hace .caja:has(img){padding:0;overflow:hidden;display:flex;flex-direction:column}.hace .caja:has(img)>div{padding:22px 26px 26px}
+.hace .ancha{grid-column:span 2}.hace .ancha img{height:100%;min-height:0;flex:1;object-fit:cover;object-position:left top;aspect-ratio:2/1}
+.hace .caja:not(.ancha)>img{flex:1;object-fit:cover;object-position:left top;min-height:0}
+.hace .entera{grid-column:1/-1;display:grid;grid-template-columns:3fr 2fr;gap:28px;align-items:center}
+.opc{font-size:15px;font-weight:400;color:var(--sub);margin-left:6px}
+.caja .si-no{list-style:none;padding:0}.si-no li{position:relative;padding-left:36px;margin:12px 0}
+.si-no li::before{content:"✓";position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;background:#1d4a38;color:#8df0bd;display:grid;place-items:center;font:700 14px system-ui}
+.si-no.no li::before{content:"✕";background:#4d2326;color:#ffa79f}
+/* instalar */
+.guiado{margin-top:26px;position:relative}.guiado>input{position:absolute;opacity:0;pointer-events:none}
+.pestanas{display:inline-flex;gap:6px;padding:6px;border-radius:18px;background:var(--panel)}
+.pestanas label{padding:11px 24px;border-radius:13px;font-weight:700;cursor:pointer;color:var(--sub)}.pestanas label:hover{color:var(--tinta)}
+.guiado .pasos{display:none;margin-top:14px}
+#so-windows:checked~.p-windows{display:grid}#so-windows:checked~.pestanas [for=so-windows]{background:var(--ac);color:var(--sobre)}#so-windows:focus-visible~.pestanas [for=so-windows]{outline:3px solid var(--tinta);outline-offset:2px}
+#so-mac:checked~.p-mac{display:grid}#so-mac:checked~.pestanas [for=so-mac]{background:var(--ac);color:var(--sobre)}#so-mac:focus-visible~.pestanas [for=so-mac]{outline:3px solid var(--tinta);outline-offset:2px}
+#so-linux:checked~.p-linux{display:grid}#so-linux:checked~.pestanas [for=so-linux]{background:var(--ac);color:var(--sobre)}#so-linux:focus-visible~.pestanas [for=so-linux]{outline:3px solid var(--tinta);outline-offset:2px}
+.volver{margin-top:18px}
+/* especificaciones */
+.cifras{list-style:none;padding:0;margin:30px 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
+.cifras li{color:var(--sub);font-size:17px;line-height:1.400;max-width:24ch}.cifras b{display:block;font-size:clamp(36px,4.400vw,52px);line-height:1.100;letter-spacing:-.02em;color:var(--ac);margin-bottom:6px;white-space:nowrap}
+.aparte{margin:46px 0 14px}
+.cadena{list-style:none;padding:0;margin:0 0 34px;display:grid;grid-template-columns:repeat(4,1fr);gap:34px}
+.cadena li{position:relative;background:var(--panel);border-radius:18px;padding:18px 20px}.cadena strong,.cadena span{display:block}.cadena span{color:var(--sub);font-size:16px;line-height:1.400;margin-top:4px}
+.cadena li+li::before{content:"";position:absolute;left:-23px;top:50%;width:10px;height:10px;border:solid var(--sub);border-width:2.500px 2.500px 0 0;transform:translateY(-50%) rotate(45deg)}
+.cadena .mio{background:var(--ac);color:var(--sobre)}.cadena .mio span{color:inherit}
+pre{margin:14px 0 18px;padding:18px 20px;border-radius:14px;background:var(--noche);overflow-x:auto;line-height:1.700}pre code{background:none;padding:0;font-size:15px;overflow-wrap:normal}
+summary{list-style:none;display:flex;justify-content:space-between;gap:16px;align-items:center}summary::-webkit-details-marker{display:none}
+summary::after{content:"";flex:none;width:9px;height:9px;border:solid var(--ac);border-width:0 2.500px 2.500px 0;transform:rotate(45deg);transition:transform .2s;margin-right:4px}details[open] summary::after{transform:rotate(-135deg)}
+section{scroll-margin-top:0}
+@media(max-width:860px){.hace{grid-template-columns:1fr 1fr}.cifras{grid-template-columns:1fr 1fr}.cadena{grid-template-columns:1fr;gap:30px}.cadena li+li::before{left:50%;top:-20px;transform:translateX(-50%) rotate(135deg)}.hace .entera{grid-template-columns:1fr;gap:12px}.tv{grid-template-columns:1fr;gap:18px}.control{grid-template-columns:auto 1fr;border-radius:28px;align-items:center;padding:18px}.dos,.ficha{grid-template-columns:1fr}nav{display:none}section{padding-top:58px}.marco{padding:7px 7px 20px;border-radius:12px}.marco::after{bottom:7px}}
+@media(max-width:560px){.hace{grid-template-columns:1fr}.hace .ancha{grid-column:auto}.descargas{grid-template-columns:1fr}.pestanas{display:flex}.pestanas label{flex:1;text-align:center;padding:11px 6px}#lr,#lf{grid-template-columns:1fr 1fr;gap:10px}#lr .pieza{font-size:16px}}
 @media(max-width:430px){.cruz{grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px)}.pasos li{padding:76px 20px 10px}.pasos li::before{left:20px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -117,7 +153,7 @@ footer p{max-width:80ch}
 <div class="ancho">
 <header>
   <a class="marca" href="#">TCL Launcher</a>
-  <nav aria-label="Secciones"><a href="#tomas">Capturas</a><a href="#relojes">Relojes</a><a href="#ficha">Especificaciones</a><a href="#compatible">¿Sirve en mi TV?</a><a href="#instalar">Instalar</a><a href="https://github.com/CodeBreakCyber/tcl-launcher">Código</a></nav>
+  <nav aria-label="Secciones"><a href="#tomas">Capturas</a><a href="#hace">Qué hace</a><a href="#compatible">¿Sirve en mi TV?</a><a href="#instalar">Instalar</a><a href="#ficha">Especificaciones</a><a href="https://github.com/CodeBreakCyber/tcl-launcher">Código</a></nav>
 </header>
 <main>
 <section class="entrada">
@@ -135,15 +171,9 @@ footer p{max-width:80ch}
       <div class="fila"><button data-k="6">Atrás</button><button data-k="7">Inicio</button><button data-k="8">Menú</button><button class="prende" id="prende">Apagar</button><button class="gira" id="gira">Ver recorrido</button></div>
     </div>
   </div>
-  <h2 class="baja">Descargar</h2>
-  <div class="botones"><a class="b si" data-so="windows" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-windows.zip">Windows</a><a class="b si" data-so="mac" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-mac.zip">Mac</a><a class="b si" data-so="linux" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-linux.tar.gz">Linux</a></div>
-  <p class="nota">Se instala desde una computadora. Solo funciona en TV TCL con el mismo sistema que la L32S4600: <a href="#compatible">mira si es la tuya</a>.</p>
-</section>
-
-<section id="recorrido">
-  <h2>Así se usa</h2>
-  <p class="sub">Cuatro pasos con las flechas del control. Atrás siempre regresa un paso.</p>
-  <ol class="flujo"><li><img src="tomas/lateral.jpg" width="1280" height="720" loading="lazy" alt="Menú lateral: Con ◀ sale la barra: Inicio, Fuentes, Ajustes, Aspecto, Reposo y Apagar."><h3>1. Menú lateral</h3><p class="sub">Con ◀ sale la barra: Inicio, Fuentes, Ajustes, Aspecto, Reposo y Apagar.</p></li><li><img src="tomas/fuentes.jpg" width="1280" height="720" loading="lazy" alt="Fuentes: Eliges HDMI, antena o cable y la TV cambia al momento."><h3>2. Fuentes</h3><p class="sub">Eliges HDMI, antena o cable y la TV cambia al momento.</p></li><li><img src="tomas/panel.jpg" width="1280" height="720" loading="lazy" alt="Panel rápido: Viendo algo por HDMI, la tecla Menú abre volumen, formato y brillo encima."><h3>3. Panel rápido</h3><p class="sub">Viendo algo por HDMI, la tecla Menú abre volumen, formato y brillo encima.</p></li><li><img src="tomas/inicio.jpg" width="1280" height="720" loading="lazy" alt="De vuelta: La tecla Inicio te regresa a tus tarjetas."><h3>4. De vuelta</h3><p class="sub">La tecla Inicio te regresa a tus tarjetas.</p></li></ol>
+  <h2 class="baja" id="descargar">Descárgalo para tu computadora</h2>
+  <div class="descargas"><a class="baja-so si" data-so="windows" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-windows.zip"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M3 5.500l8-1.100v7.100H3zM12.500 4.200L21 3v8.500h-8.500zM3 13h8v7.100L3 19zM12.500 13H21v8.500l-8.500-1.200z" fill="currentColor"/></svg><span><strong>Windows</strong><small>.zip, 10 MB</small></span></a><a class="baja-so si" data-so="mac" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-mac.zip"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M9 9V6.500A2.500 2.500 0 1 0 6.500 9H9zm0 0h6m-6 0v6m6-6V6.500A2.500 2.500 0 1 1 17.500 9H15zm0 0v6m0 0H9m6 0h2.500a2.500 2.500 0 1 1-2.500 2.500V15zm-6 0v2.500A2.500 2.500 0 1 1 6.500 15H9z" fill="none" stroke="currentColor" stroke-width="1.800"/></svg><span><strong>Mac</strong><small>.zip, 10 MB</small></span></a><a class="baja-so si" data-so="linux" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-linux.tar.gz"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><rect x="2.500" y="4" width="19" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M6.500 9l3 3-3 3M12 15.500h5" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Linux</strong><small>.tar.gz, 10 MB</small></span></a></div>
+  <p class="nota">Desde ella se instala en la TV, por tu Wi-Fi. Antes, <a href="#compatible">mira si sirve en la tuya</a>.</p>
 </section>
 
 <section id="tomas">
@@ -164,59 +194,95 @@ footer p{max-width:80ch}
   <div class="reja fondos" id="lf"></div>
 </section>
 
-<section id="compatible">
-  <h2>¿Sirve en mi TV?</h2>
-  <p class="sub">Está hecho y probado en una TCL L32S4600. No funciona en cualquier TCL. No hace falta que adivines: el instalador lo comprueba primero y, si no coincide, no cambia nada.</p>
-  <div class="dos">
-    <div class="caja"><h3>Puede servir si…</h3><ul><li>Es una TCL con Linux, sin Google TV ni Android TV ni Roku.</li><li>Tiene el mismo programa de fábrica que la L32S4600.</li><li>Ya tiene abierto el acceso por red local (telnet, como administrador). La TV de prueba lo tenía abierto de antes; la tuya puede venir cerrada.</li></ul></div>
-    <div class="caja"><h3>No sirve si…</h3><ul><li>Tiene Google TV, Android TV, Roku o Fire TV.</li><li>Es otro modelo con otra versión del sistema.</li><li>El acceso por red está cerrado. Este proyecto no lo abre ni explica cómo hacerlo.</li></ul></div>
-  </div>
-</section>
-
 <section id="hace">
   <h2>Qué hace</h2>
-  <div class="dos">
-    <div class="caja"><h3>En la TV</h3><ul><li>Canales, entradas HDMI y opciones de imagen y sonido.</li><li>Hora propia y pronóstico guardado: siguen aunque se caiga el internet.</li><li>Fotos desde una memoria USB. Video y música desde USB están en prueba.</li><li>Panel rápido con la tecla Menú, sin salir de lo que ves.</li><li>Tarjetas que puedes ordenar o quitar.</li></ul></div>
-    <div class="caja"><h3>Con una TV Box Android (opcional)</h3><ul><li>YouTube, por SmartTube, y navegador se abren en la caja y vuelves al menú con Atrás.</li><li>El control de la TV también mueve la caja.</li><li>La caja va en HDMI 2, con SmartTube instalado y la depuración por red activada.</li><li>Netflix abre solo si tu caja es compatible con Netflix.</li></ul></div>
+  <div class="hace">
+    <article class="caja ancha"><img src="tomas/panel.jpg" width="1280" height="720" loading="lazy" alt="Panel rápido abierto encima de un video"><div><h3>Panel rápido</h3><p>Con la tecla Menú cambias volumen, formato y brillo sin salir de lo que estás viendo.</p></div></article>
+    <article class="caja"><img src="tomas/fuentes.jpg" width="1280" height="720" loading="lazy" alt="Lista de fuentes con HDMI, USB, antena y cable"><div><h3>HDMI, antena y cable</h3><p>Todas las entradas en una sola lista.</p></div></article>
+    <article class="caja lisa"><h3>Sigue sin internet</h3><p>La hora sale del reloj de la TV y el clima usa el pronóstico guardado de 7 días.</p></article>
+    <article class="caja lisa"><h3>Fotos desde USB</h3><p>Abre JPG, PNG y BMP y las endereza solas. Video y música todavía están en prueba.</p></article>
+    <article class="caja lisa"><h3>Tus tarjetas</h3><p>Ordénalas, quita las que no usas y agrega otras desde Ajustes.</p></article>
+    <article class="caja entera"><div><h3>Con una TV Box Android en HDMI 2 <span class="opc">opcional</span></h3><p>YouTube y el navegador se abren en la caja, y Atrás te regresa al menú. El control de la TV también mueve la caja.</p></div><p class="sub">Necesita SmartTube y la depuración por red activada. Netflix abre solo si tu caja es compatible.</p></article>
   </div>
 </section>
 
-<section id="ficha">
-  <h2>Especificaciones</h2>
-  <p class="sub">Medidas en una TCL L32S4600 de verdad.</p>
-   <div class="dos tecnica">
-     <div class="caja"><h3>La TV de prueba</h3><dl><div><dt>Modelo</dt><dd>TCL L32S4600</dd></div><div><dt>Procesador</dt><dd>MStar, MIPS 34Kc (MIPS32r2)</dd></div><div><dt>Sistema</dt><dd>Linux 3.1.10, glibc 2.8</dd></div><div><dt>Memoria</dt><dd>228 MB para el sistema</dd></div><div><dt>Pantalla del menú</dt><dd>1280 × 720</dd></div></dl></div>
-     <div class="caja"><h3>El menú</h3><dl><div><dt>Hecho en</dt><dd>Rust, unas 5000 líneas, con ayudantes en C</dd></div><div><dt>Tamaño</dt><dd>Un archivo de 2 MB</dd></div><div><dt>Memoria que usa</dt><dd>Unos 10 MB; 13 MB como máximo medido</dd></div><div><dt>Procesador en reposo</dt><dd>0,3 % en una muestra de 10 segundos</dd></div><div><dt>Espacio</dt><dd>34 MB, casi todo fondos. Pide 60 MB libres</dd></div><div><dt>Idioma</dt><dd>Español</dd></div></dl></div>
-     <div class="caja"><h3>Cómo dibuja</h3><dl><div><dt>Imagen</dt><dd>Por software, y la entrega con DirectFB</dd></div><div><dt>Repintado</dt><dd>Solo las zonas que cambian</dd></div><div><dt>Letras e iconos</dt><dd>Ya convertidos en imagen, sin calcularlos en la TV</dd></div><div><dt>Fondos</dt><dd>RGB565, listos para copiar a pantalla</dd></div></dl></div>
-     <div class="caja"><h3>Arranque y red</h3><dl><div><dt>Menú visible</dt><dd>8,6 segundos después de encender</dd></div><div><dt>Protección</dt><dd>Si 3 encendidos seguidos salen mal, vuelve el menú original</dd></div><div><dt>Internet</dt><dd>Solo para el clima y poner en hora el reloj</dd></div><div><dt>Sin internet</dt><dd>Reloj de la TV y pronóstico guardado de 7 días</dd></div><div><dt>Licencia</dt><dd>MIT</dd></div></dl></div>
-   </div>
-</section>
-<section id="guia">
-  <h2>Úsalo como guía</h2>
-  <p class="sub">El código es libre: cópialo, cámbialo y haz el tuyo. Puedes empezar sin tener la TV, porque el menú también se dibuja en la computadora.</p>
-  <div class="dos tecnica">
-    <div class="caja"><h3>Dónde está cada cosa</h3><dl><div><dt><code>ui.rs</code></dt><dd>Pantallas, tarjetas y lo que hace cada tecla</dd></div><div><dt><code>reloj.rs</code></dt><dd>Los doce relojes. Aquí se agrega uno nuevo</dd></div><div><dt><code>gfx.rs</code></dt><dd>Dibujo: letras, fotos, sombras y esquinas</dd></div><div><dt><code>tv.rs</code></dt><dd>Lo que se lee de la TV: Wi-Fi, clima, memoria</dd></div><div><dt><code>apm.rs y dfb.rs</code></dt><dd>Conexión con el sistema de la TV</dd></div><div><dt><code>vista/</code></dt><dd>Dibuja y prueba el menú en tu computadora, sin TV</dd></div></dl></div>
-    <div class="caja"><h3>Para empezar</h3><ul><li>Cambia los fondos: pon tus fotos en <code>fotos/</code> y vuelve a crearlos.</li><li>Cambia colores, textos u orden de las tarjetas en <code>ui.rs</code>.</li><li>Para otro modelo hay que revisar <code>apm.rs</code>, <code>dfb.rs</code> y el arranque. No quites la comprobación del instalador sin haberlo hecho.</li></ul><p class="sub"><a href="https://github.com/CodeBreakCyber/tcl-launcher/blob/main/COMPILAR.md">Cómo compilarlo</a> · <a href="https://github.com/CodeBreakCyber/tcl-launcher/fork">Hacer mi copia</a></p></div>
+<section id="compatible">
+  <h2>¿Sirve en mi TV?</h2>
+  <p class="sub">No en cualquier TCL: está hecho y probado en una L32S4600. El instalador lo comprueba primero y, si no coincide, no cambia nada.</p>
+  <div class="dos">
+    <div class="caja"><h3>Tiene que cumplir las tres</h3><ul class="si-no"><li>Es una TCL con Linux, sin Android.</li><li>Tiene el mismo programa de fábrica que la L32S4600.</li><li>Ya tiene abierto el acceso por red local (telnet, como administrador).</li></ul></div>
+    <div class="caja"><h3>No sirve si</h3><ul class="si-no no"><li>Tiene Google TV, Android TV, Roku o Fire TV.</li><li>Es otro modelo con otra versión del sistema.</li><li>El acceso por red viene cerrado. La TV de prueba lo tenía abierto de antes; este proyecto no lo abre ni explica cómo hacerlo.</li></ul></div>
   </div>
 </section>
 
 <section id="instalar">
   <h2>Instalar</h2>
-  <p class="sub">Necesitas una computadora en el mismo Wi-Fi que la TV. Tarda un par de minutos.</p>
-  <ol class="pasos">
-    <li><h3>Descarga y descomprime</h3><p class="sub">Baja la versión de tu computadora y descomprímela toda en una carpeta. Deja la TV encendida.</p><div class="botones izq"><a class="b si" data-so="windows" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-windows.zip">Windows</a><a class="b si" data-so="mac" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-mac.zip">Mac</a><a class="b si" data-so="linux" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-linux.tar.gz">Linux</a></div></li>
-    <li><h3>Abre el instalador</h3><p class="sub"><strong>Windows:</strong> doble clic en <code>INSTALAR.bat</code>.</p><p class="sub"><strong>Mac:</strong> clic derecho en <code>INSTALAR.command</code> y Abrir. Si falta Python, el Mac te ofrece instalarlo.</p><p class="sub"><strong>Linux:</strong> ejecuta <code>./INSTALAR.sh</code> en una terminal.</p><p class="sub">Busca la TV solo y te avisa si es compatible antes de cambiar nada.</p></li>
-    <li><h3>Apaga y enciende la TV</h3><p class="sub">Con el control: apaga, espera 10 segundos y enciende. Ya sale el menú nuevo.</p></li>
+  <p class="sub">Con la TV encendida y la computadora en el mismo Wi-Fi.</p>
+  <div class="guiado">
+    <input type="radio" name="so" id="so-windows" checked><input type="radio" name="so" id="so-mac"><input type="radio" name="so" id="so-linux">
+    <div class="pestanas"><label for="so-windows">Windows</label><label for="so-mac">Mac</label><label for="so-linux">Linux</label></div>
+    <ol class="pasos p-windows">
+      <li><h3>Descarga y descomprime</h3><p class="sub">Saca todo a una carpeta antes de abrirlo.</p><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-windows.zip">Descargar para Windows</a></li>
+      <li><h3>Abre el instalador</h3><p class="sub">Doble clic en <code>INSTALAR.bat</code>. Si Windows avisa que no está firmado, elige «Más información» y «Ejecutar de todas formas».</p><p class="sub">Busca la TV y te dice si es compatible antes de cambiar algo.</p></li>
+      <li><h3>Apaga y enciende la TV</h3><p class="sub">Espera 10 segundos entre una cosa y otra. Ya sale el menú nuevo.</p></li>
+    </ol>
+    <ol class="pasos p-mac">
+      <li><h3>Descarga y descomprime</h3><p class="sub">Saca todo a una carpeta antes de abrirlo.</p><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-mac.zip">Descargar para Mac</a></li>
+      <li><h3>Abre el instalador</h3><p class="sub">Clic derecho en <code>INSTALAR.command</code> y Abrir. Si falta Python, el Mac ofrece instalarlo.</p><p class="sub">Busca la TV y te dice si es compatible antes de cambiar algo.</p></li>
+      <li><h3>Apaga y enciende la TV</h3><p class="sub">Espera 10 segundos entre una cosa y otra. Ya sale el menú nuevo.</p></li>
+    </ol>
+    <ol class="pasos p-linux">
+      <li><h3>Descarga y descomprime</h3><p class="sub">Saca todo a una carpeta antes de abrirlo.</p><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-linux.tar.gz">Descargar para Linux</a></li>
+      <li><h3>Abre el instalador</h3><p class="sub">En una terminal, dentro de la carpeta: <code>./INSTALAR.sh</code>. Usa Python 3.</p><p class="sub">Busca la TV y te dice si es compatible antes de cambiar algo.</p></li>
+      <li><h3>Apaga y enciende la TV</h3><p class="sub">Espera 10 segundos entre una cosa y otra. Ya sale el menú nuevo.</p></li>
+    </ol>
+    
+  </div>
+  <p class="nota volver"><strong>Para volver al menú original</strong>, abre <code>QUITAR</code> en la misma carpeta.</p>
+</section>
+
+<section id="ficha">
+  <h2>Especificaciones</h2>
+  <p class="sub">Medidas en la TV de prueba, una TCL L32S4600.</p>
+  <ul class="cifras">
+    <li><b>8,6 s</b>desde que enciendes hasta ver el menú</li>
+    <li><b>10 MB</b>de memoria, con 13 MB como máximo medido</li>
+    <li><b>0,3 %</b>del procesador en reposo, en 10 segundos</li>
+    <li><b>2 MB</b>pesa el programa; con fondos, 34 MB</li>
+  </ul>
+  <h3 class="aparte">Cómo arranca</h3>
+  <ol class="cadena">
+    <li><strong>Linux 3.1.10</strong><span>El sistema que trae la TV</span></li>
+    <li><strong>Programa de fábrica</strong><span>Maneja canales, HDMI e imagen</span></li>
+    <li class="mio"><strong>TCL Launcher</strong><span>Toma el lugar del menú original</span></li>
+    <li><strong>DirectFB</strong><span>Lleva cada pantalla al panel</span></li>
   </ol>
+  <div class="dos tecnica">
+    <div class="caja"><h3>La TV</h3><dl><div><dt>Sistema</dt><dd>Linux 3.1.10, no Android</dd></div><div><dt>Procesador</dt><dd>MStar, MIPS 34Kc de 32 bits</dd></div><div><dt>Decimales</dt><dd>Sin FPU: los calcula por software</dd></div><div><dt>Memoria</dt><dd>228 MB para el sistema</dd></div><div><dt>Biblioteca C</dt><dd>glibc 2.8</dd></div><div><dt>Menú</dt><dd>1280 × 720</dd></div></dl></div>
+    <div class="caja"><h3>El programa</h3><dl><div><dt>Lenguaje</dt><dd>Rust, sin biblioteca estándar</dd></div><div><dt>Dibujo</dt><dd>Por software, solo lo que cambia</dd></div><div><dt>Fondos</dt><dd>RGB565, listos para copiar</dd></div><div><dt>Protección</dt><dd>Tras 3 encendidos fallidos vuelve el menú original</dd></div><div><dt>Internet</dt><dd>Solo para el clima y ajustar la hora</dd></div><div><dt>Idioma y licencia</dt><dd>Español, MIT</dd></div></dl></div>
+  </div>
+</section>
+
+<section id="guia">
+  <h2>Úsalo como guía</h2>
+  <p class="sub">Cópialo, cámbialo y haz el tuyo. Puedes empezar sin la TV: el menú también se dibuja en la computadora.</p>
+  <div class="dos tecnica">
+    <div class="caja"><h3>Pruébalo en tu computadora</h3><pre><code>git clone https://github.com/CodeBreakCyber/tcl-launcher
+cd tcl-launcher
+python3 launcher/herr/fondos.py
+cd vista
+cargo +nightly run --release</code></pre><p class="sub">Crea las pantallas como imágenes. Lo que hace falta está en <a href="https://github.com/CodeBreakCyber/tcl-launcher/blob/main/COMPILAR.md">cómo compilarlo</a>.</p><p class="sub">Si lo llevas a otro modelo, no quites la comprobación del instalador sin revisar antes <code>apm.rs</code>, <code>dfb.rs</code> y el arranque.</p><a class="b" href="https://github.com/CodeBreakCyber/tcl-launcher/fork">Hacer mi copia</a></div>
+    <div class="caja"><h3>Dónde está cada cosa</h3><dl><div><dt><code>ui.rs</code></dt><dd>Pantallas, tarjetas y teclas</dd></div><div><dt><code>reloj.rs</code></dt><dd>Los doce relojes</dd></div><div><dt><code>gfx.rs</code></dt><dd>Letras, fotos y sombras</dd></div><div><dt><code>tv.rs</code></dt><dd>Wi-Fi, clima y memoria</dd></div><div><dt><code>apm.rs</code> <code>dfb.rs</code></dt><dd>Conexión con la TV</dd></div><div><dt><code>ayudantes/</code></dt><dd>Fotos, video y TV Box</dd></div><div><dt><code>fotos/</code></dt><dd>Los fondos: pon los tuyos</dd></div></dl></div>
+  </div>
 </section>
 
 <section id="dudas">
   <h2>Dudas</h2>
+  <details><summary>¿Necesito una TV Box?</summary><p>No. Canales, HDMI, fotos, clima y ajustes funcionan solo con la TV. La caja sirve para YouTube y el navegador.</p></details>
   <details><summary>¿Puedo volver al menú original?</summary><p>Sí. En la misma carpeta, abre <code>QUITAR</code> igual que abriste el instalador. Devuelve los archivos originales, de los que guarda copia antes de cambiar nada.</p></details>
   <details><summary>¿Puede dañar mi TV?</summary><p>No toca el firmware y, si tres encendidos seguidos salen mal, la TV vuelve sola al menú original. Aun así, modificar una TV siempre tiene un riesgo y va por tu cuenta: no hay garantía.</p></details>
   <details><summary>¿Es de TCL?</summary><p>No. Es un proyecto personal, sin relación con TCL, YouTube, Netflix ni SmartTube. Sus nombres y marcas son de sus dueños.</p></details>
   <details><summary>¿Qué datos envía?</summary><p>No hay cuentas ni seguimiento. La TV consulta el clima en open-meteo.com con las coordenadas de la ciudad que elijas, y la hora en un servidor de hora público.</p></details>
-  <details><summary>Windows muestra un aviso al abrirlo</summary><p>Es normal en archivos descargados que no están firmados. Puedes leer el instalador completo antes de usarlo: es texto y está en el código.</p></details>
 </section>
 </main>
 <footer>
@@ -224,6 +290,10 @@ footer p{max-width:80ch}
   <p>¿Tu TV salió como no compatible? <a href="https://github.com/CodeBreakCyber/tcl-launcher/issues/new">Cuéntame el modelo y el mensaje</a>.</p>
 </footer>
 </div>
+<script>
+// Abre los pasos del sistema que usa quien visita
+{ const so = /Mac/.test(navigator.userAgent) ? 'mac' : /Linux|X11/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent) ? 'linux' : 'windows'; document.getElementById('so-' + so).checked = true; }
+</script>
 <script src="menu.js"></script>
 </body>
 </html>

@@ -2,13 +2,17 @@
 
 **[▶ Pruébalo en tu navegador](https://codebreakcyber.github.io/tcl-launcher/)** · **[Descargar](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest)**
 
-![El menú en movimiento](docs/recorrido.gif)
+![El menú encendiendo, pasando por cada apartado y apagándose](docs/recorrido.gif)
 
 Launcher libre para Smart TV TCL sin Android. Reemplaza el menú de fábrica por uno rápido, en español y manejado solo con el control. Hecho en Rust, probado en una **TCL L32S4600** (procesador MStar, Linux).
 
 ## ¿Sirve en mi TV?
 
-**No sirve en cualquier TCL.** Hoy solo funciona en las que tienen el mismo programa de fábrica que la L32S4600 y ya tienen abierto el acceso por red local (telnet, como administrador). La TV de prueba lo tenía abierto de antes; otras pueden venir cerradas, y este proyecto no lo abre ni explica cómo hacerlo. No funciona en TCL con Google TV, Android TV, Roku ni Fire TV.
+**No sirve en cualquier TCL.** Tiene que cumplir las tres:
+
+- Es una TCL con Linux, sin Google TV, Android TV, Roku ni Fire TV.
+- Tiene el mismo programa de fábrica que la L32S4600.
+- Ya tiene abierto el acceso por red local (telnet, como administrador). La TV de prueba lo tenía abierto de antes; otras pueden venir cerradas, y este proyecto no lo abre ni explica cómo hacerlo.
 
 El instalador lo comprueba primero. Si tu TV no coincide, te lo dice y **no cambia nada**.
 
@@ -36,7 +40,37 @@ Necesitas una computadora en el mismo Wi-Fi que la TV.
 | **Sin internet** | La hora sigue y el clima usa el pronóstico guardado de 7 días |
 | **TV Box (opcional)** | Abre SmartTube y el navegador de una caja Android en HDMI 2, y la mueve con el control de la TV |
 
-![Ajustes](docs/tomas/ajustes.jpg)
+## Pantallas
+
+| Inicio | Fuentes | Panel rápido |
+|---|---|---|
+| ![Inicio](docs/tomas/inicio.jpg) | ![Fuentes](docs/tomas/fuentes.jpg) | ![Panel rápido](docs/tomas/panel.jpg) |
+| **Imagen** | **Aspecto** | **Reloj** |
+| ![Imagen](docs/tomas/imagen.jpg) | ![Aspecto](docs/tomas/aspecto.jpg) | ![Reloj](docs/tomas/reloj.jpg) |
+
+Están dibujadas por el mismo programa que corre en la TV, con datos de ejemplo. Hay más en [la página](https://codebreakcyber.github.io/tcl-launcher/#tomas).
+
+## Especificaciones
+
+Medidas en la TV de prueba, una TCL L32S4600.
+
+| La TV | |
+|---|---|
+| Sistema | Linux 3.1.10, no Android |
+| Procesador | MStar, MIPS 34Kc de 32 bits, sin FPU |
+| Memoria | 228 MB para el sistema |
+| Biblioteca C | glibc 2.8 |
+
+| El menú | |
+|---|---|
+| Aparece | 8,6 segundos después de encender |
+| Memoria | Unos 10 MB; 13 MB como máximo medido |
+| Procesador en reposo | 0,3 % en una muestra de 10 segundos |
+| Tamaño | 2 MB el programa; 34 MB con los fondos. Pide 60 MB libres |
+| Imagen | 1280 × 720, dibujada por software y solo donde algo cambia |
+| Internet | Solo para el clima y ajustar la hora |
+
+**Cómo arranca:** Linux → programa de fábrica (canales, HDMI e imagen) → **TCL Launcher**, en lugar del menú original → DirectFB, que lleva la imagen al panel.
 
 ## Seguridad
 
@@ -47,18 +81,28 @@ Necesitas una computadora en el mismo Wi-Fi que la TV.
 
 ## Úsalo como guía
 
-Cópialo, cámbialo y haz el tuyo. Con `vista/` puedes dibujar y probar el menú en la computadora, sin tener la TV. Para otro modelo hay que revisar `apm.rs`, `dfb.rs` y el arranque.
+Cópialo, cámbialo y haz el tuyo. Puedes empezar sin la TV, porque el menú también se dibuja en la computadora:
+
+```sh
+git clone https://github.com/CodeBreakCyber/tcl-launcher
+cd tcl-launcher
+python3 launcher/herr/fondos.py
+cd vista
+cargo +nightly run --release
+```
+
+Lo que hace falta está en [COMPILAR.md](COMPILAR.md). Para otro modelo hay que revisar `apm.rs`, `dfb.rs` y el arranque; no quites la comprobación del instalador sin haberlo hecho.
 
 | Carpeta | Contenido |
 |---|---|
 | `launcher/` | El menú, en Rust (`no_std`): `ui.rs` pantallas, `reloj.rs` relojes, `gfx.rs` dibujo, `tv.rs` datos de la TV, `apm.rs` y `dfb.rs` conexión con el sistema |
 | `demo/` | El mismo menú compilado para la web |
 | `vista/` | Pruebas y capturas en la computadora |
-| `ayudantes/` | Programas pequeños: fotos, control de la TV Box, memoria |
+| `ayudantes/` | Programas pequeños, también en Rust: fotos, video, control de la TV Box y memoria |
 | `tv/` | Lo que se copia a la TV, con el instalador que corre en ella |
 | `tvbox/` | Opcional para la TV Box |
 
-Pasos en [COMPILAR.md](COMPILAR.md). Si tu TV no es compatible, [abre un aviso](https://github.com/CodeBreakCyber/tcl-launcher/issues/new) con el modelo y el mensaje.
+Si tu TV no es compatible, [abre un aviso](https://github.com/CodeBreakCyber/tcl-launcher/issues/new) con el modelo y el mensaje.
 
 ## Licencia
 
