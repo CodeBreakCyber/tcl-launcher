@@ -249,16 +249,6 @@ const RIEL: [(&str, u8, P); 6] = [
     ("Reposo", ic::LUNA, P::Reposo),
     ("Apagar", ic::ENERGIA, P::Apagar),
 ];
-const T: [R; 8] = [
-    (160, 366, 250, 150),
-    (431, 366, 250, 150),
-    (702, 366, 250, 150),
-    (973, 366, 250, 150),
-    (160, 538, 250, 150),
-    (431, 538, 250, 150),
-    (702, 538, 250, 150),
-    (973, 538, 250, 150),
-];
 enum Ac {
     Nada,
     Ir(P),
@@ -663,7 +653,7 @@ impl Ui {
                     self.apps = v
                 }
                 "reloj" if n.len() == 4 => {
-                    self.reloj = [n[0].min(DISENO.len() - 1), n[1].min(1), n[2].min(1), n[3].min(1)]
+                    self.reloj = [n[0].min(DISENO.len() - 1), n[1].min(2), n[2].min(1), n[3].min(1)]
                 }
                 "mover" => {
                     let v: Vec<i32> = l.split(' ').skip(1).filter_map(|x| x.parse().ok()).filter(|x: &i32| x.abs() < 1280).collect();
@@ -825,14 +815,17 @@ impl Ui {
                 v.insert(3, es(ic::OK, RES));
                 v
             }
-            P::Posicion => core::iter::once(ir(ic::ESTRELLA, "Mover a mi gusto", "Con las flechas", P::Mover)).chain([(TAMA, ic::TIENDA), (HOR, ic::RELOJ), (CLI, ic::NUBESOL), (BAR, ic::DER), (WIF, ic::WIFI4)]
+            P::Posicion => [
+                ir(ic::ESTRELLA, "Mover a mi gusto", "Con las flechas", P::Mover),
+                Fila { i: ic::RELOJ, n: "Tamaño de la hora".into(), d: ["Grande", "Mediano", "Pequeño"][self.reloj[1]].into(), niv: None, ac: Ac::Reloj(1) },
+            ].into_iter().chain([(TAMA, ic::TIENDA), (HOR, ic::RELOJ), (CLI, ic::NUBESOL), (BAR, ic::DER), (WIF, ic::WIFI4)]
                 .iter()
                 .filter(|q| !self.opciones(q.0).is_empty())
                 .map(|q| es(q.1, q.0)))
                 .collect(),
             P::Reloj => [
                 ("Diseño", ic::RELOJ, DISENO[self.reloj[0]]),
-                ("Tamaño", ic::AJUSTES, ["Grande", "Mediano"][self.reloj[1]]),
+                ("Tamaño", ic::AJUSTES, ["Grande", "Mediano", "Pequeño"][self.reloj[1]]),
                 ("Segundos", ic::ESTRELLA, ["Sí", "No"][self.reloj[2]]),
                 ("Horas", ic::SOL, ["24 horas", "12 horas"][self.reloj[3]]),
             ]
@@ -1004,7 +997,7 @@ impl Ui {
     }
     fn caja_de(&self, i: usize) -> R {
         let (x, y, w, h) = if self.casa() {
-            let q = T[(i - self.desde()).min(T.len() - 1)];
+            let q = self.casilla(i - self.desde());
             let (ox, oy) = self.corre(2);
             (q.0 + self.dx() + ox, q.1 + oy - 4, q.2, q.3 + 12)
         } else if self.p == P::Panel {
@@ -1018,7 +1011,8 @@ impl Ui {
     fn desde(&self) -> usize {
         // el inicio enseña dos filas; baja cuando hay más
         if self.casa() {
-            return (self.f / 4).saturating_sub(1) * 4;
+            let c = if self.est[EST] == 0 { self.columnas() } else { 4 };
+            return (self.f / c).saturating_sub(1) * c;
         }
         if self.p == P::Panel {
             0
@@ -1137,7 +1131,7 @@ impl Ui {
         }
         let a = self.desde();
         let v = self.caja_de(self.f);
-        if self.p == P::Inicio && self.f / 4 != n / 4 {
+        if self.p == P::Inicio && self.f / self.columnas() != n / self.columnas() {
             // las marcas de fila
             let (ox, oy) = self.corre(2);
             self.sucio.push((1238 + self.dx() + ox, 360 + oy, 1264 + self.dx() + ox, 672 + oy))
@@ -1209,6 +1203,8 @@ impl Ui {
                     K::Arriba => self.arrastra((0, -1), d),
                     K::Abajo => self.arrastra((0, 1), d),
                     K::Ok => self.otra(d),
+                    K::CanalMas => self.agranda(true, d),
+                    K::CanalMenos => self.agranda(false, d),
                     K::Menu => {
                         self.mov[self.est[EST]] = [(0, 0); 3];
                         self.cambio = true;
@@ -1480,7 +1476,7 @@ impl Ui {
                     }
                     Ac::Est(k) => self.elige(*k, s),
                     Ac::Reloj(k) => {
-                        let n = if *k == 0 { DISENO.len() } else { 2 } as i32;
+                        let n = [DISENO.len(), 3, 2, 2][*k] as i32;
                         self.reloj[*k] = (self.reloj[*k] as i32 + s).rem_euclid(n) as usize;
                         self.cambio = true;
                         self.todo()
@@ -1876,7 +1872,7 @@ impl Ui {
             if self.est[EST] != 0 {
                 return self.alta_app(l, PAL[self.acento].ac);
             }
-            let (_, _, w, h) = T[0];
+            let (_, _, w, h) = self.casilla(0);
             let r = (x - 7, y - 12, w + 14, h + 14);
             self.alza(l, r, 28);
             return self.tarjeta(l, r, self.visibles().get(aqui).copied(), true);
@@ -1971,14 +1967,15 @@ impl Ui {
             let vi = self.visibles();
             let (n, de) = (vi.len() + 1, self.desde());
             // más filas que las que caben: una marca por fila a la derecha
-            let filas = (n as i32 + 3) / 4;
+            let c = self.columnas();
+            let filas = n.div_ceil(c) as i32;
             for q in (0..filas).filter(|_| filas > 2) {
-                let aqui = q as usize == self.f / 4;
+                let aqui = q as usize == self.f / c;
                 l.redondo(1246 + dx, 516 + oy - filas * 12 + q * 24, 8, if aqui { 20 } else { 8 }, 4, if aqui { ac } else { 0xffffff }, true)
             }
             let aqui = self.cual();
-            for i in de..n.min(de + T.len()) {
-                let (x, y, w, h) = T[i - de];
+            for i in de..n.min(de + 2 * c) {
+                let (x, y, w, h) = self.casilla(i - de);
                 let (x, y) = (x + dx, y + oy);
                 if self.riel || i != aqui || self.paso.is_some() {
                     self.tarjeta(l, (x, y, w, h), vi.get(i).copied(), false)

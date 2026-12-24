@@ -4,7 +4,7 @@ from PIL import Image,ImageFont,ImageDraw
 A=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','assets')
 CH=[chr(c) for c in range(32,127)]+[chr(c) for c in range(0xa1,0x100) if c!=0xad]+list('–—‘’“”•…‹›')
 DG=list('0123456789:');Q='/usr/share/fonts/truetype/quicksand/Quicksand-Light.ttf'
-T=[(26,600,CH),(30,600,CH),(40,700,CH),(64,700,CH),(170,700,DG),(128,700,DG),(96,700,DG),(170,0,DG),(128,0,DG),(64,0,DG),(170,1,DG),(128,1,DG),(64,1,DG)] # 0 = Quicksand fina, 1 = solo el contorno
+T=[(26,600,CH),(30,600,CH),(40,700,CH),(64,700,CH),(170,700,DG),(128,700,DG),(96,700,DG),(170,0,DG),(128,0,DG),(64,0,DG),(170,1,DG),(128,1,DG),(64,1,DG),(96,0,DG),(96,1,DG)] # 0 = Quicksand fina, 1 = solo el contorno
 out=bytearray();tab=bytearray();cab=bytearray();base=8+len(T)*16
 for px,w,cs in T:
     f=ImageFont.truetype(A+'/fg.ttf' if w else Q,px);bo=max(3,px//32) if w==1 else 0

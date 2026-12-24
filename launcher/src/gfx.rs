@@ -17,6 +17,8 @@ pub const L64: usize = 9;
 pub const N170: usize = 10;
 pub const N128: usize = 11;
 pub const N64: usize = 12;
+pub const L96: usize = 13;
+pub const N96: usize = 14;
 fn u16a(o: usize) -> i32 {
     u16::from_le_bytes([FUENTE[o], FUENTE[o + 1]]) as i32
 }

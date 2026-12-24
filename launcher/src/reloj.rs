@@ -15,7 +15,7 @@ pub const DISENO: [&str; 12] = [
     "Barra",
     "Palabras",
 ];
-/// Lo que elige el usuario: diseño, ¿mediano?, ¿sin segundos?, ¿12 horas?
+/// Lo que elige el usuario: diseño, tamaño (0 grande, 1 mediano, 2 pequeño), ¿sin segundos?, ¿12 horas?
 pub type Est = [usize; 4];
 const B: u32 = 0xffffff;
 fn txt((h, m): (u32, u32), e: Est) -> String {
@@ -36,44 +36,35 @@ fn cifra(l: &mut Lienzo, f: usize, x: i32, w: i32, y: i32, n: u32, c: u32) {
 fn fuentes(e: Est) -> (usize, usize) {
     match (e[0], e[1]) {
         (2, 0) => (L170, L64),
+        (2, 2) => (L96, L64),
         (2, _) => (L128, L64),
         (6, 0) => (N170, N64),
+        (6, 2) => (N96, N64),
         (6, _) => (N128, N64),
         (_, 0) => (F170, F64),
+        (_, 2) => (F96, F40),
         _ => (F128, F64),
     }
 }
 // Fichas: ancho y alto de la ficha, letra, y lo mismo de los segundos
 fn ficha(e: Est) -> (i32, i32, usize) {
-    if e[1] == 0 {
-        (112, 156, F128)
-    } else {
-        (88, 122, F96)
-    }
+    [(112, 156, F128), (88, 122, F96), (66, 92, F64)][e[1].min(2)]
 }
 const FS: (i32, i32) = (50, 68);
 // Digital: ancho, alto y grueso de la cifra
 fn digi(e: Est) -> (i32, i32, i32) {
-    if e[1] == 0 {
-        (84, 150, 17)
-    } else {
-        (64, 112, 13)
-    }
+    [(84, 150, 17), (64, 112, 13), (48, 84, 10)][e[1].min(2)]
 }
 const DS: (i32, i32, i32) = (36, 62, 8);
 fn radio(e: Est) -> i32 {
-    if e[1] == 0 {
-        84
-    } else {
-        70
-    }
+    [84, 70, 58][e[1].min(2)]
 }
 // Puntos (5x7) y Bloques (3x5): lado de la casilla grande y de la de los segundos
 fn malla(e: Est) -> (i32, i32, i32, i32) {
     if e[0] == 7 {
-        (5, 7, if e[1] == 0 { 20 } else { 15 }, 9)
+        (5, 7, [20, 15, 11][e[1].min(2)], 9)
     } else {
-        (3, 5, if e[1] == 0 { 29 } else { 22 }, 12)
+        (3, 5, [29, 22, 16][e[1].min(2)], 12)
     }
 }
 /// Cuánto baja el reloj en el inicio para no tocar el clima ni el saludo.
@@ -206,12 +197,12 @@ pub fn medida(h: (u32, u32), e: Est) -> (i32, i32) {
             (a, a)
         }
         10 => {
-            let a = ancho(if e[1] == 0 { F170 } else { F128 }, &t);
+            let a = ancho([F170, F128, F96][e[1].min(2)], &t);
             (a, a)
         }
         11 => {
             let (p, q) = palabras(h);
-            let f = if e[1] == 0 { F64 } else { F40 };
+            let f = [F64, F40, F30][e[1].min(2)];
             let a = ancho(f, &p).max(ancho(f, &q));
             (a, a)
         }
@@ -428,13 +419,13 @@ pub fn dibuja(l: &mut Lienzo, x: i32, y: i32, h: (u32, u32), s: u32, e: Est, ac:
             }
             l.alfa = k;
             let (p, q) = t.split_once(':').unwrap_or(("", ""));
-            let f = if e[1] == 0 { F64 } else { F40 };
+            let f = [F64, F40, F30][e[1].min(2)];
             let z = alto(f);
             l.sombra(f, cx - ancho(f, p) / 2, cy - 7, p, B);
             l.sombra(f, cx - ancho(f, q) / 2, cy + 7 + z, q, ac);
         }
         10 => {
-            let f = if e[1] == 0 { F170 } else { F128 };
+            let f = [F170, F128, F96][e[1].min(2)];
             let (w, _) = medida(h, e);
             l.sombra(f, x, y - 28, &t, B);
             if seg {
@@ -447,7 +438,7 @@ pub fn dibuja(l: &mut Lienzo, x: i32, y: i32, h: (u32, u32), s: u32, e: Est, ac:
         }
         11 => {
             let (p, q) = palabras(h);
-            let (f, z) = if e[1] == 0 { (F64, 68) } else { (F40, 46) };
+            let (f, z) = [(F64, 68), (F40, 46), (F30, 36)][e[1].min(2)];
             l.sombra(f, x, y - z, &p, B);
             l.sombra(f, x, y, &q, ac);
         }

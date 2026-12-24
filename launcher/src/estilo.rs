@@ -22,7 +22,7 @@ pub const FON: usize = 8;
 pub const RES: usize = 9;
 const RESALTE: [&str; 2] = ["De vidrio", "De color"];
 const BANDEJA: [&str; 2] = ["De vidrio", "Sin bandeja"];
-pub const NOMBRE: [&str; 10] = ["Estilo", "Iconos", "Tamaño", "Hora", "Clima", "Barra", "Wi-Fi", "Vidrio", "Bandeja", "Lo elegido"];
+pub const NOMBRE: [&str; 10] = ["Estilo", "Iconos", "Tamaño de las apps", "Hora", "Clima", "Barra", "Wi-Fi", "Vidrio", "Bandeja", "Lo elegido"];
 /// Hora, clima y barra con que se estrena cada estilo.
 const RECOMIENDA: [[usize; 3]; 4] = [[0, 0, 0], [1, 0, 0], [0, 3, 2], [2, 0, 1]];
 /// En el muelle la barra va dentro, con las apps.
@@ -115,7 +115,7 @@ impl Ui {
         let e = self.est[EST];
         match k {
             EST | VID => &[0, 1, 2, 3],
-            TAMA | FON if e == 0 => &[],
+            FON if e == 0 => &[],
             FON | RES => &[0, 1],
             // en el panel las apps ocupan un lado y la hora va en el otro
             HOR if e == 3 => &[2, 0],
@@ -190,10 +190,17 @@ impl Ui {
     /// Apps por fila del inicio.
     pub fn columnas(&self) -> usize {
         match self.est[EST] {
-            0 => 4,
+            0 => [5, 4, 3][self.val(TAMA)],
             3 => [4, 3, 3][self.val(TAMA)],
             _ => usize::MAX,
         }
+    }
+    /// En tarjetas, el sitio de la que va en el puesto `j` de las que se ven: dos filas pegadas abajo.
+    pub fn casilla(&self, j: usize) -> R {
+        let (w, h, px, py) = [(196, 118, 213, 136), (250, 150, 271, 172), (340, 150, 361, 172)][self.val(TAMA)];
+        let c = self.columnas();
+        let j = j.min(2 * c - 1);
+        (160 + px * (j % c) as i32, 688 - h - py * (1 - (j / c) as i32), w, h)
     }
     /// Panel de apps: rectángulo, lado de cada casilla y filas a la vista.
     fn cuadro(&self) -> (R, i32, usize) {
@@ -245,7 +252,7 @@ impl Ui {
         let (ox, oy) = self.corre(2);
         match self.est[EST] {
             0 => {
-                let q = T[(i - self.desde().min(i)).min(T.len() - 1)];
+                let q = self.casilla(i - self.desde().min(i));
                 (q.0 + self.dx() + ox, q.1 + oy)
             }
             1 => (i as i32 * 256, 0),
@@ -283,7 +290,7 @@ impl Ui {
         let p = self.donde();
         let (de, m) = match (self.casa(), self.est[EST]) {
             (true, 1..) => self.ventana(),
-            (true, _) => (self.desde(), T.len()),
+            (true, _) => (self.desde(), 2 * self.columnas()),
             _ => (self.desde(), 6),
         };
         (de..de + m)
@@ -326,7 +333,10 @@ impl Ui {
         }
         let (z, k) = (self.zona_apps(), self.val(TAMA));
         match self.est[EST] {
-            0 => (x0 - 30, y0 - 34, x1 + 250 + 30, y1 + 150 + 28),
+            0 => {
+                let (_, _, w, h) = self.casilla(0);
+                (x0 - 30, y0 - 34, x1 + w + 30, y1 + h + 28)
+            }
             1 => {
                 let (b, sep, m, _) = self.muelle();
                 let de = self.ventana().0 as i32;
@@ -493,7 +503,7 @@ impl Ui {
             e[2] = 1
         }
         if medida(h, e).1 > b - a {
-            e[1] = 1
+            e[1] = e[1].max(1)
         }
         let y = if self.casa() { y - base(self.reloj) + base(e) } else { y };
         (anclado(ancla, a, b, medida(h, e).1), y, e)
@@ -606,10 +616,11 @@ impl Ui {
             vidrio(l, r)
         }
         let cy = y + h / 2;
-        let x0 = x + w / 2 - 103; // mismo punto en todas: la columna de emblemas queda alineada
-        let q = if alta { 72 } else { 64 };
-        self.app(l, a, x0 + 32, cy, q);
-        l.texto_en(F30, x0 + 80, cy + 11, x + w - x0 - 92, self.corto(a), if alta { self.encima().0 } else { 0xffffff });
+        // lado del emblema, dónde empieza, dónde va el nombre y su letra
+        let (q, ini, tx, f, baja) = [(48, 90, 55, F26, 9), (64, 103, 80, F30, 11), (88, 145, 108, F40, 14)][self.val(TAMA)];
+        let x0 = x + w / 2 - ini; // mismo punto en todas: la columna de emblemas queda alineada
+        self.app(l, a, x0 + q / 2, cy, if alta { q * 9 / 8 } else { q });
+        l.texto_en(f, x0 + tx, cy + baja, x + w - x0 - tx - 4, self.corto(a), if alta { self.encima().0 } else { 0xffffff });
     }
     /// Apps del inicio en los tres estilos nuevos.
     pub fn dib_apps(&self, l: &mut Lienzo, ac: u32) {
@@ -973,7 +984,7 @@ impl Ui {
         let k = self.val(TAMA);
         let (ox, oy) = self.corre(2);
         match self.est[EST] {
-            0 => (150 + self.dx() + ox, 354 + oy, 1254 + self.dx() + ox, 704 + oy),
+            0 => (150 + self.dx() + ox, self.casilla(0).1 - 12 + oy, 1254 + self.dx() + ox, 704 + oy),
             1 => {
                 let b = [52, 66, 80][k];
                 let (n, m) = (self.ventana().1 as i32, b * 112 / 100);
@@ -1001,21 +1012,47 @@ impl Ui {
             _ => (0, 0, 0, 0),
         }
     }
+    /// Cuánto se pisan entre sí las cosas del inicio o se salen de la pantalla, y dónde está la `q`.
+    fn choque(&self, d: &Vivo, q: usize) -> (i32, R) {
+        let s = self.coloca(d);
+        let c = s.clima.map_or((0, 0, 0, 0), |(x, y, w)| (x - 6, y - 38, x + w + 6, y + 14));
+        let v = [s.hora, c, self.ocupa(), s.wifi, self.hueco_barra()];
+        let pisa = |a: R, b: R| (a.2.min(b.2) - a.0.max(b.0)).max(0) * (a.3.min(b.3) - a.1.max(b.1)).max(0);
+        let choque: i32 = (0..5).flat_map(|i| (0..i).map(move |j| (i, j))).map(|(i, j)| pisa(v[i], v[j])).sum();
+        // lo que se salga de la pantalla cuenta igual que pisar algo
+        let fuera: i32 = v[..3].iter().map(|r| ((8 - r.0).max(0) + (r.2 - 1272).max(0) + (6 - r.1).max(0) + (r.3 - 714).max(0)) * 1000).sum();
+        (choque + fuera, v[q])
+    }
+    /// Agranda o achica lo que se está moviendo. Si así ya no cabe donde estaba, vuelve a su sitio de fábrica.
+    pub fn agranda(&mut self, mas: bool, d: &Vivo) {
+        let (e, hay) = (self.est[EST], self.choque(d, 0).0);
+        let antes = self.mov[e];
+        match self.f {
+            0 => {
+                let k = self.reloj[1];
+                self.reloj[1] = if mas { k.saturating_sub(1) } else { (k + 1).min(2) }
+            }
+            2 => {
+                let k = self.val(TAMA);
+                self.est[TAMA] = if mas { (k + 1).min(2) } else { k.saturating_sub(1) }
+            }
+            _ => return,
+        }
+        if self.choque(d, 0).0 > hay {
+            self.mov[e] = [(0, 0); 3];
+            if self.choque(d, 0).0 > hay {
+                self.mov[e] = antes
+            }
+        }
+        self.cambio = true;
+        self.todo()
+    }
     /// Mueve una cosa del inicio con las flechas. Si en medio hay otra, salta al otro lado; si no cabe, se queda.
     pub fn arrastra(&mut self, (dx, dy): (i32, i32), d: &Vivo) {
         const PASO: i32 = 16;
         let (e, q) = (self.est[EST], self.f.min(2));
         let antes = self.mov[e][q];
-        let mide = |u: &Ui| {
-            let s = u.coloca(d);
-            let c = s.clima.map_or((0, 0, 0, 0), |(x, y, w)| (x - 6, y - 38, x + w + 6, y + 14));
-            let v = [s.hora, c, u.ocupa(), s.wifi, u.hueco_barra()];
-            let pisa = |a: R, b: R| (a.2.min(b.2) - a.0.max(b.0)).max(0) * (a.3.min(b.3) - a.1.max(b.1)).max(0);
-            let choque: i32 = (0..5).flat_map(|i| (0..i).map(move |j| (i, j))).map(|(i, j)| pisa(v[i], v[j])).sum();
-            // lo que se salga de la pantalla cuenta igual que pisar algo
-            let fuera: i32 = v[..3].iter().map(|r| ((8 - r.0).max(0) + (r.2 - 1272).max(0) + (6 - r.1).max(0) + (r.3 - 714).max(0)) * 1000).sum();
-            (choque + fuera, [s.hora, c, v[2]][q])
-        };
+        let mide = |u: &Ui| u.choque(d, q);
         let (hay, r0) = mide(self);
         for n in 1..80 {
             self.mov[e][q] = (antes.0 + dx * PASO * n, antes.1 + dy * PASO * n);
@@ -1044,30 +1081,26 @@ impl Ui {
             _ => self.ocupa(),
         };
         // se atenúa lo demás
-        l.atenua((r.0 - 14, r.1 - 10, r.2 + 14, r.3 + 10), 28, 120);
-        let n = format!("Moviendo {}", ["la hora", "el clima", "las apps"][self.f.min(2)]);
-        self.letrero(l, d, r, &n, "Flechas: mover   ·   OK: otra cosa   ·   Menú: como venía   ·   Atrás: guardar")
+        l.atenua((r.0 - 14, r.1 - 10, r.2 + 14, r.3 + 10), 28, 84);
+        self.letrero(l, d, r, if self.f == 1 { "OK: otra cosa  ·  Atrás: listo" } else { "CH+ CH-: tamaño  ·  OK: otra cosa  ·  Atrás: listo" })
     }
     /// Con una app tomada en el inicio.
     pub fn dib_toma(&self, l: &mut Lienzo, d: &Vivo) {
-        let n = format!("Moviendo {}", self.corto(Some(self.ed)));
-        self.letrero(l, d, self.ocupa(), &n, "OK: soltar   ·   Menú: quitar")
+        self.letrero(l, d, self.ocupa(), "OK: soltar  ·  Menú: quitar")
     }
-    /// Letrero con ayuda, donde menos tape; `r` es lo que no debe tapar.
-    fn letrero(&self, l: &mut Lienzo, d: &Vivo, r: R, n: &str, m: &str) {
+    /// Ayuda en un renglón pequeño, donde menos tape; `r` es lo que no debe tapar.
+    fn letrero(&self, l: &mut Lienzo, d: &Vivo, r: R, m: &str) {
         let s = self.coloca(d);
-        let w = ancho(F40, n).max(ancho(F26, m)) + 72;
+        let w = ancho(F26, m) + 36;
         let c = s.clima.map_or((0, 0, 0, 0), |(x, y, w)| (x, y - 38, x + w, y + 14));
-        let pisa = |(x, y): (i32, i32), b: R| (b.2.min(x + w + 10) - b.0.max(x - 10)).max(0) as i64 * (b.3.min(y + 128) - b.1.max(y - 10)).max(0) as i64;
+        let pisa = |(x, y): (i32, i32), b: R| (b.2.min(x + w + 10) - b.0.max(x - 10)).max(0) as i64 * (b.3.min(y + 48) - b.1.max(y - 10)).max(0) as i64;
         let tapa = |p| pisa(p, r) * 50 + pisa(p, self.ocupa()) * 9 + pisa(p, s.hora) + pisa(p, c) + pisa(p, s.wifi) + pisa(p, self.hueco_barra());
         // primero al centro; si ahí tapa algo, a un lado
-        let (x, y) = [640 - w / 2, 1240 - w, 140].into_iter().flat_map(|x| (0..15).map(move |i| (x, 24 + i * 40))).min_by_key(|p| tapa(*p)).unwrap_or((40, 24));
+        let (x, y) = [640 - w / 2, 1240 - w, 140].into_iter().flat_map(|x| (0..33).map(move |i| (x, 20 + i * 20))).min_by_key(|p| tapa(*p)).unwrap_or((40, 24));
         let m0 = x + w / 2;
         let t = self.tono();
-        elevado(l, (x, y, w, 108), 30);
-        self.vidrio(l, (x, y, w, 108), 30);
-        centrado(l, F40, m0, y + 48, w, n, t.tinta);
-        centrado(l, F26, m0, y + 86, w, m, t.sub)
+        self.vidrio(l, (x, y, w, 38), 19);
+        centrado(l, F26, m0, y + 27, w, m, t.tinta)
     }
     /// Toma una app para moverla con las flechas; si no estaba en el inicio, la pone.
     pub fn agarra(&mut self, a: usize) {

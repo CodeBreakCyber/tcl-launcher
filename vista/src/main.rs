@@ -16,7 +16,7 @@ use ui::*;
 /// Menú con el estilo de tarjetas, para las tomas que cuentan teclas.
 fn clasico() -> Ui {
     let mut u = Ui::new();
-    u.est = [0, 0, 0, 0, 0, 0, 0, 2, 0, 0];
+    u.est = [0, 0, 1, 0, 0, 0, 0, 2, 0, 0];
     u
 }
 /// Un estilo con su nivel de vidrio.
@@ -487,8 +487,8 @@ fn main() {
         [0; 7],
         [0, 1, 1, 1, 3, 1, 1],
         [0, 1, 1, 1, 3, 1, 1],
-        [0, 2, 1, 2, 0, 1, 0],
-        [0, 2, 1, 2, 0, 1, 0],
+        [0, 2, 2, 2, 0, 1, 0],
+        [0, 2, 2, 2, 0, 1, 0],
         [1, 0, 1, 1, 0, 0, 0],
         [1, 0, 1, 1, 0, 0, 0],
         [1, 2, 0, 0, 2, 0, 2],
@@ -529,7 +529,7 @@ fn main() {
             u.f = 0;
             for i in 0..60 {
                 z = z.wrapping_mul(1664525).wrapping_add(1013904223);
-                let k = [Arriba, Abajo, Izq, Der, Der, Abajo, Ok, Arriba, Izq, Arriba][(z >> 16) as usize % 10];
+                let k = [Arriba, Abajo, Izq, Der, Der, Abajo, Ok, Arriba, Izq, Arriba, CanalMas, CanalMenos][(z >> 16) as usize % 12];
                 u.tecla(k, &d);
                 u.pintar(&mut l, f, &d);
                 assert!(u.p == P::Mover, "se sale de mover en {i}");
@@ -539,7 +539,7 @@ fn main() {
             w.nfondos = 8;
             w.pon_extras(extras.clone());
             w.cargar(&u.conf());
-            assert!(w.mov == u.mov && w.est == u.est);
+            assert!(w.mov == u.mov && w.est == u.est && w.reloj == u.reloj);
             u.al_inicio();
             u.pintar(&mut l, f, &d);
         }
@@ -585,7 +585,7 @@ fn main() {
                 u.est = con(*est, nv / 2 % 4, nv % 2);
                 u.nfondos = 8;
                 u.p = p;
-                u.reloj = [disf, (disf + j) % 2, 0, j % 2];
+                u.reloj = [disf, (disf + j) % 3, 0, j % 2];
                 u.pintar(&mut l, f, &e);
                 for q in 0..5 {
                     let (h, c, w) = (e.hora, e.clima.as_ref().map(|x| x.ahora), e.wifi);
@@ -685,6 +685,10 @@ fn main() {
         ("t3", [2, 0, 1, 0, 3, 2, 0], 6, 1, P::Inicio, 3),
         ("t4", [3, 1, 1, 2, 0, 1, 0], 0, 0, P::Inicio, 4),
         ("t5", [3, 0, 1, 2, 0, 1, 0], 3, 1, P::Apps, 3),
+        ("p0", [0, 0, 0, 0, 0, 0, 0], 5, 0, P::Inicio, 6),
+        ("p2", [0, 0, 2, 0, 0, 0, 0], 5, 0, P::Inicio, 1),
+        ("p4", [1, 0, 1, 1, 0, 0, 0], 3, 0, P::Mover, 0),
+        ("p5", [0, 0, 0, 0, 0, 0, 0], 6, 0, P::Mover, 2),
         ("v4", [1, 1, 0, 0, 0, 0, 0], 5, 0, P::Inicio, 2),
         ("v5", [2, 1, 1, 0, 3, 2, 0], 0, 0, P::Inicio, 2),
         ("v1", [1, 0, 1, 1, 0, 0, 0], 5, 0, P::Aspecto, 2),
@@ -700,6 +704,16 @@ fn main() {
         u.apps = vec![0, 7, 8, 3, 9, 5, 4, 1];
         let v = [2, 0, 1, 3, 0, 0][n.strip_prefix('v').and_then(|x| x.parse().ok()).unwrap_or(0)];
         (u.est, u.fondo, u.acento, u.p, u.f) = (con(est, v, n.starts_with('t') as usize), bg, ac, p, f0);
+        if n == "p4" {
+            u.tecla(CanalMenos, &d);
+            u.tecla(CanalMenos, &d);
+            assert!(u.reloj[1] == 2)
+        }
+        if n == "p5" {
+            u.tecla(CanalMas, &d);
+            assert!(u.est[2] == 1);
+            u.tecla(CanalMenos, &d);
+        }
         if n == "m1" {
             for k in [Izq; 14].iter().chain(&[Arriba, Arriba, Ok, Der, Der, Der, Ok, Ok]) {
                 u.tecla(*k, &d);
@@ -721,14 +735,14 @@ fn main() {
     std::thread::scope(|hilos| for parte in 0..8usize {
         let mut e = Vivo { v: d.v, hora: Some((14, 8)), fecha: "jueves 24 de diciembre".into(), ..Default::default() };
         hilos.spawn(move || for (p, k, hh) in
-            (0..96usize).filter(move |k| k % 8 == parte).flat_map(|k| [(P::Reloj, k, (9, 37)), (P::Reposo, k, (23, 46)), (P::Inicio, k, (20, 48))])
+            (0..144usize).filter(move |k| k % 8 == parte).flat_map(|k| [(P::Reloj, k, (9, 37)), (P::Reposo, k, (23, 46)), (P::Inicio, k, (20, 48))])
         {
             e.hora = Some(hh);
             e.clima = Some(Clima { icono: ic::NUBE, ahora: 17, ciudad: "Tu ciudad".into(), dias: vec![] });
             let mut u = clasico();
             u.nfondos = 17;
             u.p = p;
-            u.reloj = [k % 12, k / 12 % 2, k / 24 % 2, k / 48];
+            u.reloj = [k % 12, k / 12 % 3, k / 36 % 2, k / 72];
             u.fondo = k % 17;
             let f = fo(k % 17);
             let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
@@ -738,7 +752,7 @@ fn main() {
                 e.seg = s;
                 u.segundo(hh);
                 u.pintar(&mut l, &f, &e);
-                if k < 24 && s == 59 {
+                if k < 36 && s == 59 {
                     let mut o = std::fs::File::create(format!("r{k}{p:?}.ppm")).unwrap();
                     o.write_all(b"P6 1280 720 255\n").unwrap();
                     o.write_all(
