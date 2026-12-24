@@ -103,6 +103,60 @@ fn raiz(n: u32) -> u32 {
     }
     r
 }
+/// Punto (x, y) de una imagen cuadrada de lado `s` llevada a lado `t`: media de los cuatro vecinos.
+#[inline(always)]
+fn muestra(s: i32, t: i32, x: i32, y: i32, dame: impl Fn(usize) -> u32) -> u32 {
+    if s == t {
+        return dame((y * s + x) as usize);
+    }
+    let q = |p: i32| {
+        let q = (((2 * p + 1) * s * 32 / t) - 32).clamp(0, (s - 1) * 64);
+        (q >> 6, (q & 63) as u32)
+    };
+    let ((a, f), (b, g)) = (q(x), q(y));
+    let (c, d) = ((a + 1).min(s - 1), (b + 1).min(s - 1));
+    let en = |x: i32, y: i32| dame((y * s + x) as usize);
+    ((en(a, b) * (64 - f) + en(c, b) * f) * (64 - g) + (en(a, d) * (64 - f) + en(c, d) * f) * g) >> 12
+}
+/// El fondo muy borroso, a 160x90: se calcula una vez por foto y con él se dibuja el vidrio.
+pub fn borroso(f: &[u16]) -> Vec<u32> {
+    if f.len() < 1280 * 720 {
+        return Vec::new();
+    }
+    let mut v: Vec<[u32; 3]> = Vec::with_capacity(160 * 90);
+    for y in 0..90 {
+        for x in 0..160 {
+            let mut s = [0; 3];
+            for k in 0..16 {
+                let p = f[(y * 8 + k / 4 * 2) * 1280 + x * 8 + k % 4 * 2] as u32;
+                s[0] += p >> 11 << 3;
+                s[1] += (p >> 5 & 63) << 2;
+                s[2] += (p & 31) << 3
+            }
+            v.push(s.map(|x| x / 16))
+        }
+    }
+    // tres pasadas a lo ancho y a lo alto
+    for _ in 0..3 {
+        for (n, salto, lineas, linea) in [(160i32, 1i32, 90, 160), (90, 160, 160, 1)] {
+            for l in 0..lineas {
+                let o = (l * linea) as i32;
+                let u: Vec<[u32; 3]> = (0..n).map(|i| v[(o + i * salto) as usize]).collect();
+                for i in 0..n {
+                    let mut s = [0; 3];
+                    for k in -3..=3 {
+                        let p = u[(i + k).clamp(0, n - 1) as usize];
+                        for c in 0..3 {
+                            s[c] += p[c]
+                        }
+                    }
+                    v[(o + i * salto) as usize] = s.map(|x| x / 7)
+                }
+            }
+        }
+    }
+    v.iter().map(|p| p[0] << 16 | p[1] << 8 | p[2]).collect()
+}
 impl Lienzo {
     pub fn new(w: i32, h: i32) -> Self {
         let mut b = Vec::new();
@@ -187,6 +241,141 @@ impl Lienzo {
                     *d = 0xff000000 | c
                 } else if a != 0 {
                     *d = mezcla(*d, c, a as u32)
+                }
+            }
+        }
+    }
+    /// Vidrio esmerilado: el fondo borroso `b` (160x90) teñido, en un rectángulo redondeado.
+    pub fn esmerila(&mut self, b: &[u32], x: i32, y: i32, w: i32, h: i32, r: i32, c: u32, op: u32) {
+        if b.len() < 160 * 90 {
+            let k = self.alfa;
+            self.alfa = 200;
+            self.redondo(x, y, w, h, r, c, true);
+            self.alfa = k;
+            return;
+        }
+        let r = r.min(h / 2).min(w / 2);
+        let v = self.clip;
+        let (a0, a1) = (x.max(v.0), (x + w).min(v.2));
+        if a0 >= a1 {
+            return;
+        }
+        // mezcla de 16 pasos, dos colores a la vez
+        let entre = |a: u32, b: u32, f: u32| {
+            ((a & 0xff00ff) * (16 - f) + (b & 0xff00ff) * f) >> 4 & 0xff00ff | ((a & 0xff00) * (16 - f) + (b & 0xff00) * f) >> 4 & 0xff00
+        };
+        let casilla = |p: i32, n: i32| {
+            let q = (2 * p - 7).max(0);
+            ((q >> 4).min(n - 1) as usize, (q & 15) as u32)
+        };
+        let mut fila = [0u32; 161];
+        for j in y.max(v.1)..(y + h).min(v.3) {
+            let (q, f) = casilla(j, 90);
+            let (u, s) = (&b[q * 160..q * 160 + 160], (q + 1).min(89) * 160);
+            for (i, d) in fila[..160].iter_mut().enumerate() {
+                *d = mezcla(entre(u[i], b[s + i], f), c, op)
+            }
+            fila[160] = fila[159];
+            let dy = if j - y < r { r - (j - y) } else { r - (y + h - 1 - j) };
+            let o = (j * self.w) as usize;
+            for i in a0..a1 {
+                let (q, f) = casilla(i, 160);
+                let k = 0xff000000 | entre(fila[q], fila[q + 1], f);
+                let dx = if i - x < r { r - (i - x) } else { r - (x + w - 1 - i) };
+                let d = &mut self.b[o + i as usize];
+                if dx > 0 && dy > 0 {
+                    let (p, q) = ((2 * dx - 1) as u32, (2 * dy - 1) as u32);
+                    let a = ((r * 64 + 32 - raiz((p * p + q * q) * 1024) as i32) * 4).clamp(0, 255) as u32;
+                    if a > 0 {
+                        *d = mezcla(*d, k, a)
+                    }
+                } else {
+                    *d = k
+                }
+            }
+        }
+    }
+    /// Sombra suave alrededor de un rectángulo redondeado, en una pasada. No pinta debajo de lo que queda tapado.
+    pub fn sombra_caja(&mut self, x: i32, y: i32, w: i32, h: i32, r: i32) {
+        const L: i32 = 20;
+        let v = self.clip;
+        for j in (y - L).max(v.1)..(y + h + L).min(v.3) {
+            let dy = (y + r - j).max(j - (y + h - 1 - r)).max(0);
+            let mut i = (x - L).max(v.0);
+            while i < (x + w + L).min(v.2) {
+                let dx = (x + r - i).max(i - (x + w - 1 - r)).max(0);
+                if dx == 0 && dy < r {
+                    // el centro: salta al otro borde
+                    i = i.max(x + w - r);
+                    continue;
+                }
+                let d = if dx == 0 {
+                    dy * 8
+                } else if dy == 0 {
+                    dx * 8
+                } else {
+                    raiz(((dx * dx + dy * dy) * 64) as u32) as i32
+                } - r * 8;
+                if d > -16 && d < L * 8 {
+                    let k = (L * 8 - d.max(0)) as u32;
+                    self.px(i, j, 0, k * k * 88 / (L * L * 64) as u32)
+                }
+                i += 1
+            }
+        }
+    }
+    /// Polígono convexo relleno, con los bordes suaves. Puntos en dieciseisavos.
+    pub fn figura(&mut self, p: &[(i32, i32)], c: u32) {
+        let (x0, x1) = (p.iter().map(|q| q.0).min().unwrap_or(0) >> 4, (p.iter().map(|q| q.0).max().unwrap_or(0) >> 4) + 1);
+        let (y0, y1) = (p.iter().map(|q| q.1).min().unwrap_or(0) >> 4, (p.iter().map(|q| q.1).max().unwrap_or(0) >> 4) + 1);
+        let v = self.clip;
+        for y in y0.max(v.1)..y1.min(v.3) {
+            for x in x0.max(v.0)..x1.min(v.2) {
+                let mut n = 0;
+                for s in 0..16 {
+                    let (qx, qy) = (x * 16 + s % 4 * 4 + 2, y * 16 + s / 4 * 4 + 2);
+                    n += (0..p.len()).all(|i| {
+                        let (a, b) = (p[i], p[(i + 1) % p.len()]);
+                        (b.0 - a.0) * (qy - a.1) - (b.1 - a.1) * (qx - a.0) >= 0
+                    }) as u32
+                }
+                if n > 0 {
+                    self.px(x, y, c, n * 255 / 16 * self.alfa / 255)
+                }
+            }
+        }
+    }
+    /// Icono a cualquier tamaño.
+    pub fn icono_en(&mut self, i: u8, x: i32, y: i32, t: i32, c: u32) {
+        let n = crate::iconos::N;
+        let (s, o) = if t <= 40 { (40, 0) } else if t <= 60 { (60, 1600 * n) } else { (84, 5200 * n) };
+        let m = &ICONOS[o + i as usize * s * s..][..s * s];
+        let v = self.clip;
+        for j in y.max(v.1)..(y + t).min(v.3) {
+            for k in x.max(v.0)..(x + t).min(v.2) {
+                let a = muestra(s as i32, t, k - x, j - y, |q| m[q] as u32);
+                if a > 0 {
+                    self.px(k, j, c, a * self.alfa / 255)
+                }
+            }
+        }
+    }
+    /// Imagen RGBA de 64x64 a cualquier tamaño. Con `quita`, lo que tenga ese color se vuelve transparente.
+    pub fn imagen_en(&mut self, m: &[u8], x: i32, y: i32, t: i32, quita: Option<u32>) {
+        if m.len() < 64 * 64 * 4 {
+            return;
+        }
+        let v = self.clip;
+        for j in y.max(v.1)..(y + t).min(v.3) {
+            for i in x.max(v.0)..(x + t).min(v.2) {
+                let c = [0, 1, 2, 3].map(|q| muestra(64, t, i - x, j - y, |p| m[p * 4 + q] as u32));
+                let mut a = c[3];
+                if let Some(f) = quita {
+                    let d = c[0].abs_diff(f >> 16 & 255) + c[1].abs_diff(f >> 8 & 255) + c[2].abs_diff(f & 255);
+                    a = a * (d * 4).saturating_sub(40).min(255) / 255
+                }
+                if a > 0 {
+                    self.px(i, j, c[0] << 16 | c[1] << 8 | c[2], a * self.alfa / 255)
                 }
             }
         }

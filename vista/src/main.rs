@@ -13,6 +13,12 @@ mod ui;
 use iconos as ic;
 use std::io::Write;
 use ui::*;
+/// Menú con el estilo de tarjetas, para las tomas que cuentan teclas.
+fn clasico() -> Ui {
+    let mut u = Ui::new();
+    u.est = [0; 7];
+    u
+}
 fn main() {
     let fo = |i: usize| -> Vec<u16> {
         std::fs::read(format!("../launcher/assets/fondos/{i}.565"))
@@ -41,7 +47,7 @@ fn main() {
     };
     use K::*;
     let g = |n: &str, ks: &[K], bg: usize, cl: bool, ac: usize, d: &Vivo| {
-        let mut u = Ui::new();
+        let mut u = clasico();
         u.nfondos = 8;
         u.fondo = bg;
         u.claro = cl;
@@ -112,7 +118,7 @@ fn main() {
         let f = fo(1);
         let mut pi = |n: &str, p: P, j: usize, d: &mut Vivo| {
             let mut l = gfx::Lienzo::new(1280, 720);
-            let mut u = Ui::new();
+            let mut u = clasico();
             if p == P::Panel {
                 u.panel();
                 u.tecla(Abajo, d);
@@ -180,7 +186,7 @@ fn main() {
         g("d2", &a5, 2, true, 1, &e);
     }
     for (n, ap, b) in [("todas1", vec![0, 1, 2, 3, 4, 5, 6], 0usize), ("todas2", vec![6, 7, 1, 0], 3), ("caja1", vec![0, 7, 6, 3, 2, 5, 4, 1, 8, 9], 5), ("caja2", vec![0, 7, 6, 3, 2, 5, 4, 1, 8, 9], 5), ("caja3", vec![0, 7, 6], 5)] {
-        let mut u = Ui::new();
+        let mut u = clasico();
         u.nfondos = 8;
         u.fondo = b;
         let t = std::fs::read_to_string("../vista/apps.txt").unwrap_or_default();
@@ -238,7 +244,7 @@ fn main() {
             ("reposo", P::Reposo, 1, 5, &[]),
             ("apagar", P::Apagar, 14, 0, &[]),
         ] {
-            let mut u = Ui::new();
+            let mut u = clasico();
             u.nfondos = 17;
             u.fondo = bg;
             u.p = p;
@@ -257,7 +263,7 @@ fn main() {
         }
         // panel rápido: transparente sobre lo que se está viendo (aquí, una foto)
         e.fuente = 25;
-        let mut u = Ui::new();
+        let mut u = clasico();
         u.nfondos = 17;
         u.panel();
         u.tecla(Abajo, &e);
@@ -293,7 +299,7 @@ fn main() {
         let e = Vivo { cat: ui::CANALES, ..Default::default() };
         let f = fo(4);
         let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
-        let mut u = Ui::new();
+        let mut u = clasico();
         u.p = P::Usb;
         u.anade();
         u.nuevo.dir = "https://ejemplo.com/vivo/canal.m3u8".into();
@@ -370,7 +376,7 @@ fn main() {
         let t = ui::con_favoritos(t, "Ecuavisa\tEcuador\thttp://e\nDragon Ball\tPluto TV\thttp://d\n");
         let f = fo(4);
         let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
-        let (mut u, mut v) = (Ui::new(), Vec::new());
+        let (mut u, mut v) = (clasico(), Vec::new());
         u.nfondos = 17;
         let mut e = Vivo { v: d.v, hora: Some((20, 45)), ..Default::default() };
         let guarda = |n: &str, l: &gfx::Lienzo| {
@@ -415,7 +421,7 @@ fn main() {
                 _ => {}
             }
             if !matches!(u.p, P::Usb | P::Toca) || e.arch.is_empty() && u.col == 1 {
-                u = Ui::new();
+                u = clasico();
                 u.nfondos = 17;
                 u.p = P::Usb;
                 u.gf = 1;
@@ -447,41 +453,133 @@ fn main() {
             }
         }
     }
-    // teclas al azar: nunca debe romperse ni pintar distinto por partes
-    let mut u = Ui::new();
-    u.nfondos = 8;
-    // con apps de la TV Box, para que el inicio tenga tres filas
-    u.pon_extras(ui::extras(&std::fs::read_to_string("../vista/apps.txt").unwrap_or_default()));
-    u.apps.extend([1, 8, 9]);
-    let f = fo(0);
-    let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
-    let mut z = 12345u32;
-    u.pintar(&mut l, &f, &d);
-    for i in 0..1500 {
-        z = z.wrapping_mul(1664525).wrapping_add(1013904223);
-        let k = [Arriba, Abajo, Abajo, Izq, Der, Der, Ok, Ok, Largo, Atras, Inicio, Menu][(z >> 16) as usize % 12];
-        match u.tecla(k, &d) {
-            Pide::Abre(j) => {
-                d.viendo = j;
-                match d.arch[j].t {
-                    1 => u.ve(P::Foto),
-                    2 | 3 => u.ve(P::Toca),
-                    _ => {}
+    let foto0 = fo(0);
+    let f = &foto0;
+    let mut u = clasico();
+    // estilo, iconos, tamaño, hora, clima, barra, Wi-Fi: cada estilo con sus posiciones
+    let estilos: Vec<[usize; 7]> = vec![
+        [0; 7],
+        [0, 1, 1, 1, 3, 1, 1],
+        [0, 2, 1, 2, 0, 1, 0],
+        [1, 0, 1, 1, 0, 0, 0],
+        [1, 2, 0, 0, 2, 0, 2],
+        [1, 1, 2, 2, 1, 0, 1],
+        [2, 0, 1, 0, 3, 2, 0],
+        [2, 1, 2, 1, 1, 0, 1],
+        [2, 2, 0, 2, 4, 1, 2],
+        [3, 0, 1, 2, 0, 1, 0],
+        [3, 1, 0, 0, 1, 0, 1],
+        [3, 2, 2, 2, 2, 2, 0],
+    ];
+    let extras = ui::extras(&std::fs::read_to_string("../vista/apps.txt").unwrap_or_default());
+    std::thread::scope(|hilos| for est in &estilos {
+        let (mut d, extras, foto) = (d.clone(), extras.clone(), &foto0);
+        hilos.spawn(move || {
+        let f = foto;
+        let mut u = clasico();
+        u.est = *est;
+        u.nfondos = 8;
+        // con apps de la TV Box, para que haya más de las que caben
+        u.pon_extras(extras.clone());
+        u.apps.extend([1, 8, 9]);
+        let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
+        let mut z = 12345u32;
+        d.viendo = 0;
+        u.pintar(&mut l, f, &d);
+        for i in 0..700 {
+            z = z.wrapping_mul(1664525).wrapping_add(1013904223);
+            let k = [Arriba, Abajo, Abajo, Izq, Der, Der, Ok, Ok, Largo, Atras, Inicio, Menu][(z >> 16) as usize % 12];
+            match u.tecla(k, &d) {
+                Pide::Abre(j) => {
+                    d.viendo = j;
+                    match d.arch[j].t {
+                        1 => u.ve(P::Foto),
+                        2 | 3 => u.ve(P::Toca),
+                        _ => {}
+                    }
+                }
+                Pide::Cierra => u.al_inicio(),
+                _ => {}
+            }
+            if i % 97 == 0 {
+                u.panel()
+            }
+            u.ajustar(&d);
+            u.pintar(&mut l, f, &d);
+            if i % 5 == 0 {
+                u.todo();
+                u.pintar(&mut m, f, &d);
+                assert!(l.b == m.b, "distinto en el paso {i} {k:?} {:?} {:?}", u.p, u.est);
+            }
+        }
+        // hora, segundos, clima y Wi-Fi por trozos
+        for (j, p) in [P::Inicio, P::Reloj, P::Ajustes, P::Red, P::Sistema, P::Aspecto, P::Posicion, P::Reposo].into_iter().enumerate() {
+            for disf in 0..12 {
+                let mut e = Vivo { v: d.v, wifi: 80, red: "Mi casa".into(), hora: Some((9, 37)), fecha: "jueves 24 de diciembre".into(), ..Default::default() };
+                let mut u = clasico();
+                u.est = *est;
+                u.nfondos = 8;
+                u.p = p;
+                u.reloj = [disf, (disf + j) % 2, 0, j % 2];
+                u.pintar(&mut l, f, &e);
+                for q in 0..5 {
+                    let (h, c, w) = (e.hora, e.clima.as_ref().map(|x| x.ahora), e.wifi);
+                    match q {
+                        0 | 3 => {
+                            e.seg += 13;
+                            u.segundo(h.unwrap())
+                        }
+                        1 => e.hora = Some((23, 48)),
+                        2 => e.clima = Some(Clima { icono: ic::NUBE, ahora: -3, ciudad: "Tu ciudad".into(), dias: vec![] }),
+                        _ => e.wifi = 0,
+                    }
+                    u.vivo(h != e.hora, c != e.clima.as_ref().map(|x| x.ahora), w != e.wifi);
+                    u.pintar(&mut l, f, &e);
+                    u.todo();
+                    u.pintar(&mut m, f, &e);
+                    assert!(l.b == m.b, "trozo {q} distinto {p:?} reloj {disf} {est:?}");
                 }
             }
-            Pide::Cierra => u.al_inicio(),
-            _ => {}
         }
-        if i % 97 == 0 {
-            u.panel()
-        }
-        u.ajustar(&d);
-        u.pintar(&mut l, &f, &d);
-        if i % 5 == 0 {
-            u.todo();
-            u.pintar(&mut m, &f, &d);
-            assert!(l.b == m.b, "distinto en el paso {i} {k:?} {:?}", u.p);
-        }
+        });
+    });
+    // tomas de los estilos
+    for (n, est, bg, ac, p, f0) in [
+        ("s1a", [1usize, 0, 1, 1, 0, 0, 0], 5usize, 0usize, P::Inicio, 2usize),
+        ("s1b", [1, 1, 1, 1, 0, 0, 0], 3, 3, P::Inicio, 5),
+        ("s1c", [1, 2, 1, 1, 0, 0, 0], 6, 1, P::Inicio, 4),
+        ("s2a", [2, 0, 1, 0, 3, 2, 0], 6, 1, P::Inicio, 3),
+        ("s2b", [2, 1, 1, 0, 3, 2, 0], 0, 0, P::Inicio, 1),
+        ("s2c", [2, 2, 1, 0, 3, 2, 0], 2, 2, P::Inicio, 2),
+        ("s3a", [3, 0, 1, 2, 0, 1, 0], 3, 0, P::Inicio, 4),
+        ("s3b", [3, 1, 1, 2, 0, 1, 0], 5, 2, P::Inicio, 1),
+        ("s3c", [3, 2, 1, 2, 0, 1, 0], 0, 3, P::Inicio, 0),
+        ("s0a", [0, 0, 1, 0, 0, 0, 0], 3, 0, P::Inicio, 1),
+        ("s0b", [0, 1, 1, 1, 0, 0, 0], 5, 1, P::Inicio, 1),
+        ("s0c", [0, 2, 1, 0, 3, 1, 0], 6, 2, P::Inicio, 1),
+        ("i1a", [1, 0, 1, 1, 0, 0, 0], 5, 0, P::Aspecto, 0),
+        ("i1b", [1, 0, 1, 1, 0, 0, 0], 5, 0, P::Imagen, 1),
+        ("i1c", [1, 0, 1, 1, 0, 0, 0], 5, 0, P::Reloj, 0),
+        ("i1d", [1, 0, 1, 1, 0, 0, 0], 5, 0, P::Apps, 1),
+        ("i2a", [2, 0, 1, 0, 3, 2, 0], 6, 1, P::Aspecto, 1),
+        ("i2b", [2, 0, 1, 0, 3, 2, 0], 6, 1, P::Imagen, 1),
+        ("i2c", [2, 0, 1, 0, 3, 2, 0], 6, 1, P::Reloj, 0),
+        ("i2d", [2, 0, 1, 0, 3, 2, 0], 6, 1, P::Posicion, 1),
+        ("i3a", [3, 0, 1, 2, 0, 1, 0], 3, 0, P::Aspecto, 0),
+        ("i3b", [3, 0, 1, 2, 0, 1, 0], 3, 0, P::Imagen, 1),
+        ("i3c", [3, 0, 1, 2, 0, 1, 0], 3, 0, P::Reloj, 0),
+        ("i3d", [3, 0, 1, 2, 0, 1, 0], 3, 0, P::Red, 1),
+    ] {
+        let mut u = clasico();
+        u.nfondos = 17;
+        u.pon_extras(extras.clone());
+        u.apps = vec![0, 7, 8, 3, 9, 5, 4, 1];
+        (u.est, u.fondo, u.acento, u.p, u.f) = (est, bg, ac, p, f0);
+        let mut l = gfx::Lienzo::new(1280, 720);
+        u.pintar(&mut l, &fo(bg), &d);
+        let mut o = std::fs::File::create(format!("{n}.ppm")).unwrap();
+        o.write_all(b"P6 1280 720 255\n").unwrap();
+        o.write_all(&l.b.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect::<Vec<_>>()).unwrap();
     }
     // segundos por trozos: igual que repintar todo
     {
@@ -491,7 +589,7 @@ fn main() {
         {
             e.hora = Some(hh);
             e.clima = Some(Clima { icono: ic::NUBE, ahora: 17, ciudad: "Tu ciudad".into(), dias: vec![] });
-            let mut u = Ui::new();
+            let mut u = clasico();
             u.nfondos = 17;
             u.p = p;
             u.reloj = [k % 12, k / 12 % 2, k / 24 % 2, k / 48];
@@ -512,7 +610,7 @@ fn main() {
                     )
                     .unwrap();
                 }
-                let mut w = Ui::new();
+                let mut w = clasico();
                 w.nfondos = 8;
                 w.p = p;
                 w.reloj = u.reloj;
@@ -529,7 +627,7 @@ fn main() {
         for p in
             [P::Inicio, P::Reposo, P::Ajustes, P::Fuentes, P::Imagen, P::Red, P::Sistema, P::Apps, P::Usb, P::Panel]
         {
-            let mut u = Ui::new();
+            let mut u = clasico();
             u.nfondos = 8;
             u.p = p;
             e.hora = None;
@@ -537,7 +635,7 @@ fn main() {
             e.clima = None;
             e.wifi = 0;
             let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
-            u.pintar(&mut l, &f, &e);
+            u.pintar(&mut l, f, &e);
             for (h, k, w) in [
                 (None, None, 80),
                 (Some((9, 5)), None, 80),
@@ -564,7 +662,7 @@ fn main() {
         }
     }
     let c = u.conf();
-    let mut w = Ui::new();
+    let mut w = clasico();
     w.nfondos = 8;
     w.pon_extras(u.extra.clone());
     w.cargar(&c);
