@@ -1,6 +1,6 @@
 # TCL Launcher: un menú nuevo para TV TCL con Linux
 
-**[▶ Pruébalo en tu navegador](https://codebreakcyber.github.io/tcl-launcher/)** · **[Descargar](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest)**
+**[▶ Pruébalo en tu navegador](https://codebreakcyber.github.io/tcl-launcher/)** · **[Documentación](https://codebreakcyber.github.io/tcl-launcher/documentacion.html)** · **[Descargar](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest)**
 
 ![El menú encendiendo, pasando por cada apartado y apagándose](docs/recorrido.gif)
 
@@ -115,7 +115,7 @@ Si tu TV no es compatible, [abre un aviso](https://github.com/CodeBreakCyber/tcl
 
 ## Licencia
 
-Código con licencia [MIT](LICENSE). Lo de terceros está en [TERCEROS.md](TERCEROS.md). Proyecto personal, sin relación con TCL, YouTube, Netflix ni SmartTube.
+Código con licencia [MIT](LICENSE). [Términos y privacidad](https://codebreakcyber.github.io/tcl-launcher/terminos.html). Lo de terceros está en [TERCEROS.md](TERCEROS.md). Proyecto personal, sin relación con TCL, YouTube, Netflix ni SmartTube.
 
 ---
 
