@@ -3,6 +3,9 @@ extern crate alloc;
 mod gfx;
 #[path = "../../launcher/src/iconos.rs"]
 mod iconos;
+#[path = "../../launcher/src/nuevo.rs"]
+#[allow(dead_code)]
+mod nuevo;
 #[path = "../../launcher/src/reloj.rs"]
 mod reloj;
 #[path = "../../launcher/src/ui.rs"]
@@ -119,6 +122,10 @@ fn main() {
                 d.viendo = j;
                 u.ve(p);
             }
+            if j == 9 {
+                u.tecla(Menu, d);
+                u.tecla(Abajo, d);
+            }
             u.pintar(&mut l, &f, d);
             let mut o = std::fs::File::create(format!("{n}.ppm")).unwrap();
             o.write_all(b"P6 1280 720 255\n").unwrap();
@@ -143,7 +150,17 @@ fn main() {
         d.pais = "Ecuador".into();
         d.arch = ["MakroDigital Television\t720p", "Unsion TV\t1080p"].iter().map(|n| Arch { n: (*n).into(), t: 2 }).collect();
         d.barra = true;
+        d.canal = "Unsion TV".into();
         pi("e3", P::Toca, 1, &mut d);
+        pi("e4", P::Toca, 9, &mut d);
+        d.pos = 5;
+        d.lugar = "Ecuador".into();
+        d.resto = "1080p".into();
+        d.canal = "Real Madrid TV".into();
+        d.lugar = "Deportes".into();
+        d.salto = true;
+        pi("e5", P::Toca, 1, &mut d);
+        d.salto = false;
         d.cat = 0;
         d.arch = ar;
     }
@@ -262,6 +279,74 @@ fn main() {
                 .collect::<Vec<_>>(),
         )
         .unwrap();
+    }
+    // asistente de canales: cada paso, y teclas al azar pintando por partes igual que entero
+    {
+        let guarda = |n: &str, l: &gfx::Lienzo| {
+            let mut o = std::fs::File::create(format!("{n}.ppm")).unwrap();
+            o.write_all(b"P6 1280 720 255\n").unwrap();
+            o.write_all(&l.b.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect::<Vec<_>>())
+                .unwrap()
+        };
+        let e = Vivo { cat: ui::PAISES, ..Default::default() };
+        let f = fo(4);
+        let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
+        let mut u = Ui::new();
+        u.p = P::Usb;
+        u.anade();
+        u.nuevo.dir = "https://ejemplo.com/vivo/canal.m3u8".into();
+        u.pintar(&mut l, &f, &e);
+        guarda("n0", &l);
+        for k in [Arriba, Arriba, Izq, Ok] {
+            u.tecla(k, &e);
+        }
+        assert!(u.nuevo.paso == 1);
+        u.nuevo.nombre = "Mi canal".into();
+        for k in [Arriba, Arriba, Izq, Ok, Der] {
+            u.tecla(k, &e);
+        }
+        assert!(u.nuevo.paso == 2);
+        u.pintar(&mut l, &f, &e);
+        guarda("n2", &l);
+        assert!(u.tecla(Ok, &e) == Pide::Prueba);
+        u.nuevo.res = 1;
+        u.pintar(&mut l, &f, &e);
+        guarda("n3", &l);
+        assert!(u.tecla(Ok, &e) == Pide::Guarda);
+        let mut z = 777u32;
+        for i in 0..900 {
+            z = z.wrapping_mul(1664525).wrapping_add(1013904223);
+            let k = [Arriba, Abajo, Abajo, Izq, Der, Der, Ok, Ok, Ok, Largo, Menu, Atras][(z >> 16) as usize % 12];
+            if u.tecla(k, &e) == Pide::Prueba {
+                u.nuevo.res = 1 + (i % 2) as u8;
+                u.todo()
+            }
+            if u.p != P::Nuevo {
+                u.p = P::Usb;
+                u.anade();
+                u.nuevo.dir = "http://a.bc/d".into();
+                u.nuevo.nombre = "x".into()
+            }
+            u.pintar(&mut l, &f, &e);
+            if i % 3 == 0 {
+                u.todo();
+                u.pintar(&mut m, &f, &e);
+                assert!(l.b == m.b, "asistente distinto en {i} {k:?} paso {}", u.nuevo.paso)
+            }
+        }
+    }
+    // la lista propia se junta con la de la TV
+    {
+        let t = ui::junta("@Todo el mundo\nA\tPerú\thttp://a/@x\n@Perú\nA\t720p\thttp://a/@x\n", "Perú\tM\thttp://m\nCuba\tC\thttp://c\n");
+        let (mut e, mut v) = (Vivo::default(), Vec::new());
+        ui::paises(&t, &mut e);
+        let n: Vec<_> = e.arch.iter().map(|a| a.n.as_str()).collect();
+        assert_eq!(n, ["Todo el mundo\t1 canal", "Mis canales\t2 canales", "Añadir un canal\tcon su dirección", "Perú\t2 canales", "Cuba\t1 canal"]);
+        ui::canales(&t, &mut e, &mut v, 3);
+        assert_eq!(v, ["http://m", "http://a/@x"]);
+        assert_eq!((ui::otro_grupo(&t, 1, true), ui::otro_grupo(&t, 3, false), ui::otro_grupo(&t, 4, true)), (3, 1, 0));
+        ui::paises(&ui::junta("", ""), &mut e);
+        assert_eq!(e.arch.len(), 1)
     }
     // teclas al azar: nunca debe romperse ni pintar distinto por partes
     let mut u = Ui::new();

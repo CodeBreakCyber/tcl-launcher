@@ -1,5 +1,5 @@
 //! Diseño «Riel»: menú lateral, reloj grande y tablero. Sin nada específico de la TV: se prueba igual en la laptop.
-use crate::{gfx::*, iconos as ic, reloj::*};
+use crate::{gfx::*, iconos as ic, nuevo::*, reloj::*};
 use alloc::{format, string::String, vec::Vec};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum P {
@@ -20,6 +20,7 @@ pub enum P {
     Toca,
     Panel,
     Reloj,
+    Nuevo,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum K {
@@ -49,6 +50,13 @@ pub enum Pide {
     Archivos,
     Canales,
     Abre(usize),
+    /// Desde la lista lateral: pasa a ese canal, o al grupo anterior o siguiente.
+    Salta(usize),
+    /// Del asistente para añadir un canal, y quitar uno propio.
+    Prueba,
+    Guarda,
+    Borra(usize),
+    Grupo(bool),
     Sube,
     Toca(u8),
     Cierra,
@@ -105,6 +113,12 @@ pub struct Vivo {
     pub dir: String,
     pub arch: Vec<Arch>,
     pub viendo: usize,
+    /// Nombre del canal que suena, aunque la lista abierta sea otra.
+    pub canal: String,
+    /// País o filtro del canal que suena, lo demás que se sabe de él, y si se acaba de pasar a otro país o filtro.
+    pub lugar: String,
+    pub resto: String,
+    pub salto: bool,
     pub foto: Vec<u16>,
     pub pos: i32,
     pub dur: i32,
@@ -154,7 +168,7 @@ pub const APPS: [App; 8] = [
     App { nombre: "Mi USB", icono: ic::USB, orden: "goui_setting_USB", tono: 0xc27a1a },
     App { nombre: "Archivos", icono: ic::DISCO, orden: "goui_app_fileshare", tono: 0x2f9a5a },
     App { nombre: "Ver mi celular", icono: ic::ESPEJO, orden: "goui_app_widi", tono: 0x7a4bd0 },
-    App { nombre: "TV", icono: ic::TV, orden: "goui_setting_Air", tono: 0x2f74d0 },
+    App { nombre: "TV en vivo", icono: ic::TV, orden: "envivo", tono: 0x2f74d0 },
     App { nombre: "TV Box", icono: ic::HDMI, orden: "goui_setting_HDMI2", tono: 0xd8472b },
 ];
 pub const NA: usize = APPS.len();
@@ -221,9 +235,131 @@ pub struct Ui {
     pub usos: [u32; NA],
     pub por_uso: bool,
     ed: usize,
+    /// Lista de canales abierta encima del canal, y por dónde va.
+    pub lado: bool,
+    pub lf: usize,
+    pub nuevo: Nuevo,
     pub cambio: bool,
     pub abre: Option<usize>,
     pub aviso: &'static str,
+}
+pub const TODO_MUNDO: &str = "Todo el mundo";
+pub const MIOS: &str = "Mis canales";
+pub const ANADIR: &str = "Añadir un canal";
+/// Lista de canales: una línea «@Grupo» (un filtro o un país) y debajo, uno por línea, «nombre TAB detalle TAB dirección».
+fn grupos(t: &str) -> impl Iterator<Item = &str> {
+    t.strip_prefix('@').unwrap_or("").split("\n@").filter(|g| !g.is_empty())
+}
+/// Junta la lista de la TV con los canales propios, «país TAB nombre TAB dirección» por línea: cada uno va en su país y en «Mis canales».
+pub fn junta(t: &str, mios: &str) -> String {
+    let v: Vec<(&str, &str, &str)> = mios
+        .lines()
+        .filter_map(|l| {
+            let mut x = l.splitn(3, '\t');
+            Some((x.next()?, x.next()?, x.next()?))
+        })
+        .collect();
+    let mut o = String::with_capacity(t.len() + 3 * mios.len() + 64);
+    let mut puestos: Vec<&str> = Vec::new();
+    let medio = |o: &mut String| {
+        if !v.is_empty() {
+            o.push_str(&format!("@{MIOS}\n"));
+            for (p, n, u) in &v {
+                o.push_str(&format!("{n}\t{p}\t{u}\n"))
+            }
+        }
+        o.push_str(&format!("@{ANADIR}\n"))
+    };
+    let mut primero = true;
+    for g in grupos(t) {
+        let (n, r) = g.split_once('\n').unwrap_or((g, ""));
+        if primero && n != TODO_MUNDO {
+            medio(&mut o)
+        }
+        o.push_str(&format!("@{n}\n"));
+        for (p, m, u) in v.iter().filter(|x| x.0 == n) {
+            puestos.push(p);
+            o.push_str(&format!("{m}\tTuyo\t{u}\n"))
+        }
+        o.push_str(r);
+        if !r.is_empty() && !r.ends_with('\n') {
+            o.push('\n')
+        }
+        if primero && n == TODO_MUNDO {
+            medio(&mut o)
+        }
+        primero = false
+    }
+    if primero {
+        medio(&mut o)
+    }
+    for i in 0..v.len() {
+        let p = v[i].0;
+        if !puestos.contains(&p) {
+            puestos.push(p);
+            o.push_str(&format!("@{p}\n"));
+            for (_, m, u) in v.iter().filter(|x| x.0 == p) {
+                o.push_str(&format!("{m}\tTuyo\t{u}\n"))
+            }
+        }
+    }
+    o
+}
+/// El grupo que sigue a `j`, o el anterior, saltando los que no tienen canales.
+pub fn otro_grupo(t: &str, j: usize, mas: bool) -> usize {
+    let hay: Vec<bool> = grupos(t).map(|g| g.lines().nth(1).is_some()).collect();
+    let n = hay.len().max(1);
+    let mut i = j;
+    for _ in 0..n {
+        i = (i + if mas { 1 } else { n - 1 }) % n;
+        if hay.get(i) == Some(&true) {
+            break;
+        }
+    }
+    i
+}
+pub fn paises(t: &str, d: &mut Vivo) {
+    d.cat = PAISES;
+    d.dir.clear();
+    d.arch.clear();
+    for g in grupos(t) {
+        let mut l = g.lines();
+        let n = l.next().unwrap_or("");
+        let c = l.filter(|x| !x.is_empty()).count();
+        let q = if n == ANADIR { "con su dirección".into() } else { format!("{c} {}", if c == 1 { "canal" } else { "canales" }) };
+        d.arch.push(Arch { n: format!("{n}\t{q}"), t: 0 })
+    }
+}
+/// Abre el grupo `j`: los nombres van a la pantalla y las direcciones a `dires`, en el mismo orden.
+pub fn canales(t: &str, d: &mut Vivo, dires: &mut Vec<String>, j: usize) {
+    d.cat = CANALES;
+    d.arch.clear();
+    dires.clear();
+    if let Some(g) = grupos(t).nth(j) {
+        let mut l = g.lines();
+        d.pais = l.next().unwrap_or("").into();
+        for x in l {
+            if let Some((n, u)) = x.rsplit_once('\t') {
+                d.arch.push(Arch { n: n.into(), t: 2 });
+                dires.push(u.into())
+            }
+        }
+    }
+}
+/// Deja en `d` el nombre y el lugar del canal que se va a ver, y si es de otro país o filtro que el de antes.
+pub fn anota(d: &mut Vivo) {
+    let Some(a) = d.arch.get(d.viendo) else { return };
+    let (n, q) = a.n.split_once('\t').unwrap_or((&a.n, ""));
+    let (lugar, resto) = if d.pais == TODO_MUNDO { (q, "") } else { (d.pais.as_str(), q) };
+    let (n, lugar, resto): (String, String, String) = (n.into(), lugar.into(), resto.into());
+    d.salto = !d.lugar.is_empty() && d.lugar != lugar;
+    d.canal = n;
+    d.lugar = lugar;
+    d.resto = resto
+}
+/// Parte de la pantalla que ocupa la barra del reproductor o el aviso del canal.
+pub fn zona(d: &Vivo) -> R {
+    if d.cat == CANALES { (0, 28, 1280, 108) } else { (100, 500, 1180, 700) }
 }
 fn modos(v: V) -> &'static [&'static str] {
     match v {
@@ -315,6 +451,9 @@ fn tarjeta(l: &mut Lienzo, r: R, a: usize) {
 impl Ui {
     pub fn new() -> Self {
         Ui {
+            lado: false,
+            lf: 0,
+            nuevo: Nuevo::new(),
             p: P::Inicio,
             f: 0,
             riel: false,
@@ -437,8 +576,8 @@ impl Ui {
                 ir(ic::USB, "USB", us, P::Usb),
                 Fila {
                     i: ic::WEB,
-                    n: "Canales".into(),
-                    d: "Por internet, según el país".into(),
+                    n: "TV en vivo".into(),
+                    d: "Canales por internet".into(),
                     niv: None,
                     ac: Ac::Canales
                 },
@@ -614,7 +753,14 @@ impl Ui {
                 .map(|(j, a)| {
                     let (n, c) = a.n.split_once('\t').unwrap_or((&a.n, ""));
                     Fila {
-                        i: if d.cat == PAISES { ic::WEB } else { ic::TV },
+                        i: match (d.cat, n) {
+                            (CANALES, _) | (_, TODO_MUNDO) => ic::TV,
+                            (_, "Deportes") => ic::ESTRELLA,
+                            (_, "Noticias") => ic::INFO,
+                            (_, "Música") => ic::SONIDO,
+                            (_, "Cine y series") => ic::CINE,
+                            _ => ic::WEB,
+                        },
                         n: n.into(),
                         d: c.into(),
                         niv: None,
@@ -741,7 +887,18 @@ impl Ui {
             self.todo()
         }
     }
+    /// Abre el asistente para añadir un canal, desde el principio.
+    pub fn anade(&mut self) {
+        self.nuevo = Nuevo::new();
+        self.ir(P::Nuevo)
+    }
+    fn baja_lado(&mut self, f: usize) -> Pide {
+        self.lf = f;
+        self.sucio.push((24, 24, 64 + PW, 696));
+        Pide::Nada
+    }
     pub fn ve(&mut self, p: P) {
+        self.lado = false;
         if self.p == P::Usb {
             let f = self.f;
             self.pila.push((P::Usb, f));
@@ -802,12 +959,50 @@ impl Ui {
                 }
             }
             // en un canal las flechas no cambian nada: para eso están CH+ y CH−
+            P::Nuevo => {
+                return match self.nuevo.tecla(k, &mut self.sucio) {
+                    Hace::Nada => Pide::Nada,
+                    Hace::Prueba => Pide::Prueba,
+                    Hace::Guarda => Pide::Guarda,
+                    Hace::Sale => {
+                        self.atras();
+                        Pide::Nada
+                    }
+                };
+            }
+            P::Usb if k == K::Largo && !self.riel && d.cat == CANALES && d.pais == MIOS => {
+                return Pide::Borra(self.f)
+            }
+            P::Toca if d.cat == CANALES && self.lado => {
+                let n = d.arch.len();
+                return match k {
+                    K::Arriba if n > 0 => self.baja_lado((self.lf + n - 1) % n),
+                    K::Abajo if n > 0 => self.baja_lado((self.lf + 1) % n),
+                    K::Izq => Pide::Grupo(false),
+                    K::Der => Pide::Grupo(true),
+                    K::Ok if self.lf < n => Pide::Salta(self.lf),
+                    K::CanalMas => Pide::Toca(b'd'),
+                    K::CanalMenos => Pide::Toca(b'a'),
+                    K::Menu | K::Atras => {
+                        self.lado = false;
+                        self.todo();
+                        Pide::Nada
+                    }
+                    _ => Pide::Nada,
+                };
+            }
             P::Toca if d.cat == CANALES => {
                 return match k {
+                    K::Menu | K::Ok => {
+                        self.lado = true;
+                        self.lf = if d.viendo < d.arch.len() { d.viendo } else { 0 };
+                        self.todo();
+                        Pide::Nada
+                    }
                     K::CanalMas => Pide::Toca(b'd'),
                     K::CanalMenos => Pide::Toca(b'a'),
                     K::Atras => {
-                        self.vuelve_usb(d.viendo);
+                        self.vuelve_usb(if d.viendo < d.arch.len() { d.viendo } else { 0 });
                         Pide::Nada
                     }
                     _ => Pide::Toca(0),
@@ -910,6 +1105,10 @@ impl Ui {
                         if APPS[a].orden == "goui_setting_USB" {
                             self.ir(P::Usb);
                             return Pide::Usb;
+                        }
+                        if APPS[a].orden == "envivo" {
+                            self.ir(P::Usb);
+                            return Pide::Canales;
                         }
                         if APPS[a].orden == "goui_app_fileshare" {
                             self.ir(P::Usb);
@@ -1173,17 +1372,53 @@ impl Ui {
         }
         l.texto(F26, PX + 16, 668, "Menú o Atrás: seguir viendo", t.sub);
     }
+    /// Lista de canales encima del canal que se ve: el resto de la pantalla queda transparente.
+    fn dib_lado(&self, l: &mut Lienzo, d: &Vivo, ac: u32, t: &Tono) {
+        const CABEN: usize = 9;
+        l.redondo(24, 24, PW + 40, 672, 28, t.caja, true);
+        l.texto_en(F40, PX + 16, 84, 330, &d.pais, t.tinta);
+        l.derecha(F26, PX + PW - 16, 82, &format!("{} de {}", self.lf + 1, d.arch.len()), t.sub);
+        let ini = self.lf.saturating_sub(CABEN / 2).min(d.arch.len().saturating_sub(CABEN));
+        for (i, a) in d.arch.iter().enumerate().skip(ini).take(CABEN) {
+            let y = PY + (i - ini) as i32 * PH;
+            let s = i == self.lf;
+            if s {
+                l.redondo(PX, y, PW, PH - 6, 18, ac, true)
+            }
+            let c = if s { SOBRE } else if i == d.viendo { ac } else { t.tinta };
+            l.icono(ic::TV, 0, PX + 14, y + 6, c);
+            l.texto_en(F30, PX + 70, y + 37, PW - 90, a.n.split('\t').next().unwrap_or(""), c);
+        }
+        l.texto(F26, PX + 16, 668, "Izquierda y derecha: otro grupo", t.sub);
+    }
+    /// Qué canal es, al cambiar: pequeño, arriba, y se va solo. Si se pasó a otro país o filtro, ese nombre va en color.
+    fn dib_aviso(&self, l: &mut Lienzo, d: &Vivo, ac: u32) {
+        let abre = if d.pos == 0 { "Abriendo…" } else { "" };
+        let c = if abre.is_empty() { 0 } else { ancho(F26, abre) + 18 };
+        let (a, b) = (ancho(F30, &d.lugar) + 44, ancho(F30, &d.canal).min(560) + 44);
+        let x = 640 - (a + b + c) / 2;
+        l.redondo(x, 36, a + b + c, 60, 30, 0x14121a, true);
+        if d.salto {
+            l.redondo(x + 5, 41, a - 10, 50, 25, ac, true)
+        }
+        l.texto(F30, x + 22, 77, &d.lugar, if d.salto { SOBRE } else { ac });
+        l.texto_en(F30, x + a + 12, 77, 560, &d.canal, 0xffffff);
+        l.texto(F26, x + a + b - 14, 76, abre, 0x9a95a6);
+    }
     /// Barra del reproductor. En los videos aparece al tocar el control y se va sola.
     fn dib_toca(&self, l: &mut Lienzo, d: &Vivo, ac: u32, musica: bool) {
         let n = d.arch.get(d.viendo).map_or("", |a| a.n.rsplit('/').next().unwrap_or(""));
         let canal = d.cat == CANALES;
-        let n = if canal { n.split('\t').next().unwrap_or("") } else { n.rsplit_once('.').map_or(n, |x| x.0) };
+        let n = if canal { d.canal.as_str() } else { n.rsplit_once('.').map_or(n, |x| x.0) };
         if musica {
             l.redondo(520, 130, 240, 240, 48, ac, true);
             l.marca_nota(640, 250, SOBRE);
         }
         if !(musica || d.barra || d.pausa || d.pos == 0) {
             return;
+        }
+        if canal {
+            return self.dib_aviso(l, d, ac);
         }
         l.redondo(120, 520, 1040, 152, 30, 0x14121a, true);
         let tx = |s: i32| {
@@ -1202,11 +1437,6 @@ impl Ui {
             ""
         };
         l.derecha(F30, 1124, 572, e, ac);
-        if canal {
-            l.texto(F26, 156, 640, "CH+ y CH-: cambiar de canal    Atrás: lista", 0xd3cfda);
-            l.derecha(F26, 1124, 640, &d.pais, 0xd3cfda);
-            return;
-        }
         let a = l.texto(F26, 156, 640, &tx(d.pos), 0xd3cfda);
         let b = l.derecha(F26, 1124, 640, &tx(d.dur), 0xd3cfda);
         let (x, w) = (a.max(250) + 16, b.min(1030) - 16 - a.max(250) - 16);
@@ -1232,13 +1462,19 @@ impl Ui {
         if self.p == P::Panel {
             return self.dib_panel(l, d, ac, t);
         }
-        let musica = d.arch.get(d.viendo).map_or(true, |a| a.t == 3);
+        let musica = d.cat != CANALES && d.arch.get(d.viendo).map_or(true, |a| a.t == 3);
         if self.p == P::Toca && !musica {
             l.borra()
         } else {
             l.foto(foto)
         }
+        if self.p == P::Nuevo {
+            return self.nuevo.dibuja(l, ac, t.caja, t.tinta, t.sub);
+        }
         if self.p == P::Toca {
+            if self.lado && d.cat == CANALES {
+                return self.dib_lado(l, d, ac, t);
+            }
             return self.dib_toca(l, d, ac, musica);
         }
         let hora = d.hora.map(|(h, m)| format!("{h:02}:{m:02}")).unwrap_or_default();
@@ -1357,7 +1593,7 @@ impl Ui {
                 P::Apps => "Apps",
                 P::Usb => {
                     if d.cat >= PAISES {
-                        "Canales"
+                        "TV en vivo"
                     } else if d.cat > 0 {
                         "Archivos"
                     } else {
@@ -1393,7 +1629,7 @@ impl Ui {
                     82,
                     620,
                     match d.cat {
-                        PAISES => "por país",
+                        PAISES => "elige un filtro o un país",
                         CANALES => &d.pais,
                         c => ["Fotos", "Videos", "Música"][(c - 2).min(2) as usize],
                     },

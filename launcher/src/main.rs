@@ -6,10 +6,13 @@ mod apm;
 mod dfb;
 mod gfx;
 mod iconos;
+mod nuevo;
 mod reloj;
 mod sis;
 mod tv;
 mod ui;
+use alloc::string::ToString;
+use nuevo::PAIS;
 use alloc::{format, string::String, vec::Vec};
 use core::ffi::*;
 use core::sync::atomic::Ordering::SeqCst;
@@ -250,47 +253,57 @@ unsafe fn web(o: &CStr) -> c_int {
     }
 }
 /// Abre una foto, video o canción con su ayudante.
-fn abre_arch(base: &str, d: &Vivo, dires: &[String]) {
+/// Pide al reproductor que termine y espera a que suelte el video; a los 6 s ya no se le espera más.
+const SUELTA: &str = "killall toca 2>/dev/null; n=0; while pidof toca >/dev/null && [ $n -lt 60 ]; do n=$((n+1)); usleep 100000; done; killall -9 toca 2>/dev/null;";
+const LIBRE: &CStr = c"/tmp/toca.libre";
+/// Cierra el reproductor. Mientras no exista `LIBRE` no se puede cambiar la entrada: si se cambia con el video a medio soltar, el programa de la TV aborta y la TV se apaga.
+fn cierra_toca() -> i32 {
+    unlink_libre();
+    consola(format!("echo 0 >/tmp/toca.id; ({SUELTA} usleep 1000000; : >/tmp/toca.libre) &"));
+    ms().max(1)
+}
+fn unlink_libre() {
+    unsafe {
+        unlink(LIBRE.as_ptr());
+    }
+}
+/// ¿Se puede ya cambiar de entrada? `s`: cuándo se cerró el reproductor, 0 si no hay nada pendiente.
+fn libre(s: i32) -> bool {
+    s == 0 || unsafe { access(LIBRE.as_ptr(), 0) == 0 } || ms() - s > 12000
+}
+/// Lo mismo, esperando: solo cuando se pide otra fuente justo después de salir de un canal.
+fn espera_libre(s: i32) {
+    while !libre(s) {
+        unsafe {
+            usleep(100000);
+        }
+    }
+}
+fn abre_arch(base: &str, d: &mut Vivo, dires: &[String]) {
+    if d.cat == CANALES {
+        anota(d)
+    }
     let a = &d.arch[d.viendo];
     let canal = if d.cat == CANALES { dires.get(d.viendo) } else { None };
     let r = if let Some(u) = canal { comillas(u) } else { comillas(&format!("{base}{}{}/{}", if d.dir.is_empty() { "" } else { "/" }, d.dir, a.n)) };
     if a.t == 1 {
         consola(format!("rm -f /tmp/foto.mal /tmp/foto.565; (LD_LIBRARY_PATH=/vendor/lib /OAD/indice/foto {r} /tmp/foto.565 >/tmp/foto.log 2>&1 || : >/tmp/foto.mal) &"))
     } else {
-        consola(format!("(killall toca 2>/dev/null; n=0; while pidof toca >/dev/null && [ $n -lt 30 ]; do n=$((n+1)); usleep 100000; done; rm -f /tmp/toca.est /tmp/toca.fin; {GST}/OAD/indice/toca {r} >/tmp/toca.log 2>&1 || echo 1 >/tmp/toca.fin) &"))
+        // cada apertura lleva su número: si mientras espera se pide otro canal o se sale, esta ya no arranca nada
+        let n = ms();
+        unlink_libre();
+        consola(format!("echo {n} >/tmp/toca.id; ({SUELTA} [ \"`cat /tmp/toca.id`\" = {n} ] || exit; rm -f /tmp/toca.est /tmp/toca.fin; {GST}/OAD/indice/toca {r} >/tmp/toca.log 2>&1 || {{ [ \"`cat /tmp/toca.id`\" = {n} ] && echo 1 >/tmp/toca.fin; }}) &"))
     }
 }
-/// Lista de canales: una línea «@País» y debajo, uno por línea, «nombre TAB calidad TAB dirección».
-fn paises(d: &mut Vivo) {
-    let b = tv::leer(c"/OAD/indice/canales").unwrap_or_default();
-    let t = String::from_utf8_lossy(&b);
-    d.cat = PAISES;
-    d.dir.clear();
-    d.arch.clear();
-    for g in t.split('@').skip(1) {
-        let mut l = g.lines();
-        let n = l.next().unwrap_or("");
-        let c = l.filter(|x| !x.is_empty()).count();
-        d.arch.push(Arch { n: format!("{n}\t{c} canales"), t: 0 })
-    }
+/// Lista de canales que trae la TV; ver `ui::paises`.
+fn lista() -> String {
+    let (t, m) = (tv::leer(c"/OAD/indice/canales").unwrap_or_default(), tv::leer(PROPIOS).unwrap_or_default());
+    junta(&String::from_utf8_lossy(&t), &String::from_utf8_lossy(&m))
 }
-fn canales(d: &mut Vivo, dires: &mut Vec<String>, j: usize) {
-    let b = tv::leer(c"/OAD/indice/canales").unwrap_or_default();
-    let t = String::from_utf8_lossy(&b);
-    d.arch.clear();
-    dires.clear();
-    d.cat = CANALES;
-    if let Some(g) = t.split('@').skip(1).nth(j) {
-        let mut l = g.lines();
-        d.pais = l.next().unwrap_or("").into();
-        for x in l {
-            if let Some((n, u)) = x.rsplit_once('\t') {
-                d.arch.push(Arch { n: n.into(), t: 2 });
-                dires.push(u.into())
-            }
-        }
-    }
-}
+/// Canales que añadió quien usa la TV; aparte, para que una lista nueva no los borre.
+const PROPIOS: &CStr = c"/OAD/indice/mios";
+/// Último canal que se vio de verdad: «grupo» y «dirección», una por línea.
+const ULTIMO: &CStr = c"/OAD/indice/canal";
 /// Primera pantalla de Archivos: los tres tipos; vacía si no hay memoria conectada.
 fn raiz_cat(d: &mut Vivo) {
     d.cat = 1;
@@ -624,6 +637,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
     let mut sano = false;
     let (mut pedido, mut tk, mut callo) = (false, -9000, 0);
     let mut quieta = false;
+    let mut suelta = 0i32;
     let (mut ruta_usb, mut foto_t, mut toco, mut barra, mut pide_panel) = (String::new(), 0, false, 0, 0);
     let mut tnf = 0;
     let mut tap = 0; // botón rojo visto por infrarrojo
@@ -631,6 +645,12 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
     let mut todo_usb: Vec<Arch> = Vec::new();
     let mut dires: Vec<String> = Vec::new();
     let mut pais_f = 0;
+    let mut sigue: Option<usize> = None;
+    let mut suena = String::new();
+    let mut prueba = 0;
+    let mut quita: Option<usize> = None;
+    let mut tquita = 0;
+    let mut visto = 0usize;
     let mut mira_usb = 0;
     let mut renueva = ms();
     let mut al_dia = false;
@@ -997,7 +1017,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                     }
                     if toco {
                         toco = false;
-                        consola("killall toca 2>/dev/null".into())
+                        suelta = cierra_toca()
                     }
                     caja = 1;
                     tcaja = ms();
@@ -1012,7 +1032,8 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
         if habla && ms() > 14500 {
             // versiones anteriores callaban el canal: si quedó en silencio por eso, se devuelve el sonido una vez
             // con el menú a la vista no hay canal detrás: la TV queda en HDMI 2, tapada, y así enciende la próxima vez. Al entrar en TV o en una fuente vuelve a sonar
-            if g == 1 && !panel && abierta == 0 && caja == 0 && !quieta && u.sucio.is_empty() {
+            if g == 1 && !panel && !toco && libre(suelta) && abierta == 0 && caja == 0 && !quieta && u.sucio.is_empty() {
+                suelta = 0;
                 quieta = true;
                 t.fuente(&mut d);
                 if d.fuente != VACIA {
@@ -1216,7 +1237,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                 barra = ms().max(1);
                 if !d.barra {
                     d.barra = true;
-                    u.sucio.push((100, 500, 1180, 700))
+                    u.sucio.push(zona(&d))
                 }
             }
             let veia = u.p;
@@ -1237,9 +1258,25 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                     u.todo()
                 }
                 Pide::Canales => {
-                    paises(&mut d);
-                    hito(c"canales, paises", d.arch.len() as c_int);
+                    // entra directo al último canal; si no hay, a los filtros
+                    let l = lista();
+                    let b = tv::leer(ULTIMO).unwrap_or_default();
+                    let b = String::from_utf8_lossy(&b);
+                    let mut n = b.lines();
+                    let (g0, dir) = (n.next().unwrap_or(""), n.next().unwrap_or(""));
+                    paises(&l, &mut d);
+                    hito(c"canales, grupos", d.arch.len() as c_int);
                     u.f = 0;
+                    pais_f = d.arch.iter().position(|a| a.n.split('\t').next() == Some(g0)).unwrap_or(0);
+                    if !dir.is_empty() {
+                        canales(&l, &mut d, &mut dires, pais_f);
+                        if let Some(j) = dires.iter().position(|x| x == dir) {
+                            u.f = j;
+                            sigue = Some(j)
+                        } else {
+                            paises(&l, &mut d)
+                        }
+                    }
                     u.todo()
                 }
                 Pide::Sube if d.cat == PAISES => {
@@ -1248,13 +1285,64 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                     u.atras()
                 }
                 Pide::Sube if d.cat == CANALES => {
-                    paises(&mut d);
+                    paises(&lista(), &mut d);
                     u.f = pais_f.min(d.arch.len().saturating_sub(1));
+                    u.todo()
+                }
+                Pide::Abre(j) if d.cat == PAISES && d.arch.get(j).map_or(false, |a| a.n.starts_with(ANADIR)) => u.anade(),
+                Pide::Prueba => {
+                    unlink(c"/tmp/prueba.fin".as_ptr());
+                    let r = comillas(&u.nuevo.dir);
+                    consola(format!("({GST}nice -n 5 /OAD/indice/toca -r {r} >/tmp/prueba.log 2>&1; mv /tmp/prueba.log /tmp/prueba.fin) &"));
+                    prueba = ms().max(1)
+                }
+                Pide::Guarda => {
+                    let m = tv::leer(PROPIOS).unwrap_or_default();
+                    let mut m = String::from_utf8_lossy(&m).into_owned();
+                    let limpio = |s: &str| s.replace(['\t', '\n'], " ").trim().trim_start_matches('@').to_string();
+                    let (n, x) = (limpio(&u.nuevo.nombre), limpio(&u.nuevo.dir));
+                    m.push_str(&format!("{}\t{n}\t{x}\n", PAIS[u.nuevo.pais % PAIS.len()]));
+                    tv::guardar(PROPIOS, c"/OAD/indice/mios.n", m.as_bytes());
+                    hito(c"canal propio guardado", m.lines().count() as c_int);
+                    let l = lista();
+                    paises(&l, &mut d);
+                    pais_f = d.arch.iter().position(|a| a.n.starts_with(MIOS)).unwrap_or(0);
+                    canales(&l, &mut d, &mut dires, pais_f);
+                    prueba = 0;
+                    let i = dires.len().saturating_sub(1);
+                    u.vuelve_usb(i);
+                    if !dires.is_empty() {
+                        sigue = Some(i)
+                    }
+                }
+                // se pide dos veces, para no quitarlo sin querer
+                Pide::Borra(j) => {
+                    aviso = ms().max(1);
+                    if quita == Some(j) && ms() - tquita < 6000 {
+                        let m = tv::leer(PROPIOS).unwrap_or_default();
+                        let m = String::from_utf8_lossy(&m);
+                        let v: String =
+                            m.lines().enumerate().filter(|x| x.0 != j).map(|x| format!("{}\n", x.1)).collect();
+                        tv::guardar(PROPIOS, c"/OAD/indice/mios.n", v.as_bytes());
+                        quita = None;
+                        u.aviso = "Canal quitado";
+                        let l = lista();
+                        if v.is_empty() {
+                            paises(&l, &mut d);
+                            u.f = 0
+                        } else {
+                            canales(&l, &mut d, &mut dires, pais_f);
+                        }
+                    } else {
+                        quita = Some(j);
+                        tquita = ms();
+                        u.aviso = "Mantén OK otra vez para quitarlo"
+                    }
                     u.todo()
                 }
                 Pide::Abre(j) if d.cat == PAISES => {
                     pais_f = j;
-                    canales(&mut d, &mut dires, j);
+                    canales(&lista(), &mut d, &mut dires, j);
                     u.f = 0;
                     u.todo()
                 }
@@ -1298,9 +1386,14 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                         } else {
                             d.viendo = j;
                             if x.t != 1 && !toco {
-                                hito(c"reproductor: sin entrada", t.entrada(34));
+                                espera_libre(suelta);
+suelta = 0;
+t.fuente(&mut d);
+if d.fuente != 34 {
+hito(c"reproductor: sin entrada", t.entrada(34));
+}
                             }
-                            abre_arch(&ruta_usb, &d, &dires);
+                            abre_arch(&ruta_usb, &mut d, &dires);
                             if x.t == 1 {
                                 foto_t = ms().max(1);
                                 aviso = 0
@@ -1319,11 +1412,22 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                 Pide::Toca(b) => {
                     if veia == P::Foto || b == b'a' || b == b'd' {
                         // otra foto, o la canción anterior/siguiente
+                        // al acabar un país se sigue con el siguiente
+                        if d.cat == CANALES && d.viendo < d.arch.len() {
+                            let mas = b == b'd';
+                            if d.viendo == if mas { d.arch.len() - 1 } else { 0 } {
+                                let l = lista();
+                                pais_f = otro_grupo(&l, pais_f, mas);
+                                canales(&l, &mut d, &mut dires, pais_f);
+                                d.viendo = usize::MAX;
+                            }
+                        }
                         if foto_t == 0 {
                             let n = d.arch.len();
                             let ty = d.arch.get(d.viendo).map_or(9, |a| a.t);
                             let s = if b == b'-' || b == b'a' { n - 1 } else { 1 };
-                            let mut i = d.viendo;
+                            // el canal que suena puede no estar en el grupo abierto: se empieza por una punta
+                            let mut i = if d.viendo < n { d.viendo } else if s == 1 { n - 1 } else { 0 };
                             for _ in 0..n {
                                 i = (i + s) % n;
                                 if d.arch[i].t == ty {
@@ -1340,11 +1444,39 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                                     d.pausa = false;
                                     u.todo()
                                 }
-                                abre_arch(&ruta_usb, &d, &dires);
+                                abre_arch(&ruta_usb, &mut d, &dires);
+                                u.lf = i
                             }
                         }
                     } else if b != 0 {
                         tv::guardar(c"/tmp/toca.mando", c"/tmp/toca.mando.n", &[b]);
+                    }
+                }
+                Pide::Salta(j) => {
+                    if j != d.viendo {
+                        d.viendo = j;
+                        d.pos = 0;
+                        d.dur = 0;
+                        d.pausa = false;
+                        abre_arch(&ruta_usb, &mut d, &dires)
+                    }
+                    d.barra = true;
+                    barra = ms().max(1);
+                    u.lado = false;
+                    u.todo()
+                }
+                Pide::Grupo(mas) => {
+                    let l = lista();
+                    if !l.is_empty() {
+                        // se recuerda qué suena, para marcarlo si también está en el otro grupo
+                        if let Some(x) = dires.get(d.viendo) {
+                            suena = x.clone()
+                        }
+                        pais_f = otro_grupo(&l, pais_f, mas);
+                        canales(&l, &mut d, &mut dires, pais_f);
+                        d.viendo = dires.iter().position(|x| *x == suena).unwrap_or(usize::MAX);
+                        u.lf = if d.viendo < dires.len() { d.viendo } else { 0 };
+                        u.todo()
                     }
                 }
                 Pide::Fabrica => {
@@ -1418,6 +1550,11 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                         for r in u.pintar(&mut l, &fo, &d) {
                             p.copiar(&l, r);
                         }
+                        if toco {
+                            toco = false;
+                            suelta = cierra_toca()
+                        }
+                        espera_libre(suelta);
                         if u.cambio {
                             guarda_conf(&mut u)
                         }
@@ -1496,7 +1633,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
             }
             if toco && u.p != P::Toca {
                 toco = false;
-                consola("killall toca 2>/dev/null".into());
+                suelta = cierra_toca();
                 quieta = false
             }
             if u.p != P::Foto && !d.foto.is_empty() {
@@ -1535,6 +1672,51 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                 u.todo()
             }
         }
+        if prueba != 0 {
+            let b = tv::leer(c"/tmp/prueba.fin");
+            if b.is_some() || ms() - prueba > 45000 {
+                let b = b.unwrap_or_default();
+                let kb: i32 = String::from_utf8_lossy(&b)
+                    .lines()
+                    .find_map(|l| l.strip_prefix("red: ")?.strip_suffix(" KB")?.parse().ok())
+                    .unwrap_or(0);
+                hito(c"canal propio, KB recibidos", kb);
+                prueba = 0;
+                unlink(c"/tmp/prueba.fin".as_ptr());
+                if u.p == P::Nuevo && u.nuevo.paso == 3 {
+                    u.nuevo.res = if kb > 0 { 1 } else { 2 };
+                    u.todo()
+                }
+            }
+        }
+        if let Some(j) = sigue.take() {
+            d.viendo = j;
+            hito(c"sigo en el ultimo canal", j as c_int);
+            espera_libre(suelta);
+suelta = 0;
+t.fuente(&mut d);
+if d.fuente != 34 {
+hito(c"reproductor: sin entrada", t.entrada(34));
+}
+            abre_arch(&ruta_usb, &mut d, &dires);
+            d.pos = 0;
+            d.dur = 0;
+            d.pausa = false;
+            d.barra = true;
+            barra = ms().max(1);
+            toco = true;
+            u.ve(P::Toca)
+        }
+        // se recuerda solo un canal que de verdad se vio 10 s
+        if toco && d.cat == CANALES && d.pos >= 10 && visto != d.viendo.wrapping_add(1) {
+            visto = d.viendo.wrapping_add(1);
+            if let Some(x) = dires.get(d.viendo) {
+                tv::guardar(ULTIMO, c"/OAD/indice/canal.n", format!("{}\n{x}\n", d.pais).as_bytes());
+            }
+        }
+        if !toco {
+            visto = 0
+        }
         if toco {
             let v = (d.pos, d.dur, d.pausa, d.barra);
             if let Some(b) = tv::leer(c"/tmp/toca.est") {
@@ -1553,9 +1735,10 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
             if v != (d.pos, d.dur, d.pausa, d.barra)
                 && (d.barra || v.3 || d.pausa || d.arch.get(d.viendo).map_or(false, |a| a.t == 3))
             {
-                u.sucio.push((100, 500, 1180, 700))
+                u.sucio.push(zona(&d))
             }
-            if let Some(b) = tv::leer(c"/tmp/toca.fin") {
+            // un 2 es del canal anterior, que se cerró porque se pidió otro
+            if let Some(b) = tv::leer(c"/tmp/toca.fin").filter(|b| b.first() != Some(&b'2')) {
                 unlink(c"/tmp/toca.fin".as_ptr());
                 let mal = b.first() == Some(&b'1');
                 hito(c"termino el reproductor", mal as c_int);
@@ -1565,12 +1748,13 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                     d.viendo = i;
                     d.pos = 0;
                     d.dur = 0;
-                    abre_arch(&ruta_usb, &d, &dires);
+                    abre_arch(&ruta_usb, &mut d, &dires);
                     u.todo()
                 } else {
                     toco = false;
+                    suelta = cierra_toca();
                     quieta = false;
-                    u.vuelve_usb(d.viendo);
+                    u.vuelve_usb(if d.viendo < d.arch.len() { d.viendo } else { 0 });
                     if mal {
                         aviso = ms().max(1);
                         u.aviso = if d.cat == CANALES {
@@ -1717,6 +1901,10 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
         t.set(V::Mudo, 0);
         unlink(c"/OAD/indice/mudo".as_ptr());
     }
+    if toco {
+        suelta = cierra_toca()
+    }
+    espera_libre(suelta);
     if habla && !cedida && quieta {
         t.fuente(&mut d);
         if d.fuente != VACIA {
