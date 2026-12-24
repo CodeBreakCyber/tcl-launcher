@@ -179,11 +179,27 @@ fn main() {
             .collect();
         g("d2", &a5, 2, true, 1, &e);
     }
-    for (n, ap, b) in [("todas1", vec![0, 1, 2, 3, 4, 5, 6], 0usize), ("todas2", vec![6, 7, 1, 0], 3)] {
+    for (n, ap, b) in [("todas1", vec![0, 1, 2, 3, 4, 5, 6], 0usize), ("todas2", vec![6, 7, 1, 0], 3), ("caja1", vec![0, 7, 6, 3, 2, 5, 4, 1, 8, 9], 5), ("caja2", vec![0, 7, 6, 3, 2, 5, 4, 1, 8, 9], 5), ("caja3", vec![0, 7, 6], 5)] {
         let mut u = Ui::new();
         u.nfondos = 8;
         u.fondo = b;
+        let t = std::fs::read_to_string("../vista/apps.txt").unwrap_or_default();
+        assert!(u.pon_extras(ui::extras(&t)) != t.is_empty());
         u.apps = ap;
+        if n == "caja3" {
+            u.p = P::Apps;
+            u.f = 4
+        }
+        if n == "caja2" {
+            u.f = 8;
+            // lo guardado las nombra por su paquete y vuelve igual
+            u.usos[8] = 3;
+            let c = u.conf();
+            assert!(c.contains(" org.xbmc.kodi") && c.contains("\nuso org.xbmc.kodi 3"));
+            let v = u.apps.clone();
+            u.pon_extras(u.extra.clone());
+            assert!(u.apps == v && u.conf() == c)
+        }
         let mut l = gfx::Lienzo::new(1280, 720);
         u.pintar(&mut l, &fo(b), &d);
         let mut o = std::fs::File::create(format!("{n}.ppm")).unwrap();
@@ -434,6 +450,9 @@ fn main() {
     // teclas al azar: nunca debe romperse ni pintar distinto por partes
     let mut u = Ui::new();
     u.nfondos = 8;
+    // con apps de la TV Box, para que el inicio tenga tres filas
+    u.pon_extras(ui::extras(&std::fs::read_to_string("../vista/apps.txt").unwrap_or_default()));
+    u.apps.extend([1, 8, 9]);
     let f = fo(0);
     let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
     let mut z = 12345u32;
@@ -547,6 +566,7 @@ fn main() {
     let c = u.conf();
     let mut w = Ui::new();
     w.nfondos = 8;
+    w.pon_extras(u.extra.clone());
     w.cargar(&c);
     assert!(w.conf() == c);
     w.cargar("v1 99 99 7\napps 9 9 x 2 2\nusos z");

@@ -339,6 +339,10 @@ fn foto(i: usize) -> Vec<u16> {
         .unwrap_or_default();
     r.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect()
 }
+/// Las apps que la TV Box dijo tener la última vez.
+fn lee_extras() -> Vec<Extra> {
+    extras(&String::from_utf8_lossy(&tv::leer(c"/OAD/indice/apps.caja").unwrap_or_default()))
+}
 fn guarda_conf(u: &mut Ui) {
     u.cambio = false;
     hito(c"guardar", tv::guardar(c"/OAD/indice/conf", c"/OAD/indice/conf.n", u.conf().as_bytes()) as c_int);
@@ -546,6 +550,9 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
         n += 1
     }
     u.nfondos = n.max(1);
+    // antes que lo guardado, que las nombra
+    u.extra = lee_extras();
+    u.usos.resize(NA + u.extra.len(), 0);
     if let Some(b) = tv::leer(c"/OAD/indice/conf") {
         u.cargar(&String::from_utf8_lossy(&b))
     }
@@ -649,6 +656,8 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
     let mut dires: Vec<String> = Vec::new();
     let mut lis = String::new();
     let (mut caidas, mut pasa) = (0, false);
+    // apps de la TV Box: se pregunta al encender, al volver de ella y al entrar en Organizar
+    let (mut pregunta, mut tapps, mut fue) = (true, 0, false);
     let mut sigue: Option<usize> = None;
     let mut prueba = 0;
     let mut quita: Option<usize> = None;
@@ -1155,6 +1164,29 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                 ks.push(q)
             }
         }
+        let va = caja > 1 || u.p == P::Apps;
+        if va && !fue || !va && fue && u.p != P::Apps {
+            pregunta = true
+        }
+        fue = va;
+        if pregunta && con && caja == 0 && g == 1 && !toco && ms() > 40000 && (tapps == 0 || ms() - tapps > 15000) {
+            pregunta = false;
+            tapps = ms();
+            unlink(c"/tmp/apps.fin".as_ptr());
+            system(c"sh /OAD/indice/yt.sh apps &".as_ptr());
+        }
+        if tapps != 0 && access(c"/tmp/apps.fin".as_ptr(), 0) == 0 {
+            let cambio = tv::leer(c"/tmp/apps.fin").map_or(false, |b| b.starts_with(b"1"));
+            unlink(c"/tmp/apps.fin".as_ptr());
+            if cambio {
+                let nueva = u.pon_extras(lee_extras());
+                hito(c"apps de la TV Box", u.extra.len() as c_int);
+                if nueva {
+                    aviso = ms().max(1);
+                    u.aviso = "App nueva en la TV Box: ponla desde Organizar"
+                }
+            }
+        }
         if pasa && !u.lado {
             pasa = false;
             if toco && d.cat == CANALES {
@@ -1548,6 +1580,17 @@ hito(c"reproductor: sin entrada", t.entrada(34));
                         }
                     }
                 }
+                Pide::Caja(j) if j < u.extra.len() => {
+                    caja = 1;
+                    tcaja = ms();
+                    unlink(c"/tmp/caja.sal".as_ptr());
+                    unlink(c"/tmp/caja.fin".as_ptr());
+                    let e = &u.extra[j];
+                    let s = format!("sh /OAD/indice/yt.sh abre {}/{} &\0", e.paquete, e.clase);
+                    hito(c"abro app de la caja", j as c_int);
+                    system(s.as_ptr() as *const c_char);
+                }
+                Pide::Caja(_) => u.abre = None,
                 Pide::Orden(o) if o.starts_with("caja_") => {
                     caja = 1;
                     tcaja = ms();

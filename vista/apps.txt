@@ -1,0 +1,4 @@
+org.smarttube.stable	com.liskovsoft.smartyoutubetv2.tv.ui.main.SplashActivity	SmartTube	e52d27
+org.xbmc.kodi	.Splash	Kodi	29a5d5
+com.netflix.mediaclient	.ui.launch.UIWebViewActivity	Netflix	e40813
+com.android.vending	com.android.vending.AssetBrowserActivity	Google Play Store	4284f3

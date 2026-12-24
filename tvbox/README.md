@@ -12,3 +12,14 @@ adb push tvbox/reposo.sh /data/local/tmp/reposo.sh
 ```
 
 El launcher lo inicia solo. Para quitarlo, borra el archivo y reinicia la caja.
+
+## `apps`: las apps de la caja en el menú de la TV
+
+Lee las apps instaladas en la caja y le da a la TV su nombre, su icono y su color, para que cada una tenga una tarjeta como las demás. Se ponen y se quitan desde *Organizar*.
+
+```sh
+adb push tvbox/apps/apps /data/local/tmp/apps
+adb shell chmod 755 /data/local/tmp/apps
+```
+
+El launcher pregunta al encender, al volver de la caja y al entrar en *Organizar*. Para compilarlo: `cd tvbox/apps && cargo +nightly build --release`.

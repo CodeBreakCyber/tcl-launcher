@@ -191,6 +191,23 @@ impl Lienzo {
             }
         }
     }
+    /// Imagen RGBA de `w` por `h`.
+    pub fn imagen(&mut self, m: &[u8], x: i32, y: i32, w: i32, h: i32) {
+        let v = self.clip;
+        for j in y.max(v.1)..(y + h).min(v.3) {
+            for i in x.max(v.0)..(x + w).min(v.2) {
+                let o = (((j - y) * w + i - x) * 4) as usize;
+                let Some(p) = m.get(o..o + 4) else { return };
+                let c = (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32;
+                let d = &mut self.b[(j * self.w + i) as usize];
+                match p[3] as u32 * self.alfa / 255 {
+                    0 => {}
+                    255 => *d = 0xff000000 | c,
+                    a => *d = mezcla(*d, c, a),
+                }
+            }
+        }
+    }
     /// Texto con línea base en `y`. Devuelve la x final.
     pub fn texto(&mut self, f: usize, x: i32, y: i32, s: &str, c: u32) -> i32 {
         let mut x = x;

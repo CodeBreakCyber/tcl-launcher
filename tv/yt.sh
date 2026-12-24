@@ -7,19 +7,26 @@ ST=org.smarttube.stable; S=$ST/com.liskovsoft.smartyoutubetv2.tv.ui.main.SplashA
 case "$2" in
 netflix) P=com.netflix.mediaclient; A="-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.netflix.mediaclient/.ui.launch.UIWebViewActivity";;
 internet) P=com.android.chrome; [ -e $D/chrome.dormido ] && { E="pm enable $P;"; F="pm disable $P;"; }; A="-n com.android.chrome/com.google.android.apps.chrome.Main";;
+*/*) P=${2%%/*}; A="-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $2";;
 *) P=$ST; A="-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $S";;
 esac
 # opcional: con el archivo chrome.dormido, Chrome queda desactivado en la caja mientras no se usa
 # opcional, en la caja: reposo.sh la duerme cuando la TV se apaga y la despierta cuando vuelve (ver tvbox/)
 Y=`ifconfig wlan0 | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p'`; U="nohup sh /data/local/tmp/reposo.sh $Y >/dev/null 2>&1 & "
 [ "$1" = vigila ] && { pidof caja >/dev/null || $D/caja $IP "$U echo VIGILA" >/tmp/caja.vig 2>&1; exit; }
+# apps: pregunta a la caja que tiene instalado (tvbox/apps); apps.fin = 1 si cambio
+[ "$1" = apps ] && { n=0; while pidof caja >/dev/null; do n=$((n+1)); [ $n -gt 15 ] && exit; sleep 1; done
+ $D/caja $IP /data/local/tmp/apps 2>/dev/null | tr -d '\r' >/tmp/apps.n; R=0
+ [ "`tail -n 1 /tmp/apps.n`" = FIN ] && ! cmp -s /tmp/apps.n $D/apps.caja && cp /tmp/apps.n $D/apps.caja.n && mv $D/apps.caja.n $D/apps.caja && R=1
+ rm -f /tmp/apps.n; echo $R >/tmp/apps.fin; exit; }
 killall caja 2>/dev/null
+[ "$1" = abre ] && echo $P >/tmp/caja.app
 case "$1" in
 abre) i=0; N=4; [ `cut -d. -f1 /proc/uptime` -lt 90 ] && N=25; while [ $i -lt $N ]; do i=$((i+1))
  $D/caja $IP "$U P=$P; v(){ dumpsys window | grep mCurrentFocus | grep -q \$P; }; input keyevent 224; $E for k in 1 2; do v || { am force-stop \$P; am start $A; }; n=0; until v; do n=\$((n+1)); [ \$n -gt 20 ] && break; sleep 0.4; done; sleep 1; v && break; done; echo LISTO; sleep 3; while v; do sleep 2; done; sleep 1; v && while v; do sleep 2; done; am force-stop \$P; $F echo SALIO" /tmp/caja.tec >/tmp/caja.sal 2>&1; R=$?
  grep -q LISTO /tmp/caja.sal && break; sleep 1; done; echo $R >/tmp/caja.fin;;
 mando) $D/caja $IP "$U"'echo LISTO; input keyevent 224; while :; do sleep 600; done' /tmp/caja.tec >/tmp/caja.sal 2>&1; echo $? >/tmp/caja.fin;;
 suelta) ;;
-fuera) X='input keyevent 3; sleep 1; for p in com.google.android.youtube.tv org.smarttube.stable com.netflix.mediaclient; do am force-stop $p; done'; [ -e $D/chrome.dormido ] && X="$X; pm disable com.android.chrome"
+fuera) X='input keyevent 3; sleep 1; for p in com.google.android.youtube.tv org.smarttube.stable com.netflix.mediaclient '`cat /tmp/caja.app 2>/dev/null`'; do am force-stop $p; done'; [ -e $D/chrome.dormido ] && X="$X; pm disable com.android.chrome"
  $D/caja $IP "$X" >/dev/null 2>&1;;
 esac

@@ -158,7 +158,7 @@ unsafe extern "C" fn principal(pila: *const usize) -> ! {
         _ => salir(RARA),
     }
 
-    let mut texto = [0u8; 600];
+    let mut texto = [0u8; 1400];
     let cabe = orden.to_bytes().len().min(texto.len() - 7);
     texto[..6].copy_from_slice(b"shell:");
     texto[6..6 + cabe].copy_from_slice(&orden.to_bytes()[..cabe]);

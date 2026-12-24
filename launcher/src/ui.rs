@@ -55,7 +55,9 @@ pub enum Pide {
     /// Del asistente para añadir un canal, y quitar uno propio.
     Prueba,
     Guarda,
-/// Añade o quita de favoritos el canal de esa fila.
+/// Abre esa app de la TV Box.
+    Caja(usize),
+    /// Añade o quita de favoritos el canal de esa fila.
     Favorito(usize),
     Borra(usize),
     Ver(usize),
@@ -179,6 +181,61 @@ pub const APPS: [App; 8] = [
     App { nombre: "TV Box", icono: ic::HDMI, orden: "goui_setting_HDMI2", tono: 0xd8472b },
 ];
 pub const NA: usize = APPS.len();
+/// Una app instalada en la TV Box. Va detrás de las de siempre: su número es `NA` más su sitio en la lista.
+#[derive(Clone, Default)]
+pub struct Extra {
+    pub paquete: String,
+    /// La pantalla con que se abre.
+    pub clase: String,
+    pub nombre: String,
+    /// Emblema RGBA de 64x64, ya con nuestro estilo; vacío si no trae icono.
+    pub cara: Vec<u8>,
+    pub color: u32,
+}
+/// Las que ya tienen tarjeta propia.
+const YA: [&str; 3] = ["org.smarttube.stable", "com.netflix.mediaclient", "com.android.chrome"];
+fn base64(t: &str) -> Vec<u8> {
+    let (mut o, mut n, mut k) = (Vec::with_capacity(t.len() * 3 / 4), 0u32, 0);
+    for c in t.bytes() {
+        let v = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => continue,
+        };
+        n = n << 6 | v as u32;
+        k += 6;
+        if k >= 8 {
+            k -= 8;
+            o.push((n >> k) as u8)
+        }
+    }
+    o
+}
+/// Lo que contó la TV Box: «paquete TAB pantalla TAB nombre TAB color TAB emblema» por línea.
+pub fn extras(t: &str) -> Vec<Extra> {
+    // van a una orden de consola: solo letras, números y . _ /
+    let sano = |s: &str| !s.is_empty() && s.len() < 120 && s.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_'));
+    t.lines()
+        .filter_map(|l| {
+            let mut c = l.trim_end().splitn(5, '\t');
+            let (paquete, clase, nombre) = (c.next()?, c.next()?, c.next()?);
+            let (color, cara) = (c.next()?, c.next().unwrap_or(""));
+            if YA.contains(&paquete) || !sano(paquete) || !sano(clase) {
+                return None;
+            }
+            let mut cara = base64(cara);
+            if cara.len() < 64 * 64 * 4 {
+                cara.clear()
+            }
+            let color = u32::from_str_radix(color, 16).unwrap_or(0x5d6372) & 0xffffff;
+            Some(Extra { paquete: paquete.into(), clase: clase.into(), nombre: nombre.into(), cara, color })
+        })
+        .take(24)
+        .collect()
+}
 const RIEL: [(&str, u8, P); 6] = [
     ("Inicio", ic::CASA, P::Inicio),
     ("Fuentes", ic::HDMI, P::Fuentes),
@@ -239,7 +296,8 @@ pub struct Ui {
     pila: Vec<(P, usize)>,
     pub sucio: Vec<R>,
     pub apps: Vec<usize>,
-    pub usos: [u32; NA],
+    pub usos: Vec<u32>,
+    pub extra: Vec<Extra>,
     pub por_uso: bool,
     ed: usize,
     /// Lista de canales abierta encima del canal, y por dónde va.
@@ -482,9 +540,21 @@ fn molde(l: &mut Lienzo, r: R, n: &str, c: u32, simbolo: &dyn Fn(&mut Lienzo, i3
     let x0 = x + w / 2 - 103; // mismo punto en todas: la columna de emblemas queda alineada
     l.redondo(x0, cy - 32, 64, 64, 18, c, true);
     simbolo(l, x0 + 32, cy);
-    l.texto(F30, x0 + 80, cy + 11, n, 0xffffff);
+    l.texto_en(F30, x0 + 80, cy + 11, x + w - x0 - 92, n, 0xffffff);
 }
-fn tarjeta(l: &mut Lienzo, r: R, a: usize) {
+fn tarjeta(l: &mut Lienzo, r: R, a: usize, extra: &[Extra]) {
+    if a >= NA {
+        let Some(e) = extra.get(a - NA) else { return };
+        // el fondo es el del propio emblema, para que las esquinas no dejen un borde
+        let c = e.cara.get(32 * 4..32 * 4 + 3).map_or(e.color, |p| (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32);
+        return molde(l, r, &e.nombre, c, &|l, m, cy| {
+            if e.cara.is_empty() {
+                l.icono(ic::TIENDA, 0, m - 20, cy - 20, 0xffffff)
+            } else {
+                l.imagen(&e.cara, m - 32, cy - 32, 64, 64)
+            }
+        });
+    }
     let ap = &APPS[a];
     let (n, c) = match ap.orden {
         "caja_youtube" => ("YouTube", 0xf0002f),
@@ -535,7 +605,8 @@ impl Ui {
             pila: Vec::new(),
             sucio: alloc::vec![TODO],
             apps: alloc::vec![0, 7, 6, 3, 2, 5, 4],
-            usos: [0; NA],
+            usos: alloc::vec![0; NA],
+            extra: Vec::new(),
             por_uso: false,
             ed: 0,
             cambio: false,
@@ -543,22 +614,46 @@ impl Ui {
             aviso: "",
         }
     }
+    pub fn nombre(&self, a: usize) -> &str {
+        if a < NA { APPS[a].nombre } else { self.extra.get(a - NA).map_or("", |e| &e.nombre) }
+    }
+    /// Cambia las apps de la TV Box por las que hay ahora, sin perder su puesto ni su cuenta. Dice si alguna no estaba.
+    pub fn pon_extras(&mut self, v: Vec<Extra>) -> bool {
+        let nueva = v.iter().any(|e| !self.extra.iter().any(|x| x.paquete == e.paquete));
+        let c = self.conf();
+        self.extra = v;
+        self.usos = alloc::vec![0; NA + self.extra.len()];
+        self.cargar(&c);
+        // la que se estuviera mirando pudo cambiar de número
+        if self.p == P::Editar && self.ed >= NA {
+            self.atras()
+        }
+        self.todo();
+        nueva
+    }
     /// Apps del inicio, en el orden elegido o por veces abiertas de verdad.
     pub fn visibles(&self) -> Vec<usize> {
         let mut v = self.apps.clone();
         if self.por_uso {
-            v.sort_by_key(|&i| core::cmp::Reverse(self.usos[i]))
+            v.sort_by_key(|&i| core::cmp::Reverse(self.usos.get(i).copied().unwrap_or(0)))
         }
         v
     }
     pub fn conf(&self) -> String {
         let mut s = format!("v1 {} {} {} {}\napps", self.acento, self.fondo, self.claro as u8, self.por_uso as u8);
         for a in &self.apps {
-            s.push_str(&format!(" {a}"))
+            // las de la TV Box se guardan por su paquete: su número cambia al instalar o quitar otras
+            match self.extra.get(a.wrapping_sub(NA)) {
+                Some(e) => s.push_str(&format!(" {}", e.paquete)),
+                None => s.push_str(&format!(" {a}")),
+            }
         }
         s.push_str("\nusos");
-        for u in &self.usos {
+        for u in &self.usos[..NA] {
             s.push_str(&format!(" {u}"))
+        }
+        for (e, u) in self.extra.iter().zip(&self.usos[NA..]).filter(|x| *x.1 > 0) {
+            s.push_str(&format!("\nuso {} {u}", e.paquete))
         }
         s.push_str(&format!("\nreloj {} {} {} {}\n", self.reloj[0], self.reloj[1], self.reloj[2], self.reloj[3]));
         s
@@ -578,8 +673,15 @@ impl Ui {
                 }
                 "apps" => {
                     let mut v: Vec<usize> = Vec::new();
-                    for i in n {
-                        if i < NA && !v.contains(&i) {
+                    for x in l.split(' ').skip(1) {
+                        let i = match x.parse::<usize>() {
+                            Ok(i) if i < NA => i,
+                            _ => match self.extra.iter().position(|e| e.paquete == x) {
+                                Some(i) => NA + i,
+                                None => continue,
+                            },
+                        };
+                        if !v.contains(&i) {
                             v.push(i)
                         }
                     }
@@ -587,6 +689,13 @@ impl Ui {
                 }
                 "reloj" if n.len() == 4 => {
                     self.reloj = [n[0].min(DISENO.len() - 1), n[1].min(1), n[2].min(1), n[3].min(1)]
+                }
+                "uso" => {
+                    let mut q = l.split(' ').skip(1);
+                    let (p, u) = (q.next().unwrap_or(""), q.next().and_then(|x| x.parse().ok()));
+                    if let (Some(i), Some(u)) = (self.extra.iter().position(|e| e.paquete == p), u) {
+                        self.usos[NA + i] = u
+                    }
                 }
                 "usos" => {
                     for (i, u) in n.iter().take(NA).enumerate() {
@@ -772,12 +881,14 @@ impl Ui {
                     ac: Ac::Criterio
                 }];
                 let vi = self.visibles();
-                for i in vi.iter().copied().chain((0..NA).filter(|i| !vi.contains(i))) {
+                for i in vi.iter().copied().chain((0..NA + self.extra.len()).rev().filter(|i| !vi.contains(i))) {
                     let u = self.usos[i];
                     v.push(Fila {
-                        i: APPS[i].icono,
-                        n: APPS[i].nombre.into(),
-                        d: if !vi.contains(&i) {
+                        i: if i < NA { APPS[i].icono } else { ic::TIENDA },
+                        n: self.nombre(i).into(),
+                        d: if !vi.contains(&i) && i >= NA {
+                            "OK para ponerla".into()
+                        } else if !vi.contains(&i) {
                             "Quitada del inicio".into()
                         } else if u == 0 {
                             "Sin abrir aún".into()
@@ -898,7 +1009,7 @@ impl Ui {
     }
     fn caja_de(&self, i: usize) -> R {
         let (x, y, w, h) = if self.p == P::Inicio {
-            T[i]
+            T[(i - self.desde()).min(T.len() - 1)]
         } else if self.p == P::Panel {
             (PX, PY + i as i32 * PH, PW, PH - 6)
         } else {
@@ -908,6 +1019,10 @@ impl Ui {
         (x - 10, y - 10, x + w + 10, y + h + 10)
     }
     fn desde(&self) -> usize {
+        // el inicio enseña dos filas; baja cuando hay más
+        if self.p == P::Inicio {
+            return (self.f / 4).saturating_sub(1) * 4;
+        }
         if self.p == P::Panel {
             0
         } else {
@@ -1005,6 +1120,10 @@ impl Ui {
     fn mueve(&mut self, n: usize) {
         let a = self.desde();
         let v = self.caja_de(self.f);
+        if self.p == P::Inicio && self.f / 4 != n / 4 {
+            // las marcas de fila
+            self.sucio.push((1238, 360, 1264, 672))
+        }
         self.f = n;
         if self.desde() != a {
             self.sucio.push((150, 104, 1280, 720))
@@ -1016,7 +1135,7 @@ impl Ui {
     }
     /// Tras cambiar los datos, el foco no puede quedar fuera de la lista.
     pub fn ajustar(&mut self, d: &Vivo) {
-        let n = if self.p == P::Inicio { (self.apps.len() + 1).min(T.len()) } else { self.filas(d).len() };
+        let n = if self.p == P::Inicio { self.apps.len() + 1 } else { self.filas(d).len() };
         if self.f >= n.max(1) {
             self.f = n.max(1) - 1;
             self.todo()
@@ -1152,7 +1271,7 @@ impl Ui {
         }
         if self.p == P::Inicio {
             let vi = self.visibles();
-            let n = (vi.len() + 1).min(T.len());
+            let n = vi.len() + 1;
             let f = self.f.min(n - 1);
             self.f = f;
             let app = vi.get(f).copied();
@@ -1175,7 +1294,7 @@ impl Ui {
                     }
                 }
                 K::Abajo => {
-                    if f < 4 && n > 4 {
+                    if f / 4 < (n - 1) / 4 {
                         self.mueve((f + 4).min(n - 1))
                     }
                 }
@@ -1183,6 +1302,11 @@ impl Ui {
                     Some(a) => {
                         self.usos[a] = self.usos[a].saturating_add(1);
                         self.cambio = true;
+                        if a >= NA {
+                            self.abre = Some(a);
+                            self.todo();
+                            return Pide::Caja(a - NA);
+                        }
                         if APPS[a].orden == "goui_setting_USB" {
                             self.ir(P::Usb);
                             return Pide::Usb;
@@ -1626,8 +1750,8 @@ impl Ui {
             l.alfa = 190;
             l.rect(0, 0, 1280, 720, 0x08070c);
             l.alfa = 255;
-            tarjeta(l, (490, 245, 300, 180), a);
-            let q = format!("Abriendo {}…", APPS[a].nombre);
+            tarjeta(l, (490, 245, 300, 180), a, &self.extra);
+            let q = format!("Abriendo {}…", self.nombre(a));
             l.texto(F40, (1280 - ancho(F40, &q)) / 2, 500, &q, 0xffffff);
             return;
         }
@@ -1687,8 +1811,15 @@ impl Ui {
                 l.texto(F30, 1224 - an + 24, 312, self.aviso, 0xffffff);
             }
             let vi = self.visibles();
-            for i in 0..(vi.len() + 1).min(T.len()) {
-                let (x, y, w, h) = T[i];
+            let (n, de) = (vi.len() + 1, if self.p == P::Inicio { self.desde() } else { 0 });
+            // más filas que las que caben: una marca por fila a la derecha
+            let filas = (n as i32 + 3) / 4;
+            for q in (0..filas).filter(|_| filas > 2) {
+                let aqui = q as usize == self.f / 4;
+                l.redondo(1246, 516 - filas * 12 + q * 24, 8, if aqui { 20 } else { 8 }, 4, if aqui { ac } else { 0xffffff }, true)
+            }
+            for i in de..n.min(de + T.len()) {
+                let (x, y, w, h) = T[i - de];
                 let s = !self.riel && i == self.f;
                 let g = if s { 1 } else { 0 };
                 if s {
@@ -1697,7 +1828,7 @@ impl Ui {
                 }
                 let r = (x - g, y - g, w + 2 * g, h + 2 * g);
                 match vi.get(i) {
-                    Some(&a) => tarjeta(l, r, a),
+                    Some(&a) => tarjeta(l, r, a, &self.extra),
                     None => molde(l, r, "Organizar", 0x5d6372, &|l, m, cy| {
                         l.icono(ic::AJUSTES, 0, m - 20, cy - 20, 0xffffff)
                     }),
@@ -1723,7 +1854,7 @@ impl Ui {
                 P::Reloj => "Reloj",
                 P::Sistema => "Sistema",
                 P::Red => "Red",
-                P::Apps => "Apps",
+                P::Apps => "Organizar",
                 P::Usb => {
                     if d.cat == CANALES {
                         "TV en vivo"
@@ -1733,7 +1864,7 @@ impl Ui {
                         "USB"
                     }
                 }
-                P::Editar => APPS[self.ed].nombre,
+                P::Editar => self.nombre(self.ed),
                 _ => "¿Apagar la TV?",
             };
             l.sombra(F64, 166, 86, ti, 0xffffff);

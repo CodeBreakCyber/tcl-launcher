@@ -1,0 +1,5 @@
+[build]
+target = "armv7-unknown-linux-musleabihf"
+[target.armv7-unknown-linux-musleabihf]
+linker = "rust-lld"
+rustflags = ["-Clinker-flavor=ld.lld", "-Ctarget-feature=+crt-static"]
