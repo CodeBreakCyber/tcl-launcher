@@ -108,7 +108,7 @@ pub extern "C" fn pon_fondo(i: u32) {
 pub extern "C" fn pon_opcion(k: u32, v: u32) {
     let e = s();
     if (k, v) == (1, v.min(2)) || (k, v) == (2, v.min(2)) || (k, v) == (7, v.min(3)) || (k, v) == (8, v.min(1)) || (k, v) == (9, v.min(2)) || (k, v) == (10, v.min(4)) || (k, v) == (5, v.min(3)) {
-        while e.u.val(k as usize) != v as usize && !e.u.opciones(k as usize).is_empty() {
+        while e.u.val(k as usize) != v as usize && e.u.opciones(k as usize).contains(&(v as usize)) {
             e.u.elige(k as usize, 1)
         }
     }
