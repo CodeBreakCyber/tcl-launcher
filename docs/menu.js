@@ -78,6 +78,9 @@ function pieza(donde, src, nombre, ver, an, al, hace) {
 NOMBRES.forEach((n, i) => pieza('#lr', `relojes/${i}.jpg`, n, true, 752, 200, b => {
   w.inicio(); w.pon_reloj(i); pinta(); document.querySelectorAll('#lr .pieza').forEach(x => x.setAttribute('aria-pressed', x === b));
 }));
+['Tarjetas', 'Muelle', 'Tira', 'Panel'].forEach((n, i) => pieza('#le', `estilos/${i}.jpg`, n, true, 640, 360, b => {
+  w.inicio(); w.pon_estilo(i); pinta(); document.querySelectorAll('#le .pieza').forEach(x => x.setAttribute('aria-pressed', x === b));
+}));
 for (let i = 0; i < 17; i++) pieza('#lf', `mini/${i}.jpg`, `Fondo ${i + 1}`, false, 400, 225, () => { w.inicio(); w.pon_fondo(i); foto(i); });
 
 // Recorrido: el menú se maneja solo, en orden y tecla por tecla, desde que enciende hasta que se apaga.
@@ -91,7 +94,7 @@ const PASOS = [
   [ABAJO], [OK, 'Sonido: volumen, graves y agudos.'], [ABAJO], [ABAJO], [ATRAS],
   [ABAJO], [ABAJO], [OK, 'Apps: ordena, agrega o quita tarjetas.'], [ATRAS],
   [ABAJO], [OK, 'Red: conexión y redes cercanas.'], [ATRAS], [ABAJO], [ABAJO], [OK, 'Sistema: memoria y espacio.'], [ATRAS], [ATRAS], [ABAJO],
-  [OK, 'Aspecto: aquí cambias cómo se ve.'], [DER, 'Otro fondo, al momento.', 1300], [DER, '', 1300], [DER, '', 1300], [ABAJO], [ABAJO], [ABAJO],
+  [OK, 'Aspecto: estilo, iconos, vidrio y posiciones.'], [ABAJO], [ABAJO], [ABAJO], [ABAJO], [DER, 'Otro fondo, al momento.', 1300], [DER, '', 1300], [DER, '', 1300], [ABAJO], [ABAJO], [ABAJO],
   [OK, 'Reloj: doce diseños, con muestra en vivo.'], [DER, '', 1100], [DER, '', 1100], [DER, '', 1100], [DER, '', 1100], [DER, '', 1100], [DER, '', 1100],
   [INICIO, 'Así queda tu inicio.', 2400], [IZQ], [ABAJO], [ABAJO], [ABAJO], [ABAJO],
   [OK, 'Reposo: el reloj sobre tu fondo.', 2600], [ATRAS], [ABAJO],
@@ -102,7 +105,7 @@ function recorre() {
   $('#gira').textContent = 'Detener recorrido';
   let i = 0;
   const empieza = () => {
-    i = 0; w.pon_fondo(3); w.pon_reloj(0); foto(3);
+    i = 0; w.pon_fondo(3); w.pon_reloj(0); w.pon_estilo(0); foto(3);
     if (encendida) { w.inicio(); pinta(); } else enciende(true);
     gira = setTimeout(paso, 1700);
   };
@@ -129,7 +132,7 @@ function clima() { w.clima(30, 18); texto(1, 'Tu ciudad'); }
   try {
     const r = await fetch('menu.wasm'); if (!r.ok) throw 0;
     w = (await WebAssembly.instantiate(await r.arrayBuffer(), {})).instance.exports;
-    w.pon_fondo(3); w.pon_reloj(0); await foto(3); clima(); reloj(); enciende(true); setInterval(reloj, 1000); if (!quieto) recorre();
+    w.pon_fondo(3); w.pon_reloj(0); w.pon_estilo(0); await foto(3); clima(); reloj(); enciende(true); setInterval(reloj, 1000); if (!quieto) recorre();
   } catch { w = null; dice.textContent = 'Tu navegador no pudo cargar la demostración. La imagen es una captura del menú.'; }
 })();
 

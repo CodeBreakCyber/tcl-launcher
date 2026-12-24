@@ -103,6 +103,13 @@ pub extern "C" fn pon_fondo(i: u32) {
     e.u.fondo = i as usize % 17;
     e.u.todo()
 }
+/// Estilo del menú, con sus posiciones de fábrica: 0 tarjetas, 1 muelle, 2 tira, 3 panel.
+#[no_mangle]
+pub extern "C" fn pon_estilo(i: u32) {
+    let e = s();
+    e.u.est = [[0, 0, 1, 0, 0, 0, 0, 2], [1, 0, 1, 1, 0, 0, 0, 2], [2, 0, 1, 0, 3, 2, 0, 2], [3, 0, 1, 2, 0, 1, 0, 2]][i as usize % 4];
+    e.u.todo()
+}
 #[no_mangle]
 pub extern "C" fn pon_reloj(i: u32) {
     let e = s();
