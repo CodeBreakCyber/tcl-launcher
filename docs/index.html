@@ -132,9 +132,6 @@ footer p{max-width:80ch}
 .si-no li::before{content:"✓";position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;background:#1d4a38;color:#8df0bd;display:grid;place-items:center;font:700 14px system-ui}
 .si-no.no li::before{content:"✕";background:#4d2326;color:#ffa79f}
 .beta{display:inline-block;margin-left:6px;padding:3px 9px;border-radius:8px;background:var(--ac);color:var(--sobre);font-size:14px;line-height:1.300;vertical-align:2px}.etapa{margin:22px auto 0;max-width:58ch;text-align:center;color:var(--sub)}.etapa strong{color:var(--tinta)}
-/* puertas a la documentación */
-.puertas{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:26px}.puertas a{color:var(--tinta);text-decoration:none;transition:transform .2s,background .2s}.puertas a:hover{transform:translateY(-4px);background:var(--panel2)}
-.puertas svg{display:block;margin-bottom:18px;fill:none;stroke:var(--ac);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}.puertas p{margin:0;color:var(--sub)}
 /* instalar */
 .guiado{margin-top:26px;position:relative}.guiado>input{position:absolute;opacity:0;pointer-events:none}
 .pestanas{display:inline-flex;gap:6px;padding:6px;border-radius:18px;background:var(--panel)}
@@ -149,8 +146,8 @@ footer p{max-width:80ch}
 summary{list-style:none;display:flex;justify-content:space-between;gap:16px;align-items:center}summary::-webkit-details-marker{display:none}
 summary::after{content:"";flex:none;width:9px;height:9px;border:solid var(--ac);border-width:0 2.500px 2.500px 0;transform:rotate(45deg);transition:transform .2s;margin-right:4px}details[open] summary::after{transform:rotate(-135deg)}
 section{scroll-margin-top:0}
-@media(max-width:860px){.puertas{grid-template-columns:1fr 1fr}.guiado .pasos{grid-template-columns:1fr}.viaje{grid-template-columns:1fr;gap:46px}.viaje li{max-width:380px;margin:auto}.viaje li+li::before{left:50%;top:-34px;transform:translateX(-50%) rotate(135deg)}.hace{grid-template-columns:1fr 1fr}.hace .entera{grid-template-columns:1fr;gap:12px}.tv{grid-template-columns:1fr;gap:18px}.control{grid-template-columns:auto 1fr;border-radius:28px;align-items:center;padding:18px}.dos{grid-template-columns:1fr}nav{display:none}section{padding-top:58px}.marco{padding:7px 7px 20px;border-radius:12px}.marco::after{bottom:7px}}
-@media(max-width:560px){.puertas{grid-template-columns:1fr}.hace{grid-template-columns:1fr}.hace .ancha{grid-column:auto}.pestanas{display:flex}.pestanas label{flex:1;text-align:center;padding:11px 6px}#lr,#lf{grid-template-columns:1fr 1fr;gap:10px}#lr .pieza{font-size:16px}}
+@media(max-width:860px){.guiado .pasos{grid-template-columns:1fr}.viaje{grid-template-columns:1fr;gap:46px}.viaje li{max-width:380px;margin:auto}.viaje li+li::before{left:50%;top:-34px;transform:translateX(-50%) rotate(135deg)}.hace{grid-template-columns:1fr 1fr}.hace .entera{grid-template-columns:1fr;gap:12px}.tv{grid-template-columns:1fr;gap:18px}.control{grid-template-columns:auto 1fr;border-radius:28px;align-items:center;padding:18px}.dos{grid-template-columns:1fr}nav a:not([href="#instalar"],[href="documentacion.html"]){display:none}nav{gap:16px}header{gap:12px}section{padding-top:58px}.marco{padding:7px 7px 20px;border-radius:12px}.marco::after{bottom:7px}}
+@media(max-width:560px){.hace{grid-template-columns:1fr}.hace .ancha{grid-column:auto}.pestanas{display:flex}.pestanas label{flex:1;text-align:center;padding:11px 6px}#lr,#lf{grid-template-columns:1fr 1fr;gap:10px}#lr .pieza{font-size:16px}}
 @media(max-width:430px){.cruz{grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px)}.pasos li{padding:76px 20px 10px}.pasos li::before{left:20px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -177,7 +174,7 @@ section{scroll-margin-top:0}
       <div class="fila"><button data-k="6">Atrás</button><button data-k="7">Inicio</button><button data-k="8">Menú</button><button class="prende" id="prende">Apagar</button><button class="gira" id="gira">Ver recorrido</button></div>
     </div>
   </div>
-  <div class="botones"><a class="b si" href="#instalar">Descargar e instalar</a><a class="b" href="documentacion.html">Documentación</a></div>
+  <div class="botones"><a class="b si" href="#instalar">Descargar e instalar</a></div>
   <p class="etapa"><strong>Está en beta.</strong> Ya funciona en la TV donde se hizo, pero todavía faltan cosas. Irá recibiendo actualizaciones: <a href="https://github.com/CodeBreakCyber/tcl-launcher/releases">mira las novedades</a>.</p>
 </section>
 
@@ -253,17 +250,6 @@ section{scroll-margin-top:0}
   <h2>Diecisiete fondos</h2>
   <p class="sub">Elegidos para que el reloj y el clima se lean bien desde el sillón.</p>
   <div class="reja fondos" id="lf"></div>
-</section>
-
-<section id="docs">
-  <h2>Documentación</h2>
-  <p class="sub">¿Qué quieres saber?</p>
-  <div class="puertas">
-    <a class="caja" href="documentacion.html#usar"><svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><rect x="20" y="4" width="24" height="56" rx="12"/><path d="M32 14v12M26 20h12M28 38h8M28 47h8"/></svg><h3>Cómo se usa</h3><p>Qué hace cada botón y cada pantalla.</p></a>
-    <a class="caja" href="documentacion.html#hecho"><svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><rect x="8" y="10" width="48" height="32" rx="5"/><path d="M22 56h20M32 42v14M20 32l8-9 7 7 9-11"/></svg><h3>Cómo se hizo</h3><p>Arranque, dibujo, hora y clima sin internet.</p></a>
-    <a class="caja" href="documentacion.html#codigo"><svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><path d="M22 18L8 32l14 14M42 18l14 14-14 14M36 12l-8 40"/></svg><h3>El código</h3><p>Qué hace cada función y cómo hacer el tuyo.</p></a>
-    <a class="caja" href="documentacion.html#ficha"><svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><rect x="16" y="16" width="32" height="32" rx="5"/><path d="M26 16V7M38 16V7M26 57v-9M38 57v-9M16 26H7M16 38H7M57 26h-9M57 38h-9"/></svg><h3>Datos de la TV</h3><p>Procesador, memoria, sistema y lo que gasta el menú.</p></a>
-  </div>
 </section>
 
 <section id="dudas">

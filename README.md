@@ -1,66 +1,102 @@
-# TCL Launcher: un menú nuevo para TV TCL con Linux
+<div align="center">
 
-**[▶ Pruébalo en tu navegador](https://codebreakcyber.github.io/tcl-launcher/)** · **[Documentación](https://codebreakcyber.github.io/tcl-launcher/documentacion.html)** · **[Descargar](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest)**
+# TCL Launcher
+
+**Un menú nuevo, rápido y en español para TV TCL con Linux.**<br>
+Se maneja solo con el control. Libre, gratis y hecho en Rust.
+
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-1.2_beta-ffc46b)](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest) [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-ffc46b)](LICENSE) ![Probado en TCL L32S4600](https://img.shields.io/badge/probado_en-TCL_L32S4600-ffc46b)
+
+**[Probar en el navegador](https://codebreakcyber.github.io/tcl-launcher/)** · **[Instalar](#instalar)** · **[Documentación](https://codebreakcyber.github.io/tcl-launcher/documentacion.html)**
 
 ![El menú encendiendo, pasando por cada apartado y apagándose](docs/recorrido.gif)
 
-Launcher libre para Smart TV TCL sin Android. Reemplaza el menú de fábrica por uno rápido, en español y manejado solo con el control. Hecho en Rust, probado en una **TCL L32S4600** (procesador MStar, Linux).
+</div>
 
-> **Beta.** Ya funciona en la TV donde se hizo, pero todavía faltan cosas y pruebas en otras TV. Irá recibiendo actualizaciones; las novedades salen en [Releases](https://github.com/CodeBreakCyber/tcl-launcher/releases).
+> **Está en beta.** Ya funciona en la TV donde se hizo, pero todavía faltan cosas y pruebas en otras TV. Las novedades salen en [Releases](https://github.com/CodeBreakCyber/tcl-launcher/releases).
+
+## Qué trae
+
+### Inicio
+
+Hora, clima y tus tarjetas. Las ordenas, las quitas o las vuelves a poner manteniendo OK.
+
+<table><tr><td width="50%"><img src="docs/tomas/inicio.jpg" alt="Pantalla de inicio"><br><sub>Pantalla de inicio</sub></td><td width="50%"><img src="docs/tomas/organizar.jpg" alt="Organizar las tarjetas"><br><sub>Organizar las tarjetas</sub></td></tr></table>
+
+### Fuentes y panel rápido
+
+HDMI, antena y cable en una sola lista. Mientras ves algo, la tecla Menú abre volumen, formato, brillo y apagado programado sin sacarte de ahí.
+
+<table><tr><td width="50%"><img src="docs/tomas/fuentes.jpg" alt="Fuentes"><br><sub>Fuentes</sub></td><td width="50%"><img src="docs/tomas/panel.jpg" alt="Panel rápido"><br><sub>Panel rápido</sub></td></tr></table>
+
+### Relojes y fondos
+
+12 relojes, 17 fotos y 4 colores. En reposo queda solo la hora.
+
+<table><tr><td width="50%"><img src="docs/tomas/reloj.jpg" alt="Elegir reloj"><br><sub>Elegir reloj</sub></td><td width="50%"><img src="docs/tomas/reposo.jpg" alt="Reposo"><br><sub>Reposo</sub></td></tr></table>
+
+### Ajustes
+
+Imagen, sonido, aspecto, red y sistema, sin pasar por el menú de fábrica.
+
+<table><tr><td width="50%"><img src="docs/tomas/imagen.jpg" alt="Imagen"><br><sub>Imagen</sub></td><td width="50%"><img src="docs/tomas/aspecto.jpg" alt="Aspecto"><br><sub>Aspecto</sub></td></tr></table>
+
+### Y además
+
+- **Sigue sin internet:** conserva la hora y usa el pronóstico guardado de 7 días.
+- **Fotos desde USB:** JPG, PNG y BMP. Video y música están en prueba.
+- **TV Box Android, opcional:** abre SmartTube y el navegador de la caja en HDMI 2, y la mueves con el control de la TV. [Cómo configurarla](tvbox/README.md).
+
+<sub>Las capturas las dibuja el mismo programa que corre en la TV, con datos de ejemplo.</sub>
 
 ## ¿Sirve en mi TV?
 
-**No sirve en cualquier TCL.** Tiene que cumplir las tres:
+No sirve en cualquier TCL. Tiene que cumplir las tres:
 
-- Es una TCL con Linux, sin Google TV, Android TV, Roku ni Fire TV.
-- Tiene el mismo programa de fábrica que la L32S4600.
-- Ya tiene **root**: acceso de administrador por la red local (telnet). **Sin root no se instala.**
+- Es una TCL **con Linux**, sin Google TV, Android TV, Roku ni Fire TV.
+- Tiene el **mismo programa de fábrica** que la L32S4600.
+- Ya tiene **root**, es decir, acceso de administrador por la red local (telnet).
 
-El instalador lo comprueba primero. Si tu TV no coincide, te lo dice y **no cambia nada**.
+El instalador lo comprueba primero. Si algo no coincide, te lo dice y no cambia nada.
 
-### Sobre el root
-
-Estas TV son un sistema cerrado: de fábrica no dejan cambiar el menú. En la TV de prueba, su dueño consiguió primero el acceso de administrador, en un trabajo aparte y anterior a este proyecto. Ese paso no viene incluido ni se explica aquí: cambia según la versión y, mal hecho, puede dejar la TV sin funcionar.
-
-**¿Dudas?** [Escríbeme aquí](https://github.com/CodeBreakCyber/tcl-launcher/issues/new) con el modelo y el mensaje del instalador. Es público: no pongas claves ni datos de tu red.
+> **Sin root no se instala.** Estas TV vienen cerradas y no dejan cambiar el menú. Conseguir ese acceso es un trabajo aparte que no se incluye ni se explica aquí: cambia según la versión y, mal hecho, puede dejar la TV sin funcionar.
 
 ## Instalar
 
 Necesitas una computadora en el mismo Wi-Fi que la TV.
 
-1. Descarga la versión de tu sistema y descomprímela toda: [Windows](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-windows.zip) · [Mac](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-mac.zip) · [Linux](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-linux.tar.gz)
-2. Abre `INSTALAR` (`.bat` en Windows, `.command` en Mac, `.sh` en Linux). Busca la TV solo.
-3. Apaga la TV, espera 10 segundos y enciéndela.
+1. **Descarga** la versión de tu computadora y descomprímela toda.
+2. **Abre el instalador.** Busca la TV solo.
+3. **Apaga la TV**, espera 10 segundos y enciéndela.
 
-**Para volver al menú original**, abre `QUITAR` en la misma carpeta.
+| | Windows | Mac | Linux |
+|---|---|---|---|
+| Descarga | [.zip](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-windows.zip) | [.zip](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-mac.zip) | [.tar.gz](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-linux.tar.gz) |
+| Instalador | `INSTALAR.bat` | `INSTALAR.command` | `./INSTALAR.sh` |
 
-## Qué trae
+- **Actualizar:** descarga la versión nueva y repite los pasos. Conserva tus ajustes.
+- **Volver al menú original:** abre `QUITAR` en la misma carpeta.
 
-| | |
-|---|---|
-| **Inicio** | Hora, clima y tarjetas que puedes ordenar |
-| **Relojes** | 12 diseños, 2 tamaños, con o sin segundos, 12 o 24 horas |
-| **Fondos** | 17 fotos y 4 colores |
-| **Fuentes** | HDMI 1, 2 y 3, antena y cable |
-| **Ajustes** | Imagen, sonido, formato, apagado programado y red |
-| **Panel rápido** | Con la tecla Menú, encima de lo que estás viendo |
-| **USB** | Fotos. Video y música están en prueba |
-| **Sin internet** | La hora sigue y el clima usa el pronóstico guardado de 7 días |
-| **TV Box (opcional)** | Abre SmartTube y el navegador de una caja Android en HDMI 2, y la mueve con el control de la TV |
+## ¿Es seguro para mi TV?
 
-## Pantallas
+- **No toca el firmware.** Guarda copia de los dos archivos de arranque que cambia.
+- **Se recupera solo.** Si tres encendidos seguidos salen mal, vuelve el menú original.
+- **Sin cuentas ni seguimiento.** Internet solo se usa para la hora y el clima de la ciudad que elijas.
 
-| Inicio | Fuentes | Panel rápido |
-|---|---|---|
-| ![Inicio](docs/tomas/inicio.jpg) | ![Fuentes](docs/tomas/fuentes.jpg) | ![Panel rápido](docs/tomas/panel.jpg) |
-| **Imagen** | **Aspecto** | **Reloj** |
-| ![Imagen](docs/tomas/imagen.jpg) | ![Aspecto](docs/tomas/aspecto.jpg) | ![Reloj](docs/tomas/reloj.jpg) |
+Aun así, modificar una TV tiene riesgo y esto se ofrece sin garantía. No abras el telnet de la TV hacia internet. Lee los [términos y la privacidad](https://codebreakcyber.github.io/tcl-launcher/terminos.html) o [avisa de un fallo de seguridad](SECURITY.md).
 
-Están dibujadas por el mismo programa que corre en la TV, con datos de ejemplo. Hay más en [la página](https://codebreakcyber.github.io/tcl-launcher/#tomas).
+## Cómo funciona
 
-## Especificaciones
+```mermaid
+flowchart LR
+  A["Linux de la TV"] --> B["Programa de fábrica<br>canales, HDMI e imagen"] --> C["TCL Launcher<br>en lugar del menú original"] --> D["DirectFB<br>lleva la imagen al panel"]
+```
 
-Medidas en la TV de prueba, una TCL L32S4600.
+El menú se dibuja sin navegador ni motor gráfico y solo repinta lo que cambia. Por eso responde rápido en una TV de un núcleo y 228 MB de memoria: aparece a los 8,6 segundos de encender y usa unos 10 MB.
+
+<details>
+<summary><strong>Datos completos de la TV y del menú</strong></summary>
+<br>
 
 | La TV | |
 |---|---|
@@ -81,20 +117,15 @@ Medidas en la TV de prueba, una TCL L32S4600.
 | Imagen | 1280 × 720, dibujada por software y solo donde algo cambia |
 | Internet | Solo para el clima y ajustar la hora |
 
-**Cómo arranca:** Linux → programa de fábrica (canales, HDMI e imagen) → **TCL Launcher**, en lugar del menú original → DirectFB, que lleva la imagen al panel.
+</details>
 
-## Seguridad
+## Para desarrolladores
 
-- No toca el firmware. Escribe en `/OAD/indice`, `/OAD/GO_UI` y dos archivos de `/Customer`, de los que guarda copia.
-- Si tres encendidos seguidos salen mal, la TV vuelve sola al menú original.
-- El instalador entra por telnet sin clave, si la TV lo tiene abierto. No abras ese puerto hacia internet.
-- Modificar una TV tiene riesgo. Esto se ofrece **sin garantía**.
-
-## Úsalo como guía
-
-Cópialo, cámbialo y haz el tuyo. Puedes empezar sin la TV, porque el menú también se dibuja en la computadora:
+No necesitas la TV para empezar. El mismo código dibuja cada pantalla en tu computadora y la guarda como imagen:
 
 ```sh
+rustup toolchain install nightly --component rust-src
+python3 -m pip install pillow numpy
 git clone https://github.com/CodeBreakCyber/tcl-launcher
 cd tcl-launcher
 python3 launcher/herr/fondos.py
@@ -102,23 +133,25 @@ cd vista
 cargo +nightly run --release
 ```
 
-Lo que hace falta está en [COMPILAR.md](COMPILAR.md). Para otro modelo hay que revisar `apm.rs`, `dfb.rs` y el arranque; no quites la comprobación del instalador sin haberlo hecho.
-
-| Carpeta | Contenido |
+| Quiero… | Empieza por |
 |---|---|
-| `launcher/` | El menú, en Rust (`no_std`): `ui.rs` pantallas, `reloj.rs` relojes, `gfx.rs` dibujo, `tv.rs` datos de la TV, `apm.rs` y `dfb.rs` conexión con el sistema |
-| `demo/` | El mismo menú compilado para la web |
-| `vista/` | Pruebas y capturas en la computadora |
-| `ayudantes/` | Programas pequeños, también en Rust: fotos, video, control de la TV Box y memoria |
-| `tv/` | Lo que se copia a la TV, con el instalador que corre en ella |
-| `tvbox/` | Opcional para la TV Box |
+| Cambiar pantallas o textos | [`launcher/src/ui.rs`](launcher/src/ui.rs) |
+| Agregar un reloj | [`launcher/src/reloj.rs`](launcher/src/reloj.rs) |
+| Usar mis fotos de fondo | [`fotos/`](fotos) y [`launcher/herr/fondos.py`](launcher/herr/fondos.py) |
+| Entender cada función | [Documentación del código](https://codebreakcyber.github.io/tcl-launcher/documentacion.html#codigo) |
+| Compilar para la TV | [`COMPILAR.md`](COMPILAR.md) |
+| Llevarlo a otro modelo | [`apm.rs`](launcher/src/apm.rs), [`dfb.rs`](launcher/src/dfb.rs) y [`tv/`](tv) |
 
-Si tu TV no es compatible, [abre un aviso](https://github.com/CodeBreakCyber/tcl-launcher/issues/new) con el modelo y el mensaje.
+> El instalador comprueba el modelo para no dañar otras TV. No quites esa comprobación sin haber adaptado y probado el arranque.
+
+## Dudas y ayuda
+
+[Abre un aviso](https://github.com/CodeBreakCyber/tcl-launcher/issues/new) con el modelo de tu TV y el mensaje del instalador. Es público: no pongas claves ni datos de tu red.
 
 ## Licencia
 
-Código con licencia [MIT](LICENSE). [Términos y privacidad](https://codebreakcyber.github.io/tcl-launcher/terminos.html). Lo de terceros está en [TERCEROS.md](TERCEROS.md). Proyecto personal, sin relación con TCL, YouTube, Netflix ni SmartTube.
+Código con licencia [MIT](LICENSE). Las fotos, las letras y otras piezas ajenas están en [TERCEROS.md](TERCEROS.md). Proyecto personal, sin relación con TCL, YouTube, Netflix ni SmartTube.
 
 ---
 
-*In English: open-source launcher for non-Android TCL Linux TVs (MStar), written in Rust. Tested only on the TCL L32S4600; the installer checks compatibility before changing anything.*
+*In English: open-source launcher for non-Android TCL Linux TVs (MStar), written in Rust. Beta, tested only on the TCL L32S4600. Root access is required and not provided; the installer checks compatibility before changing anything.*
