@@ -19,7 +19,7 @@ fn main() {
             .collect()
     };
     let mut d = Vivo {
-        v: [15, 0, 1, 50, 100, 50, 50, 100, 0, 50, 50, 0, 1],
+        v: [15, 0, 1, 50, 100, 50, 50, 100, 0, 50, 50, 0, 1, 1, 2, 1],
         hora: Some((20, 45)),
         fecha: "miércoles 23 de diciembre".into(),
         wifi: 100,

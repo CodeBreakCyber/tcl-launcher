@@ -381,6 +381,12 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
         printf(c"X %d r=%d leo %d\n".as_ptr(), i, r, t.get(i as usize));
         exit(0)
     }
+    // diagnóstico: valores de imagen por defecto, lo mismo que el botón del menú
+    if modo == b'D' {
+        let bien = tv::Tv::abrir().fabrica();
+        printf(c"D %d\n".as_ptr(), bien as c_int);
+        exit(if bien { 0 } else { 1 })
+    }
     if modo == b'K' && c > 2 {
         let mut n = 0;
         for x in CStr::from_ptr(*v.add(2)).to_bytes() {
@@ -1270,6 +1276,19 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                         tv::guardar(c"/tmp/toca.mando", c"/tmp/toca.mando.n", &[b]);
                     }
                 }
+                Pide::Fabrica => {
+                    if habla {
+                        let bien = t.fabrica();
+                        hito(c"imagen por defecto", bien as c_int);
+                        t.todo(&mut d);
+                        if callo == 1 {
+                            d.v[V::Mudo as usize] = 0
+                        }
+                        aviso = ms().max(1);
+                        u.aviso = if bien { "Imagen como vino de fábrica" } else { "La TV no aplicó todos los valores" };
+                        u.todo()
+                    }
+                }
                 Pide::Fondo => fo = foto(u.fondo),
                 Pide::Pon(v, x) => {
                     if habla {
@@ -1281,7 +1300,14 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                         let propio = matches!(v, V::Brillo | V::Contraste | V::Color | V::Nitidez);
                         let cambia = propio && t.get(V::ModoImagen as usize) != USUARIO;
                         if cambia {
+                            // Usuario empieza con lo que se está viendo: así solo cambia lo que se toca
+                            let antes = tv::IMAGEN.map(|k| t.get(k as usize));
                             hito(c"paso a imagen Usuario", t.set(V::ModoImagen, USUARIO));
+                            for (k, y) in tv::IMAGEN.iter().zip(antes) {
+                                if y != i32::MIN {
+                                    t.set(*k, y);
+                                }
+                            }
                         }
                         let r = t.set(v, x);
                         if r != 0 {

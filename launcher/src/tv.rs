@@ -244,8 +244,34 @@ const N: [(&CStr, &CStr, bool); NV] = [
     (c"SNApi_GetTreble", c"SNApi_SetTreble", false),
     (c"SNApi_GetSleepTime", c"SNApi_SetSleepTime", false),
     (c"SNApi_GetAspectRatio", c"SNApi_SetAspectRatio", false),
+    (c"SNApi_GetColorTemperature", c"SNApi_SetColorTemperature", false),
+    (c"SNApi_GetNoiseReduction", c"SNApi_SetNoiseReduction", false),
+    (c"SNApi_GetDynamicContrastEnhancementOnOff", c"SNApi_SetDynamicContrastEnhancementOnOff", true),
 ];
+/// Lo que cada modo de imagen guarda por su cuenta y se puede copiar a Usuario.
+pub const IMAGEN: [V; 5] = [V::Brillo, V::Contraste, V::Color, V::Nitidez, V::Tono];
 impl Tv {
+    /// Imagen como vino: tono de cada modo según la tabla de TCL, Usuario igual que Estándar, y Estándar puesto.
+    pub fn fabrica(&self) -> bool {
+        let mut bien = true;
+        let mut pon = |k: V, x: i32| {
+            self.set(k, x);
+            bien &= self.get(k as usize) == x
+        };
+        for (m, tono) in [(0, 0), (2, 2), (4, 1), (3, 1), (1, 1)] {
+            pon(V::ModoImagen, m);
+            if m == 3 {
+                pon(V::Brillo, 50);
+                pon(V::Contraste, 100);
+                pon(V::Color, 50);
+                pon(V::Nitidez, 50)
+            }
+            pon(V::Tono, tono);
+            pon(V::Ruido, 2);
+            pon(V::Dinamico, 1)
+        }
+        bien
+    }
     pub fn abrir() -> Self {
         unsafe {
             let h = dlopen(c"libSNApi.so".as_ptr(), 2);

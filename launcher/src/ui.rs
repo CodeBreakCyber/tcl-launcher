@@ -39,6 +39,7 @@ pub enum Pide {
     Nada,
     Orden(&'static str),
     Pon(V, i32),
+    Fabrica,
     Apagar,
     Fondo,
     Redes,
@@ -72,8 +73,11 @@ pub enum V {
     Agudos,
     Dormir,
     Formato,
+    Tono,
+    Ruido,
+    Dinamico,
 }
-pub const NV: usize = 13;
+pub const NV: usize = 16;
 #[derive(Default)]
 pub struct Vivo {
     pub v: [i32; NV],
@@ -184,6 +188,7 @@ enum Ac {
     Busca,
     Abre(usize),
     AFuentes,
+    Fabrica,
 }
 struct Fila {
     i: u8,
@@ -216,7 +221,9 @@ fn modos(v: V) -> &'static [&'static str] {
     match v {
         V::ModoImagen => &["Vívida", "Estándar", "Suave", "Usuario", "Cine"],
         V::ModoSonido => &["Estándar", "Música", "Cine", "Deporte", "Usuario"],
-        V::Mudo => &["No", "Sí"],
+        V::Mudo | V::Dinamico => &["No", "Sí"],
+        V::Tono => &["Frío", "Normal", "Cálido"],
+        V::Ruido => &["No", "Baja", "Media", "Alta"],
         V::Dormir => &["Nunca", "10 minutos", "20 minutos", "30 minutos", "60 minutos", "90 minutos", "2 horas"],
         V::Formato => &["De fábrica", "16:9", "4:3", "Automático", "Panorámico", "Sin recorte", "Zoom 1", "Zoom 2"],
         _ => &[],
@@ -439,7 +446,17 @@ impl Ui {
                 aj(ic::SOL, "Brillo", V::Brillo),
                 aj(ic::LUNA, "Contraste", V::Contraste),
                 aj(ic::NUBESOL, "Color", V::Color),
-                aj(ic::ESTRELLA, "Nitidez", V::Nitidez)
+                aj(ic::ESTRELLA, "Nitidez", V::Nitidez),
+                aj(ic::NUBESOL, "Tono", V::Tono),
+                aj(ic::AJUSTES, "Reducir ruido", V::Ruido),
+                aj(ic::LUNA, "Contraste dinámico", V::Dinamico),
+                Fila {
+                    i: ic::VOLVER,
+                    n: "Valores por defecto".into(),
+                    d: "Imagen Estándar".into(),
+                    niv: None,
+                    ac: Ac::Fabrica
+                }
             ],
             P::Sonido => alloc::vec![
                 aj(ic::SONIDO, "Volumen", V::Volumen),
@@ -900,6 +917,7 @@ impl Ui {
                         self.ir(P::Fuentes)
                     }
                     Ac::Orden(o) if k == K::Ok => return Pide::Orden(o),
+                    Ac::Fabrica if k == K::Ok => return Pide::Fabrica,
                     Ac::Apaga if k == K::Ok => return Pide::Apagar,
                     Ac::Vuelve if k == K::Ok => self.atras(),
                     Ac::Aj(v) => {

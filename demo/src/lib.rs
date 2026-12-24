@@ -30,7 +30,7 @@ fn s() -> &'static mut S {
             let mut u = Ui::new();
             u.nfondos = 17;
             let mut d = Vivo::default();
-            d.v = [15, 0, 1, 50, 100, 50, 50, 100, 0, 50, 50, 0, 1];
+            d.v = [15, 0, 1, 50, 100, 50, 50, 100, 0, 50, 50, 0, 1, 1, 2, 1];
             d.wifi = 90;
             d.red = "Wi-Fi".into();
             d.fuente = 24;
@@ -124,6 +124,13 @@ pub extern "C" fn tecla(k: u32) -> u32 {
         Pide::Fondo => 1,
         Pide::Pon(v, x) => {
             e.d.v[v as usize] = x;
+            0
+        }
+        Pide::Fabrica => {
+            for (k, x) in [(2, 1), (3, 50), (4, 100), (5, 50), (6, 50), (13, 1), (14, 2), (15, 1)] {
+                e.d.v[k] = x
+            }
+            e.u.todo();
             0
         }
         Pide::Orden(o) => {
