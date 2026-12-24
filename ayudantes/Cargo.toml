@@ -6,6 +6,11 @@ license = "MIT"
 description = "Programas pequeños que acompañan al menú en la TV"
 
 [dependencies]
+aes = { version = "0.8", default-features = false }
+cbc = { version = "0.1", default-features = false, features = ["block-padding"] }
+rustls = { version = "0.23", default-features = false, features = ["tls12"] }
+rustls-rustcrypto = { version = "0.0.2-alpha", default-features = false, features = ["alloc", "tls12"] }
+webpki-roots = "1"
 zune-core = { version = "0.5.6", default-features = false }
 zune-png = { version = "0.5.4", default-features = false }
 
@@ -16,3 +21,6 @@ lto = true
 codegen-units = 1
 strip = true
 
+
+[patch.crates-io]
+getrandom = { path = "azar" }

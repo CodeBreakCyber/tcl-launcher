@@ -5,8 +5,10 @@
 extern crate alloc;
 
 mod bmp;
+pub mod conexion;
 #[cfg(target_arch = "mips")]
 pub mod directo;
+pub mod envivo;
 pub mod imagen;
 #[cfg(target_arch = "mips")]
 pub mod libc;

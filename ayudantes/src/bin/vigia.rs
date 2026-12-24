@@ -1,5 +1,5 @@
 //! Vigilante de memoria. Sin bibliotecas: unas pocas páginas fijas en RAM.
-//! Si la memoria libre más la caché bajan de 64 MB durante 3 segundos, cierra la app web antes de que la TV se apague.
+//! Si la memoria libre más la caché bajan de 64 MB durante 3 segundos, cierra la app web y el reproductor antes de que la TV se apague.
 #![no_std]
 #![no_main]
 #![feature(asm_experimental_arch)]
@@ -11,7 +11,7 @@ ayudantes::entrada_directa!();
 
 const LIMITE_MB: u32 = 64;
 const SEGUNDOS: u32 = 3;
-const CIERRA_LA_WEB: &CStr = c": >/tmp/indice.aviso; echo \"[`cut -d. -f1 /proc/uptime`] vigilante: poca memoria, cierro la web\" >>/tmp/indice.log; for p in `ps | grep -E '/MstarLauncher|opera-tv-browser|gogiopera' | grep -v grep | awk '{print $1}'`; do kill -9 $p; done";
+const CIERRA_LA_WEB: &CStr = c": >/tmp/indice.aviso; echo \"[`cut -d. -f1 /proc/uptime`] vigilante: poca memoria, cierro la web y los canales\" >>/tmp/indice.log; killall -9 toca 2>/dev/null; for p in `ps | grep -E '/MstarLauncher|opera-tv-browser|gogiopera' | grep -v grep | awk '{print $1}'`; do kill -9 $p; done";
 
 fn duerme(segundos: usize) {
     let t = [segundos, 0];

@@ -5,11 +5,12 @@
 #![no_std]
 #![no_main]
 #![feature(asm_experimental_arch)]
+use ayudantes::envivo::{Canal, Trozo};
 use ayudantes::libc::*;
 use core::ffi::*;
 use core::mem::transmute;
 use core::ptr::{null, null_mut};
-use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering::Relaxed};
 
 ayudantes::entrada!();
 
@@ -96,6 +97,93 @@ unsafe fn previas() {
     }
 }
 
+extern "C" {
+    fn sleep(s: c_uint) -> c_uint;
+    fn __errno_location() -> *mut c_int;
+    fn memcpy(a: *mut c_void, b: *const c_void, n: usize) -> *mut c_void;
+}
+/// Dirección que baja nuestra conexión, y la entrada del reproductor donde se deja lo que llega.
+static DIRECTO: AtomicPtr<c_char> = AtomicPtr::new(null_mut());
+static CAIDO: AtomicBool = AtomicBool::new(false);
+
+/// El reproductor acaba de crear su entrada: se prepara y empieza la descarga en otro hilo.
+unsafe extern "C" fn entrada_lista(aparato: Cosa, _: Cosa, _: Cosa) {
+    let (gst, objetos) = (carga(c"libgstreamer-0.10.so.0"), carga(c"libgobject-2.0.so.0"));
+    let lee: unsafe extern "C" fn(Cosa, *const c_char, ...) = transmute(busca(objetos, c"g_object_get"));
+    let pon: unsafe extern "C" fn(Cosa, *const c_char, ...) = transmute(busca(objetos, c"g_object_set"));
+    let tipo: extern "C" fn(*const c_char) -> Cosa = transmute(busca(gst, c"gst_caps_from_string"));
+    let mut e: Cosa = null_mut();
+    lee(aparato, c"source".as_ptr(), &mut e as *mut Cosa, null::<c_void>());
+    if e.is_null() {
+        return;
+    }
+    let ts = tipo(c"video/mpegts, systemstream=(boolean)true, packetsize=(int)188".as_ptr());
+    pon(e, c"caps".as_ptr(), ts, null::<c_void>());
+    pon(e, c"block".as_ptr(), 1 as c_int, null::<c_void>());
+    pon(e, c"max-bytes".as_ptr(), 1_500_000u64, null::<c_void>());
+    let mut h: c_ulong = 0;
+    let hilo: extern "C" fn(*mut c_ulong, *const c_void, extern "C" fn(Cosa) -> Cosa, Cosa) -> c_int =
+        transmute(busca(carga(c"libpthread.so.0"), c"pthread_create"));
+    hilo(&mut h, null(), descarga, e);
+}
+extern "C" fn descarga(entrada: Cosa) -> Cosa {
+    unsafe {
+        let (gst, app) = (carga(c"libgstreamer-0.10.so.0"), carga(c"libgstapp-0.10.so.0"));
+        let nuevo: extern "C" fn(c_uint) -> Cosa = transmute(busca(gst, c"gst_buffer_new_and_alloc"));
+        let mete: extern "C" fn(Cosa, Cosa) -> c_int = transmute(busca(app, c"gst_app_src_push_buffer"));
+        let acabo: extern "C" fn(Cosa) -> c_int = transmute(busca(app, c"gst_app_src_end_of_stream"));
+        let u = CStr::from_ptr(DIRECTO.load(Relaxed)).to_str().unwrap_or("");
+        let mut mal = 0;
+        // si se corta, se vuelve a entrar en el directo; a la quinta seguida se deja
+        while mal < 5 && !PARAR.load(Relaxed) {
+            let mut c = match Canal::abre(u) {
+                Ok(c) => c,
+                Err(e) => {
+                    di(c"no abre", e);
+                    mal += 1;
+                    sleep(1);
+                    continue;
+                }
+            };
+            loop {
+                // la entrada espera cuando está llena: así la descarga va al paso del video
+                let mut cerrada = false;
+                let r = c.trozo(&mut |p| {
+                    let b = nuevo(p.len() as c_uint);
+                    memcpy(*(b as *const Cosa).add(4), p.as_ptr() as _, p.len());
+                    cerrada = mete(entrada, b) != 0 || PARAR.load(Relaxed);
+                    (!cerrada).then_some(())
+                });
+                if cerrada {
+                    return null_mut();
+                }
+                match r {
+                    Trozo::Dado => mal = 0,
+                    Trozo::Nada => {
+                        sleep(c.espera);
+                    }
+                    Trozo::Fin => {
+                        acabo(entrada);
+                        return null_mut();
+                    }
+                    Trozo::Error(e) => {
+                        di(c"corte", e);
+                        mal += 1;
+                        sleep(1);
+                        break;
+                    }
+                }
+            }
+        }
+        CAIDO.store(true, Relaxed);
+        null_mut()
+    }
+}
+unsafe fn di(que: &CStr, texto: &str) {
+    printf(c"toca: %s: %.*s\n".as_ptr(), que.as_ptr(), texto.len() as c_int, texto.as_ptr());
+    fflush(null_mut());
+}
+
 type Consulta = extern "C" fn(Cosa, *mut c_int, *mut i64) -> c_int;
 
 struct Reproductor {
@@ -131,7 +219,16 @@ impl Reproductor {
             printf(c"toca: no se pudo preparar\n".as_ptr());
             acaba(ERROR)
         }
-        pon(aparato, c"uri".as_ptr(), uri, null::<c_void>());
+        // con candado: la descarga es nuestra y el reproductor solo recibe el video
+        if CStr::from_ptr(uri).to_bytes().starts_with(b"https://") {
+            DIRECTO.store(uri, Relaxed);
+            let une: extern "C" fn(Cosa, *const c_char, Cosa, Cosa, Cosa, c_int) -> c_ulong =
+                transmute(busca(objetos, c"g_signal_connect_data"));
+            une(aparato, c"notify::source".as_ptr(), entrada_lista as Cosa, null_mut(), null_mut(), 0);
+            pon(aparato, c"uri".as_ptr(), c"appsrc://".as_ptr(), null::<c_void>());
+        } else {
+            pon(aparato, c"uri".as_ptr(), uri, null::<c_void>());
+        }
         let r = Reproductor {
             aparato,
             avisos: avisos(aparato),
@@ -176,6 +273,41 @@ unsafe extern "C" fn cuenta(_: Cosa, bufer: Cosa, _: Cosa, _: Cosa) {
 }
 /// Comprueba si la TV puede bajar un canal, sin tocar imagen ni sonido.
 unsafe fn red(uri: *const c_char) -> ! {
+    let u = CStr::from_ptr(uri).to_str().unwrap_or("");
+    if u.contains("://") && !u.ends_with("#fabrica") {
+        let mut n = 0;
+        match Canal::abre(u) {
+            Ok(mut c) => {
+                di(c"abre", "bien");
+                for _ in 0..2 {
+                    let mut bien = n > 0;
+                    let r = c.trozo(&mut |p| {
+                        bien |= p.first() == Some(&0x47);
+                        n += p.len();
+                        bien.then_some(())
+                    });
+                    match r {
+                        Trozo::Error(e) => {
+                            di(c"red", if bien { e } else { "no es TS" });
+                            n = 0
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            Err(e) => {
+                di(c"red", e);
+                let m = ayudantes::conexion::MOTIVO.load(Relaxed);
+                printf(c"paso %d, errno %d\n".as_ptr(), ayudantes::conexion::PASO.load(Relaxed), *__errno_location());
+                if !m.is_null() {
+                    di(c"motivo", &*m)
+                }
+            }
+        }
+        printf(c"red: %d KB\n".as_ptr(), (n / 1024) as c_int);
+        fflush(null_mut());
+        _exit(0)
+    }
     previas();
     let (gst, objetos) = (carga(c"libgstreamer-0.10.so.0"), carga(c"libgobject-2.0.so.0"));
     let inicia: extern "C" fn(*mut c_int, *mut *mut *mut c_char) = transmute(busca(gst, c"gst_init"));
@@ -244,6 +376,12 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
     for n in [FIN, ESTADO, MANDO] {
         unlink(n.as_ptr());
     }
+    // si a la TV le falta memoria, que cierre esto y no el programa de la TV
+    let f = open(c"/proc/self/oom_score_adj".as_ptr(), 1);
+    if f >= 0 {
+        write(f, c"1000".as_ptr() as _, 4);
+        close(f);
+    }
     if c > 2 && CStr::from_ptr(*v.add(1)) == c"-r" {
         red(*v.add(2))
     }
@@ -253,6 +391,9 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
     let (mut pausa, mut total) = (false, 0i64);
     let como = loop {
         let mut fin = r.aviso();
+        if CAIDO.load(Relaxed) {
+            fin = Some(ERROR);
+        }
         if PARAR.load(Relaxed) {
             fin = Some(DETENIDO);
         }

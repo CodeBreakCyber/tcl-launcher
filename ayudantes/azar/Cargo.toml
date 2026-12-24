@@ -1,0 +1,11 @@
+[package]
+name = "getrandom"
+version = "0.2.17"
+edition = "2021"
+description = "Números al azar de /dev/urandom: la TV no tiene /dev/random, que la original espera antes de empezar"
+
+[features]
+std = []
+
+[lib]
+path = "src/lib.rs"

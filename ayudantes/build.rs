@@ -3,6 +3,12 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() != Ok("mips") {
         return;
     }
+    // Una dependencia pide -lc, -lm... con el nombre de siempre: se le dan vacías, y lo de verdad sale de la TV.
+    let vacias = std::env::var("OUT_DIR").unwrap();
+    for n in ["c", "m", "rt", "pthread"] {
+        std::fs::write(format!("{vacias}/lib{n}.a"), b"!<arch>\n").unwrap();
+    }
+    println!("cargo:rustc-link-search=native={vacias}");
     let libs = format!("-L{}/../libs", std::env::var("CARGO_MANIFEST_DIR").unwrap());
     for solo in ["caja", "vigia"] {
         for a in ["-static", "--no-pie"] {
