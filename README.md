@@ -2,7 +2,7 @@
 
 # TCL Launcher
 
-**Un menú nuevo, rápido y en español para TV TCL con Linux.**<br>
+**Un menú rápido, personalizable y en español para TV TCL con Linux.**<br>
 Se maneja solo con el control. Libre, gratis y hecho en Rust.
 
 [![Versión](https://img.shields.io/badge/versi%C3%B3n-1.2_beta-ffc46b)](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest) [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-ffc46b)](LICENSE) ![Probado en TCL L32S4600](https://img.shields.io/badge/probado_en-TCL_L32S4600-ffc46b)
@@ -13,13 +13,13 @@ Se maneja solo con el control. Libre, gratis y hecho en Rust.
 
 </div>
 
-> **Está en beta.** Ya funciona en la TV donde se hizo, pero todavía faltan cosas y pruebas en otras TV. Las novedades salen en [Releases](https://github.com/CodeBreakCyber/tcl-launcher/releases).
+> **Versión beta**, probada en la TCL L32S4600. El historial está en [Releases](https://github.com/CodeBreakCyber/tcl-launcher/releases).
 
 ## Qué trae
 
 ### Inicio
 
-Hora, clima y tus tarjetas. Las ordenas, las quitas o las vuelves a poner manteniendo OK.
+Hora, clima y tus tarjetas. Mantén OK sobre una para tomarla, muévela con las flechas y suéltala con OK.
 
 <table><tr><td width="50%"><img src="docs/tomas/inicio.jpg" alt="Pantalla de inicio"><br><sub>Pantalla de inicio</sub></td><td width="50%"><img src="docs/tomas/organizar.jpg" alt="Organizar las tarjetas"><br><sub>Organizar las tarjetas</sub></td></tr></table>
 
@@ -28,6 +28,14 @@ Hora, clima y tus tarjetas. Las ordenas, las quitas o las vuelves a poner manten
 HDMI, antena y cable en una sola lista. Mientras ves algo, la tecla Menú abre volumen, formato, brillo y apagado programado sin sacarte de ahí.
 
 <table><tr><td width="50%"><img src="docs/tomas/fuentes.jpg" alt="Fuentes"><br><sub>Fuentes</sub></td><td width="50%"><img src="docs/tomas/panel.jpg" alt="Panel rápido"><br><sub>Panel rápido</sub></td></tr></table>
+
+### Cuatro estilos
+Tarjetas, Muelle, Tira y Panel. Cada uno cambia el inicio y las pantallas interiores, y se combina con tres juegos de iconos, lo elegido de vidrio o de color, iconos con bandeja o sueltos, vidrio de transparente a muy borroso y la hora, el clima y las apps donde prefieras.
+
+<table><tr><td width="50%"><img src="docs/estilos/0.jpg" alt="Estilo Tarjetas"><br><sub>Tarjetas</sub></td><td width="50%"><img src="docs/estilos/1.jpg" alt="Estilo Muelle"><br><sub>Muelle</sub></td></tr><tr><td><img src="docs/estilos/2.jpg" alt="Estilo Tira"><br><sub>Tira</sub></td><td><img src="docs/estilos/3.jpg" alt="Estilo Panel"><br><sub>Panel</sub></td></tr></table>
+
+### TV en vivo
+Canales públicos por internet, por país, idioma y tema, con favoritos y un asistente para añadir los tuyos.
 
 ### Relojes y fondos
 
@@ -74,14 +82,14 @@ Necesitas una computadora en el mismo Wi-Fi que la TV.
 | Descarga | [.zip](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-windows.zip) | [.zip](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-mac.zip) | [.tar.gz](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-linux.tar.gz) |
 | Instalador | `INSTALAR.bat` | `INSTALAR.command` | `./INSTALAR.sh` |
 
-- **Actualizar:** descarga la versión nueva y repite los pasos. Conserva tus ajustes.
+- **Actualizar:** descarga la última versión y repite los pasos. Conserva tus ajustes.
 - **Volver al menú original:** abre `QUITAR` en la misma carpeta.
 
 ## ¿Es seguro para mi TV?
 
 - **No toca el firmware.** Guarda copia de los dos archivos de arranque que cambia.
 - **Se recupera solo.** Si tres encendidos seguidos salen mal, vuelve el menú original.
-- **Sin cuentas ni seguimiento.** Internet solo se usa para la hora y el clima de la ciudad que elijas.
+- **Sin cuentas ni seguimiento.** Internet se usa para la hora, el clima de la ciudad que elijas y los canales en vivo que abras.
 
 Aun así, modificar una TV tiene riesgo y esto se ofrece sin garantía. No abras el telnet de la TV hacia internet. Lee los [términos y la privacidad](https://codebreakcyber.github.io/tcl-launcher/terminos.html) o [avisa de un fallo de seguridad](SECURITY.md).
 

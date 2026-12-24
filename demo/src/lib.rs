@@ -103,11 +103,27 @@ pub extern "C" fn pon_fondo(i: u32) {
     e.u.fondo = i as usize % 17;
     e.u.todo()
 }
+/// Una opción de Aspecto: 1 iconos, 7 vidrio, 8 bandeja, 9 lo elegido.
+#[no_mangle]
+pub extern "C" fn pon_opcion(k: u32, v: u32) {
+    let e = s();
+    if (k, v) == (1, v.min(2)) || (k, v) == (7, v.min(3)) || (k, v) == (8, v.min(1)) || (k, v) == (9, v.min(1)) {
+        while e.u.val(k as usize) != v as usize && !e.u.opciones(k as usize).is_empty() {
+            e.u.elige(k as usize, 1)
+        }
+    }
+}
+#[no_mangle]
+pub extern "C" fn pon_color(v: u32) {
+    let e = s();
+    e.u.acento = v as usize % 4;
+    e.u.todo()
+}
 /// Estilo del menú, con sus posiciones de fábrica: 0 tarjetas, 1 muelle, 2 tira, 3 panel.
 #[no_mangle]
 pub extern "C" fn pon_estilo(i: u32) {
     let e = s();
-    e.u.est = [[0, 0, 1, 0, 0, 0, 0, 2], [1, 0, 1, 1, 0, 0, 0, 2], [2, 0, 1, 0, 3, 2, 0, 2], [3, 0, 1, 2, 0, 1, 0, 2]][i as usize % 4];
+    e.u.est = [[0, 0, 1, 0, 0, 0, 0, 2, 0, 0], [1, 0, 1, 1, 0, 0, 0, 2, 1, 0], [2, 0, 1, 0, 3, 2, 0, 2, 0, 0], [3, 0, 1, 2, 0, 1, 0, 2, 0, 0]][i as usize % 4];
     e.u.todo()
 }
 #[no_mangle]

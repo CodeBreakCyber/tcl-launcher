@@ -12,7 +12,7 @@ const ABRE = {
   goui_setting_HDMI1: 'En la TV: cambia a HDMI 1.', goui_setting_HDMI2: 'En la TV: cambia a HDMI 2.', goui_setting_HDMI3: 'En la TV: cambia a HDMI 3.',
   goui_app_widi: 'En la TV: muestra la pantalla de tu celular.'
 };
-let w, pone = -1, encendida = true, limpia, gira = 0;
+let w, pone = -1, encendida = true, limpia, gira = 0, tocado = false;
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches, luz = $('#luz'), lctx = luz.getContext('2d');
 
 function avisa(t) { dice.textContent = t; clearTimeout(limpia); limpia = setTimeout(() => dice.textContent = AYUDA, 6000); }
@@ -81,9 +81,28 @@ function pieza(donde, src, nombre, ver, an, al, hace) {
 NOMBRES.forEach((n, i) => pieza('#lr', `relojes/${i}.jpg`, n, true, 752, 200, b => {
   w.inicio(); w.pon_reloj(i); pinta(); document.querySelectorAll('#lr .pieza').forEach(x => x.setAttribute('aria-pressed', x === b));
 }));
-['Tarjetas', 'Muelle', 'Tira', 'Panel'].forEach((n, i) => pieza('#le', `estilos/${i}.jpg`, n, true, 640, 360, b => {
-  w.inicio(); w.pon_estilo(i); pinta(); document.querySelectorAll('#le .pieza').forEach(x => x.setAttribute('aria-pressed', x === b));
-}));
+// Estilo, iconos, vidrio y color: se combinan como en la TV
+function elegido(donde, i) { document.querySelectorAll(donde + ' button').forEach((x, k) => x.setAttribute('aria-pressed', k === i)); }
+const alInicio = hace => { if (!w) return; para(); if (!encendida) enciende(true); w.inicio(); hace(); pinta(); $('#prueba').scrollIntoView({ block: 'center' }); };
+const gusto = { le: 0, li: 0, lb: 0, ls: 0, lv: 2, lc: 0 };
+function aplica() {
+  w.pon_estilo(gusto.le); w.pon_opcion(1, gusto.li); w.pon_opcion(7, gusto.lv); w.pon_opcion(8, gusto.lb); w.pon_opcion(9, gusto.ls); w.pon_color(gusto.lc);
+  for (const d in gusto) elegido('#' + d, gusto[d]);
+  // las tarjetas no llevan bandeja
+  document.querySelectorAll('#lb button').forEach(x => x.disabled = !gusto.le);
+}
+const estilo = i => { gusto.le = i; gusto.lb = +(i === 1); aplica(); };
+['Tarjetas', 'Muelle', 'Tira', 'Panel'].forEach((n, i) => pieza('#le', `estilos/${i}.jpg`, n, true, 640, 360, () => { w.inicio(); estilo(i); pinta(); }));
+const GUSTOS = {
+  li: ['Color', 'Vidrio', 'Redondos'], lb: ['De vidrio', 'Sin bandeja'], ls: ['De vidrio', 'De color'],
+  lv: ['Transparente', 'Poco borroso', 'Borroso', 'Muy borroso'],
+  lc: [['Ámbar', '#ffc46b'], ['Coral', '#f59a86'], ['Menta', '#9fd8b4'], ['Marfil', '#f2ede4']],
+};
+for (const d in GUSTOS) GUSTOS[d].forEach((n, i) => {
+  const b = document.createElement('button'); b.type = 'button';
+  if (Array.isArray(n)) { const c = document.createElement('i'); c.style.background = n[1]; b.append(c, n[0]); } else b.textContent = n;
+  b.onclick = () => alInicio(() => { gusto[d] = i; aplica(); }); $('#' + d).append(b);
+});
 for (let i = 0; i < 17; i++) pieza('#lf', `mini/${i}.jpg`, `Fondo ${i + 1}`, false, 400, 225, () => { w.inicio(); w.pon_fondo(i); foto(i); });
 
 // Recorrido: el menú se maneja solo, en orden y tecla por tecla, desde que enciende hasta que se apaga.
@@ -95,7 +114,7 @@ const PASOS = [
   [OK, 'Fuentes: HDMI, antena o cable.'], [ABAJO], [ABAJO], [ATRAS, 'Atrás regresa un paso.'], [ABAJO],
   [OK, 'Ajustes: todo en un solo lugar.'], [OK, 'Imagen: modo, luz, brillo y color.'], [ABAJO], [ABAJO], [IZQ], [IZQ], [DER], [DER], [ATRAS],
   [ABAJO], [OK, 'Sonido: volumen, graves y agudos.'], [ABAJO], [ABAJO], [ATRAS],
-  [ABAJO], [ABAJO], [OK, 'Apps: ordena, agrega o quita tarjetas.'], [ATRAS],
+  [ABAJO], [ABAJO], [OK, 'Organizar: elige una app.'], [ABAJO], [OK, 'OK la toma y las flechas la mueven.'], [ABAJO], [ABAJO], [ARRIBA], [ARRIBA], [OK, 'OK la suelta.', 1300], [ATRAS],
   [ABAJO], [OK, 'Red: conexión y redes cercanas.'], [ATRAS], [ABAJO], [ABAJO], [OK, 'Sistema: memoria y espacio.'], [ATRAS], [ATRAS], [ABAJO],
   [OK, 'Aspecto: estilo, iconos, vidrio y posiciones.'], [ABAJO], [ABAJO], [ABAJO], [ABAJO], [DER, 'Otro fondo, al momento.', 1300], [DER, '', 1300], [DER, '', 1300], [ABAJO], [ABAJO], [ABAJO],
   [OK, 'Reloj: doce diseños, con muestra en vivo.'], [DER, '', 1100], [DER, '', 1100], [DER, '', 1100], [DER, '', 1100], [DER, '', 1100], [DER, '', 1100],
@@ -103,12 +122,12 @@ const PASOS = [
   [OK, 'Reposo: el reloj sobre tu fondo.', 2600], [ATRAS], [ABAJO],
   [OK, 'Apagar pregunta antes.'], [ABAJO], [OK, 'Y se apaga.', 3200],
 ];
-function para() { if (gira) { clearTimeout(gira); gira = 0; $('#gira').textContent = 'Ver recorrido'; dice.textContent = AYUDA; } }
+function para() { tocado = true; if (gira) { clearTimeout(gira); gira = 0; $('#gira').textContent = 'Ver recorrido'; dice.textContent = AYUDA; } }
 function recorre() {
   $('#gira').textContent = 'Detener recorrido';
   let i = 0;
   const empieza = () => {
-    i = 0; w.pon_fondo(3); w.pon_reloj(0); w.pon_estilo(0); foto(3);
+    i = 0; w.pon_fondo(3); w.pon_reloj(0); Object.assign(gusto, { li: 0, ls: 0, lv: 2, lc: 0 }); estilo(0); foto(3);
     if (encendida) { w.inicio(); pinta(); } else enciende(true);
     gira = setTimeout(paso, 1700);
   };
@@ -135,7 +154,7 @@ function clima() { w.clima(30, 18); texto(1, 'Tu ciudad'); }
   try {
     const r = await fetch('menu.wasm'); if (!r.ok) throw 0;
     w = (await WebAssembly.instantiate(await r.arrayBuffer(), {})).instance.exports;
-    w.pon_fondo(3); w.pon_reloj(0); w.pon_estilo(0); await foto(3); clima(); reloj(); enciende(true); setInterval(reloj, 1000); if (!quieto) recorre();
+    w.pon_fondo(3); w.pon_reloj(0); Object.assign(gusto, { li: 0, ls: 0, lv: 2, lc: 0 }); estilo(0); await foto(3); clima(); reloj(); enciende(true); setInterval(reloj, 1000); if (!quieto && !tocado) recorre();
   } catch { w = null; dice.textContent = 'Tu navegador no pudo cargar la demostración. La imagen es una captura del menú.'; }
 })();
 
