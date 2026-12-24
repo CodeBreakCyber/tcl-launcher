@@ -8,6 +8,7 @@ const ABRE = {
   caja_netflix: 'En la TV: abre Netflix en la TV Box, si la caja es compatible.',
   caja_internet: 'En la TV: abre el navegador de la TV Box.',
   goui_setting_Air: 'En la TV: pasa a los canales.',
+  envivo: 'En la TV: sigue con el último canal.',
   goui_setting_HDMI1: 'En la TV: cambia a HDMI 1.', goui_setting_HDMI2: 'En la TV: cambia a HDMI 2.', goui_setting_HDMI3: 'En la TV: cambia a HDMI 3.',
   goui_app_widi: 'En la TV: muestra la pantalla de tu celular.'
 };

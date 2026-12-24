@@ -8,6 +8,9 @@ mod gfx;
 #[path = "../../launcher/src/iconos.rs"]
 #[allow(dead_code)]
 mod iconos;
+#[path = "../../launcher/src/nuevo.rs"]
+#[allow(dead_code)]
+mod nuevo;
 #[path = "../../launcher/src/reloj.rs"]
 mod reloj;
 #[path = "../../launcher/src/ui.rs"]
@@ -44,6 +47,7 @@ fn s() -> &'static mut S {
         })
     }
 }
+const LISTA: &str = include_str!("../canales");
 #[no_mangle]
 pub extern "C" fn lienzo() -> *const u32 {
     s().l.b.as_ptr()
@@ -131,6 +135,44 @@ pub extern "C" fn tecla(k: u32) -> u32 {
                 e.d.v[k] = x
             }
             e.u.todo();
+            0
+        }
+        Pide::Canales => {
+            ui::paises(&ui::junta(LISTA, ""), &mut e.d);
+            e.u.f = 0;
+            e.u.todo();
+            0
+        }
+        Pide::Abre(j) if e.d.cat == ui::PAISES && e.d.arch[j].n.starts_with(ui::ANADIR) => {
+            e.u.anade();
+            0
+        }
+        // en la página no hay TV que lo compruebe: se enseña cómo queda el último paso
+        Pide::Prueba => {
+            e.u.nuevo.res = 1;
+            e.u.todo();
+            0
+        }
+        Pide::Guarda => {
+            e.u.atras();
+            0
+        }
+        Pide::Abre(j) if e.d.cat == ui::PAISES => {
+            ui::canales(&ui::junta(LISTA, ""), &mut e.d, &mut Vec::new(), j);
+            e.u.f = 0;
+            e.u.todo();
+            0
+        }
+        Pide::Sube if e.d.cat == ui::CANALES => {
+            ui::paises(&ui::junta(LISTA, ""), &mut e.d);
+            e.u.f = 0;
+            e.u.todo();
+            0
+        }
+        Pide::Sube if e.d.cat == ui::PAISES => {
+            e.d.cat = 0;
+            e.d.arch.clear();
+            e.u.atras();
             0
         }
         Pide::Orden(o) => {
