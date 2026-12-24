@@ -291,12 +291,16 @@ pub struct Ui {
     pub apps: Vec<usize>,
     pub usos: Vec<u32>,
     /// Estilo, iconos, tamaño y sitio de cada cosa; ver `estilo`.
-    pub est: [usize; 10],
+    pub est: [usize; 11],
     /// Lo que se movió a mano en cada estilo: hora, clima y apps.
     pub mov: [[(i32, i32); 3]; 4],
     pub paso: Option<Paso>,
     /// Mientras algo se desliza: lo de detrás ya dibujado y dónde va.
-    capa: (R, Vec<u32>),
+    pub capa: (R, Vec<u32>),
+    /// Cuánto ha bajado lo elegido por falta de uso, de 0 a 256; desde cuándo no se toca y último cuadro.
+    pub posado: i32,
+    pub toque: Option<i32>,
+    pub tic: Option<i32>,
     borroso: Vec<u32>,
     de_quien: u64,
     pub extra: Vec<Extra>,
@@ -551,10 +555,13 @@ impl Ui {
             sucio: alloc::vec![TODO],
             apps: alloc::vec![0, 7, 6, 3, 2, 5, 4],
             usos: alloc::vec![0; NA],
-            est: [1, 0, 1, 1, 0, 0, 0, 2, 1, 0],
+            est: [1, 0, 1, 1, 0, 0, 0, 2, 1, 0, 0],
             mov: [[(0, 0); 3]; 4],
             paso: None,
             capa: ((0, 0, 0, 0), Vec::new()),
+            posado: 0,
+            toque: None,
+            tic: None,
             borroso: Vec::new(),
             de_quien: 0,
             extra: Vec::new(),
@@ -659,10 +666,11 @@ impl Ui {
                     if n.len() == 8 {
                         n.push((n[0] == 1) as usize)
                     }
-                    if n.len() == 9 {
+                    // lo que se guardó antes de que hubiera más opciones
+                    while n.len() < 11 {
                         n.push(0)
                     }
-                    let t = [ESTILO.len(), 3, 3, 3, 5, 3, 3, 4, 2, 3];
+                    let t = [ESTILO.len(), 3, 3, 3, 5, 3, 3, 4, 2, 3, 5];
                     self.est = core::array::from_fn(|i| if n[i] < t[i] { n[i] } else { 0 })
                 }
                 "uso" => {
@@ -806,6 +814,7 @@ impl Ui {
                     v.insert(3, es(ic::ESPEJO, FON))
                 }
                 v.insert(3, es(ic::OK, RES));
+                v.insert(4, es(ic::DER, ANI));
                 v
             }
             P::Posicion => [
@@ -1154,6 +1163,7 @@ impl Ui {
         }
     }
     pub fn tecla(&mut self, k: K, d: &Vivo) -> Pide {
+        (self.toque, self.tic) = (None, None);
         if self.p == P::Reposo {
             let (p, f) = self.pila.pop().unwrap_or((P::Inicio, 0));
             self.p = p;
@@ -1866,7 +1876,9 @@ impl Ui {
                 return self.alta_app(l, PAL[self.acento].ac);
             }
             let (_, _, w, h) = self.casilla(0);
-            let r = (x - 7, y - 12, w + 14, h + 14);
+            let a = self.alto();
+            let (m, y) = (7 * a / 256, y - 12 * a / 256);
+            let r = (x - m, y, w + 2 * m, h + 2 * m);
             self.alza(l, r, 28);
             return self.tarjeta(l, r, self.visibles().get(aqui).copied(), true);
         }

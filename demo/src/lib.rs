@@ -103,11 +103,11 @@ pub extern "C" fn pon_fondo(i: u32) {
     e.u.fondo = i as usize % 17;
     e.u.todo()
 }
-/// Una opción de Aspecto: 1 iconos, 2 tamaño, 7 vidrio, 8 bandeja, 9 lo elegido.
+/// Una opción de Aspecto: 1 iconos, 2 tamaño, 7 vidrio, 8 bandeja, 9 lo elegido, 10 animación.
 #[no_mangle]
 pub extern "C" fn pon_opcion(k: u32, v: u32) {
     let e = s();
-    if (k, v) == (1, v.min(2)) || (k, v) == (2, v.min(2)) || (k, v) == (7, v.min(3)) || (k, v) == (8, v.min(1)) || (k, v) == (9, v.min(2)) {
+    if (k, v) == (1, v.min(2)) || (k, v) == (2, v.min(2)) || (k, v) == (7, v.min(3)) || (k, v) == (8, v.min(1)) || (k, v) == (9, v.min(2)) || (k, v) == (10, v.min(4)) {
         while e.u.val(k as usize) != v as usize && !e.u.opciones(k as usize).is_empty() {
             e.u.elige(k as usize, 1)
         }
@@ -130,7 +130,7 @@ pub extern "C" fn pon_color(v: u32) {
 #[no_mangle]
 pub extern "C" fn pon_estilo(i: u32) {
     let e = s();
-    e.u.est = [[0, 0, 1, 0, 0, 0, 0, 2, 0, 0], [1, 0, 1, 1, 0, 0, 0, 2, 1, 0], [2, 0, 1, 0, 3, 2, 0, 2, 0, 0], [3, 0, 1, 2, 0, 1, 0, 2, 0, 0]][i as usize % 4];
+    e.u.est = [[0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0], [1, 0, 1, 1, 0, 0, 0, 2, 1, 0, 0], [2, 0, 1, 0, 3, 2, 0, 2, 0, 0, 0], [3, 0, 1, 2, 0, 1, 0, 2, 0, 0, 0]][i as usize % 4];
     e.u.todo()
 }
 #[no_mangle]

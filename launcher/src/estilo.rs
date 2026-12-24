@@ -20,6 +20,10 @@ pub const VID: usize = 7;
 const VIDRIO: [&str; 4] = ["Transparente", "Poco borroso", "Borroso", "Muy borroso"];
 pub const FON: usize = 8;
 pub const RES: usize = 9;
+pub const ANI: usize = 10;
+/// Sin tocar el control este rato, lo elegido baja.
+const QUIETO: i32 = 4000;
+const ANIMA: [&str; 5] = ["Deslizar", "Rebote", "Suave", "Rápida", "Ninguna"];
 const RESALTE: [&str; 3] = ["Del estilo", "De color", "De vidrio"];
 #[derive(PartialEq, Clone, Copy)]
 enum Modo {
@@ -30,7 +34,7 @@ enum Modo {
     Blanco,
 }
 const BANDEJA: [&str; 2] = ["De vidrio", "Sin bandeja"];
-pub const NOMBRE: [&str; 10] = ["Estilo", "Iconos", "Tamaño de las apps", "Hora", "Clima", "Barra", "Wi-Fi", "Vidrio", "Bandeja", "Lo elegido"];
+pub const NOMBRE: [&str; 11] = ["Estilo", "Iconos", "Tamaño de las apps", "Hora", "Clima", "Barra", "Wi-Fi", "Vidrio", "Bandeja", "Lo elegido", "Animación"];
 /// Hora, clima y barra con que se estrena cada estilo.
 const RECOMIENDA: [[usize; 3]; 4] = [[0, 0, 0], [1, 0, 0], [0, 3, 2], [2, 0, 1]];
 /// En el muelle la barra va dentro, con las apps.
@@ -54,6 +58,8 @@ pub struct Paso {
     pub ini: Option<i32>,
     /// Por dónde pasa entero, y lo que cambia en este cuadro.
     pub zona: R,
+    /// Su parte, sin lo que dejó a medias el anterior.
+    pub suya: R,
     pub cuadro: R,
 }
 /// Sitio de cada cosa del inicio; `x0` y `x1` son los bordes que siguen la fecha y el saludo.
@@ -90,6 +96,14 @@ fn crece(i: i32, p: i32) -> i32 {
         _ => 0,
     }
 }
+/// El trozo que contiene a los dos.
+fn une(a: R, b: R) -> R {
+    (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3))
+}
+/// Lo que se pasa de largo el rebote.
+fn de_mas(a: i32, b: i32) -> i32 {
+    ((b - a) / 9).clamp(-24, 24)
+}
 fn recorta(r: R) -> R {
     (r.0.max(0), r.1.max(0), r.2.min(1280), r.3.min(720))
 }
@@ -125,6 +139,7 @@ impl Ui {
             EST | VID => &[0, 1, 2, 3],
             FON if e == 0 => &[],
             FON => &[0, 1],
+            ANI => &[0, 1, 2, 3, 4],
             RES => &[0, 2, 1],
             // en el panel las apps ocupan un lado y la hora va en el otro
             HOR if e == 3 => &[2, 0],
@@ -155,6 +170,7 @@ impl Ui {
             VID => VIDRIO[v],
             FON => BANDEJA[v],
             RES => RESALTE[v],
+            ANI => ANIMA[v],
             _ => WIFI[v],
         }
     }
@@ -284,9 +300,18 @@ impl Ui {
             None => b,
             Some(p) => {
                 // sale rápido y llega frenando
-                let q = 256 - p.t;
-                let k = 256 - q * q / 256;
-                (p.de.0 + (b.0 - p.de.0) * k / 256, p.de.1 + (b.1 - p.de.1) * k / 256)
+                let frena = |q: i32| 256 - q * q / 256;
+                let (k, pasa) = match self.est[ANI] {
+                    // llega a la mitad del tiempo, se pasa un poco y vuelve
+                    1 if p.t < 128 => (p.t * 3 - p.t * p.t / 128, 0),
+                    1 => (256, (p.t - 128) * (256 - p.t) / 64),
+                    // arranca y llega despacio
+                    2 if p.t < 128 => (p.t * p.t / 128, 0),
+                    2 => (256 - (256 - p.t) * (256 - p.t) / 128, 0),
+                    _ => (frena(256 - p.t), 0),
+                };
+                let va = |a: i32, b: i32| a + (b - a) * k / 256 + de_mas(a, b) * pasa / 256;
+                (va(p.de.0, b.0), va(p.de.1, b.1))
             }
         }
     }
@@ -312,20 +337,79 @@ impl Ui {
     }
     /// Lo elegido echa a andar desde donde estaba.
     pub fn desliza(&mut self, de: (i32, i32)) {
-        let zona = recorta(self.zona_entre(de, self.punto(self.f)));
-        self.paso = Some(Paso { de, t: 0, ini: None, zona, cuadro: (0, 0, 0, 0) })
+        let b = self.punto(self.f);
+        let mut zona = recorta(self.zona_entre(de, b));
+        if self.est[ANI] == 4 {
+            self.paso = None;
+            return self.sucio.push(zona);
+        }
+        if self.est[ANI] == 1 {
+            let z = recorta(self.zona_entre(de, (b.0 + de_mas(de.0, b.0), b.1 + de_mas(de.1, b.1))));
+            zona = une(zona, z)
+        }
+        // si se corta un movimiento a medias, lo que ese tocaba también se repinta
+        let suya = zona;
+        if let Some(p) = &self.paso {
+            zona = une(zona, if p.ini.is_none() { p.zona } else { p.suya })
+        }
+        // la capa de detrás es de otro movimiento, aunque ocupe el mismo sitio
+        self.capa.0 = (0, 0, 0, 0);
+        self.paso = Some(Paso { de, t: 0, ini: None, zona, suya, cuadro: (0, 0, 0, 0) })
     }
-    /// Un cuadro más de la animación; `ahora` en milisegundos. Falso cuando ya llegó.
+    /// Un cuadro más de la animación; `ahora` en milisegundos. Falso cuando ya no se mueve nada.
     pub fn anima(&mut self, ahora: i32) -> bool {
-        const DURA: i32 = 150;
+        let zona = self.paso.as_ref().map(|p| p.zona);
+        let sigue = self.anda(ahora);
+        let antes = self.posado;
+        let t0 = *self.toque.get_or_insert(ahora);
+        if self.p != P::Inicio || self.riel || self.toma || self.abre.is_some() {
+            self.posado = 0;
+            (self.toque, self.tic) = (Some(ahora), None);
+        } else if zona.is_some() {
+            // al moverse, vuelve a alzarse por el camino
+            self.posado = self.posado.min(self.paso.as_ref().map_or(0, |p| 256 - p.t))
+        } else {
+            let meta = if ahora.wrapping_sub(t0) > QUIETO { 256 } else { 0 };
+            if self.posado != meta {
+                let v = (ahora.wrapping_sub(self.tic.unwrap_or(ahora - 30)) * 256 / if self.est[ANI] == 4 { 1 } else { 340 }).clamp(1, 256);
+                self.posado = if meta > 0 { (self.posado + v).min(256) } else { (self.posado - v).max(0) };
+                self.tic = Some(ahora)
+            }
+            if self.posado == meta {
+                self.tic = None
+            }
+        }
+        if self.posado != antes {
+            if let Some(p) = &mut self.paso {
+                p.cuadro = (0, 0, 0, 0)
+            }
+            if zona.is_some() {
+                // su cuadro va dentro de lo que sigue
+                self.sucio.pop();
+            }
+            self.capa.0 = (0, 0, 0, 0);
+            let b = self.punto(self.f);
+            let z = if self.est[EST] == 1 { self.zona_apps() } else { zona.unwrap_or_else(|| self.zona_entre(b, b)) };
+            self.sucio.push(recorta(z))
+        }
+        sigue || self.tic.is_some()
+    }
+    /// Cuánto está alzado lo elegido, de 0 a 256: baja cuando nadie toca el control.
+    pub fn alto(&self) -> i32 {
+        let q = 256 - self.posado;
+        q * q * (768 - 2 * q) / 65536
+    }
+    fn anda(&mut self, ahora: i32) -> bool {
+        let dura = [150, 250, 270, 85, 1][self.est[ANI]];
         let de = self.donde();
         let Some(p) = &mut self.paso else { return false };
         // el primer cuadro ya se nota: la tecla responde al instante
         let ini = *p.ini.get_or_insert(ahora - 30);
-        p.t = (ahora.wrapping_sub(ini) * 256 / DURA).clamp(0, 256);
-        let fin = p.t == 256;
+        p.t = (ahora.wrapping_sub(ini) * 256 / dura).clamp(0, 256);
+        let (fin, toda) = (p.t == 256, p.zona);
         let z = recorta(self.zona_entre(de, self.donde()));
-        self.sucio.push(z);
+        // el rebote vuelve sobre sus pasos: al acabar se repinta por donde pasó
+        self.sucio.push(if fin && self.est[ANI] == 1 { toda } else { z });
         if fin {
             self.paso = None
         } else if let Some(p) = &mut self.paso {
@@ -374,7 +458,7 @@ impl Ui {
     fn muelle(&self) -> (i32, i32, i32, i32) {
         let k = self.val(TAMA);
         let (b, sep) = ([52, 66, 80][k], [12, 16, 18][k]);
-        let m = b * 112 / 100;
+        let m = b * 112 / 100 * self.alto() / 256;
         (b, sep, m, 48 + self.ventana().1 as i32 * (b + sep) + if self.riel { 0 } else { m } + 34 + 5 * 52 - 8)
     }
     /// Cambió el foco entre las apps y la barra. En el muelle están juntas y basta con repintarlo.
@@ -672,7 +756,7 @@ impl Ui {
         // lado del emblema, dónde empieza, dónde va el nombre y su letra
         let (q, ini, tx, f, baja) = [(48, 90, 55, F26, 9), (64, 103, 80, F30, 11), (88, 145, 108, F40, 14)][self.val(TAMA)];
         let x0 = x + w / 2 - ini; // mismo punto en todas: la columna de emblemas queda alineada
-        self.app(l, a, x0 + q / 2, cy, if alta { q * 9 / 8 } else { q });
+        self.app(l, a, x0 + q / 2, cy, if alta { q + q / 8 * self.alto() / 256 } else { q });
         l.texto_en(f, x0 + tx, cy + baja, x + w - x0 - tx - 4, self.corto(a), if alta { self.encima().0 } else { 0xffffff });
     }
     /// Apps del inicio en los tres estilos nuevos.
@@ -702,16 +786,23 @@ impl Ui {
                 }
                 // cuánto crece cada app según lo lejos que está de la elegida: la suma no cambia, así que las lejanas no se mueven
                 let p = if self.riel { i32::MIN / 2 } else { self.donde().0 };
-                let crece = |i: i32| crece(i, p);
+                let alto = self.alto();
+                let crece = |i: i32| crece(i, p) * alto / 256;
                 let mut va = (1..3).map(|j| crece(de as i32 - j)).sum::<i32>() * b;
                 let (lo, hi) = self.tramo();
+                let mut lejos = Vec::new();
                 for i in de..de + m {
                     let g = crece(i as i32);
                     let x = x0 + 24 + (i - de) as i32 * (b + sep) + va / 25600;
                     va += b * g;
                     if self.riel || i as i32 * 256 <= lo - 512 || i as i32 * 256 >= hi + 512 {
-                        self.suelta(l, quien(i), x + b / 2, 668 - b / 2 + oy, b)
+                        lejos.push(((i as i32 * 256 - p).abs(), i, x + b / 2))
                     }
+                }
+                // de fuera hacia lo elegido, como al deslizarse: las sombras se cruzan siempre igual
+                lejos.sort_unstable();
+                for (_, i, cx) in lejos.into_iter().rev() {
+                    self.suelta(l, quien(i), cx, 668 - b / 2 + oy, b)
                 }
                 let x = x0 + w - 34 - 252 - 24;
                 l.alfa = if solo { 0 } else { 90 };
@@ -842,7 +933,9 @@ impl Ui {
     fn tramo(&self) -> (i32, i32) {
         let b = self.punto(self.f).0;
         let a = self.paso.as_ref().map_or(b, |p| p.de.0);
-        (a.min(b), a.max(b))
+        // el rebote se pasa un poco del sitio
+        let c = if self.est[ANI] == 1 { b + de_mas(a, b) } else { b };
+        (a.min(c), a.max(c))
     }
     /// La app elegida, levantada; en el muelle, también las de al lado, que crecen con ella.
     pub fn alta_app(&self, l: &mut Lienzo, ac: u32) {
@@ -862,7 +955,8 @@ impl Ui {
                 .map(|i| {
                     let p = self.punto(i);
                     let lejos = (p.0 - pt.0).abs().max((p.1 - pt.1).abs());
-                    ((256 - lejos * 256 / g).max(0), i)
+                    // quieto queda un poco más alto que los demás, para no perderlo de vista
+                    ((256 - lejos * 256 / g).max(0) * (72 + 184 * self.alto() / 256) / 256, i)
                 })
                 .collect();
             v.sort_unstable();
@@ -876,11 +970,13 @@ impl Ui {
                 let (b, sep, _, w) = self.muelle();
                 let x0 = 640 - w / 2 + ox;
                 let (lo, hi) = self.tramo();
-                let mut va = (1..3).map(|j| crece(de as i32 - j, pt.0)).sum::<i32>() * b;
-                let mut altas = Vec::new();
+                let alto = self.alto();
+                let crece = |i: i32| crece(i, pt.0) * alto / 256;
+                let mut va = (1..3).map(|j| crece(de as i32 - j)).sum::<i32>() * b;
+                let (mut altas, mut lejos) = (Vec::new(), Vec::new());
                 let mut centro = 0;
                 for i in de..de + m {
-                    let g = crece(i as i32, pt.0);
+                    let g = crece(i as i32);
                     let x = x0 + 24 + (i - de) as i32 * (b + sep) + va / 25600;
                     let q = b + b * g / 25600;
                     va += b * g;
@@ -889,12 +985,16 @@ impl Ui {
                     if cerca > 0 {
                         altas.push((cerca, i, x + q / 2, q))
                     } else if i as i32 * 256 > lo - 512 && (i as i32 * 256) < hi + 512 {
-                        self.suelta(l, quien(i), x + q / 2, 668 - q / 2 + oy, q)
+                        lejos.push(((i as i32 * 256 - pt.0).abs(), i, x + q / 2, q))
                     }
+                }
+                lejos.sort_unstable();
+                for (_, i, cx, q) in lejos.into_iter().rev() {
+                    self.suelta(l, quien(i), cx, 668 - q / 2 + oy, q)
                 }
                 altas.sort_unstable();
                 for (cerca, i, cx, q) in altas {
-                    let cy = 668 - q / 2 - 18 * cerca / 256 + oy;
+                    let cy = 668 - q / 2 - 18 * cerca / 256 * alto / 256 + oy;
                     l.alfa = cerca as u32 * 255 / 256;
                     elevado(l, (cx - q / 2, cy - q / 2, q, q), self.radio(q));
                     l.alfa = 255;
@@ -903,7 +1003,7 @@ impl Ui {
                 let cx = centro / 256;
                 let s = self.corto(quien(sel));
                 let a = ancho(F30, s).min(360) + 40;
-                let (xx, y) = ((cx - a / 2).clamp(12, 1268 - a), 650 - b * 164 / 100 + oy);
+                let (xx, y) = ((cx - a / 2).clamp(12, 1268 - a), 650 - b * (100 + 64 * alto / 256) / 100 + oy);
                 if solo {
                     sombreado(l, F30, xx + a / 2, y - 24, 360, s)
                 } else {
@@ -915,17 +1015,20 @@ impl Ui {
             2 => {
                 let (w, y0, y1) = ([112, 128, 150][k], [548, 528, 506][k] + oy, 672 + oy);
                 let cx = pt.0;
-                let (q, an) = (w * 70 / 100, w * 116 / 100);
-                let r = (cx - an / 2, y0 - 42, an, y1 + 30 - y0);
+                let a = self.alto();
+                let (q, an) = (w * (47 + 23 * a / 256) / 100, w * (98 + 18 * a / 256) / 100);
+                let (y, pie) = (y0 + 8 - 50 * a / 256, y1 - 4 - 8 * a / 256);
+                let r = (cx - an / 2, y, an, pie - y);
                 self.alza(l, r, 30);
-                self.app(l, quien(sel), cx, y0 - 22 + q / 2, q);
-                elegido(l, cx, y1 - 36, an - 14, self.corto(quien(sel)), self.encima().0)
+                self.app(l, quien(sel), cx, y0 + 18 - 40 * a / 256 + q / 2, q);
+                elegido(l, cx, y1 - 20 - 16 * a / 256, an - 14, self.corto(quien(sel)), self.encima().0)
             }
             _ => {
                 let g = self.cuadro().1;
                 let (cx, cy) = pt;
-                let (an, q) = (g * 106 / 100, g * 60 / 100);
-                let k = (cx - an / 2, cy - an / 2 - 5, an, an);
+                let a = self.alto();
+                let (an, q) = (g * (96 + 10 * a / 256) / 100, g * (50 + 10 * a / 256) / 100);
+                let k = (cx - an / 2, cy - an / 2 - 5 * a / 256, an, an);
                 self.alza(l, k, 30);
                 self.app(l, quien(sel), cx, k.1 + 14 + q / 2, q);
                 elegido(l, cx, k.1 + an - 16, an - 14, self.corto(quien(sel)), self.encima().0)

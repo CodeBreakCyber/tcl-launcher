@@ -686,7 +686,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
         hito(c"enciendo en la caja", 0);
     }
     while !apm::FIN.load(SeqCst) && (lim == 0 || ms() - t0 < lim * 1000) {
-        p.esperar(if u.paso.is_some() { 1 } else if ok != 0 { 50 } else { 200 });
+        p.esperar(if u.paso.is_some() || u.tic.is_some() { 1 } else if ok != 0 { 50 } else { 200 });
         let g = apm::FOCO.load(SeqCst) as c_int;
         if control && g != 1 && ms() < 40000 {
             if ms() - mira > 400 {

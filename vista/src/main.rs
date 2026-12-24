@@ -16,12 +16,12 @@ use ui::*;
 /// Menú con el estilo de tarjetas, para las tomas que cuentan teclas.
 fn clasico() -> Ui {
     let mut u = Ui::new();
-    u.est = [0, 0, 1, 0, 0, 0, 0, 2, 0, 0];
+    u.est = [0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0];
     u
 }
 /// Un estilo con su nivel de vidrio.
-fn con(e: [usize; 7], v: usize, b: usize) -> [usize; 10] {
-    core::array::from_fn(|i| if i < 7 { e[i] } else { [v, b, (v + b) % 3][i - 7] })
+fn con(e: [usize; 7], v: usize, b: usize) -> [usize; 11] {
+    core::array::from_fn(|i| if i < 7 { e[i] } else { [v, b, (v + b) % 3, (v * 2 + b + e[0] + e[1]) % 5][i - 7] })
 }
 /// Pinta hasta que lo elegido llega a su sitio. Por el camino, cada cuadro es igual que pintarlo entero.
 fn anda(u: &mut Ui, l: &mut gfx::Lienzo, f: &[u16], d: &Vivo, m: Option<&mut gfx::Lienzo>) {
@@ -562,6 +562,19 @@ fn main() {
                 u.panel()
             }
             u.ajustar(&d);
+            if i % 11 == 5 && u.p == P::Inicio {
+                // sin tocar nada, lo elegido baja; con la tecla siguiente vuelve a alzarse
+                anda(&mut u, &mut l, f, &d, None);
+                for t in [2000, 6100, 6180, 6260, 6900, 7400] {
+                    u.anima(t);
+                    u.pintar(&mut l, f, &d);
+                    u.todo();
+                    u.pintar(&mut m, f, &d);
+                    assert!(l.b == m.b, "distinto al bajar, paso {i} t{t} {:?}", u.est);
+                }
+                assert!(u.riel || u.toma || u.abre.is_some() || u.posado == 256);
+                continue;
+            }
             if i % 7 == 3 {
                 // otra tecla a mitad de camino
                 u.anima(1000);
@@ -574,7 +587,11 @@ fn main() {
             if i % 5 == 0 {
                 u.todo();
                 u.pintar(&mut m, f, &d);
-                assert!(l.b == m.b, "distinto en el paso {i} {k:?} {:?} {:?}", u.p, u.est);
+                if l.b != m.b {
+                    let q: Vec<usize> = (0..l.b.len()).filter(|i| l.b[*i] != m.b[*i]).collect();
+                    let x = q.iter().map(|i| i % 1280);
+                    panic!("distinto en el paso {i} {k:?} {:?} {:?} f{} toma{} {} puntos x{:?}-{:?} y{}-{}", u.p, u.est, u.f, u.toma, q.len(), x.clone().min(), x.max(), q[0] / 1280, q[q.len() - 1] / 1280)
+                }
             }
         }
         // hora, segundos, clima y Wi-Fi por trozos
@@ -704,7 +721,7 @@ fn main() {
         u.apps = vec![0, 7, 8, 3, 9, 5, 4, 1];
         let v = [2, 0, 1, 3, 0, 0][n.strip_prefix('v').and_then(|x| x.parse().ok()).unwrap_or(0)];
         (u.est, u.fondo, u.acento, u.p, u.f) = (con(est, v, n.starts_with('t') as usize), bg, ac, p, f0);
-        u.est[9] = 0;
+        (u.est[9], u.est[10]) = (0, 0);
         if n == "p4" {
             u.tecla(CanalMenos, &d);
             u.tecla(CanalMenos, &d);
