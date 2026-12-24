@@ -43,7 +43,7 @@ section{padding:72px 0 0}
 .nota{font-size:16px;color:var(--sub)}
 /* la TV y su control */
 .tv{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:26px;align-items:center;margin-top:34px;text-align:left}
-.marco{border-radius:18px;padding:12px 12px 26px;position:relative;box-shadow:0 40px 90px -30px #000}
+.marco{background:#050609;border-radius:18px;padding:12px 12px 26px;position:relative;box-shadow:0 40px 90px -30px #000}
 .marco::after{content:"";position:absolute;left:50%;bottom:11px;width:6px;height:6px;border-radius:50%;background:var(--led,#ff4b3e);transform:translateX(-50%)}
 #tv{position:relative;display:block;width:100%;aspect-ratio:16/9;height:auto;border-radius:8px;background:#000 center/cover}
 .control{background:var(--panel);border-radius:44px;padding:24px 18px;display:grid;gap:16px;justify-items:center}
@@ -53,6 +53,7 @@ section{padding:72px 0 0}
 .control button:active{background:var(--ac);color:var(--sobre)}
 .cruz button{border-radius:0;font-size:18px}
 .cruz [data-k="0"]{grid-area:1/2;border-radius:16px 16px 0 0}.cruz [data-k="2"]{grid-area:2/1;border-radius:16px 0 0 16px}.cruz [data-k="4"]{grid-area:2/2}.cruz [data-k="3"]{grid-area:2/3;border-radius:0 16px 16px 0}.cruz [data-k="1"]{grid-area:3/2;border-radius:0 0 16px 16px}
+.fila button{padding:0 4px;min-width:0}
 .fila{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
 .control .prende{color:#ff8a7e}
 .dice{min-height:28px;margin:14px 0 0;color:var(--sub);font-size:17px;max-width:none}
