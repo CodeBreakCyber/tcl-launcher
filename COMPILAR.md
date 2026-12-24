@@ -1,6 +1,6 @@
 # Compilar
 
-Hace falta Rust *nightly* con `rust-src`, `clang`, Python 3 y, para letras y fondos, `pillow` y `numpy`.
+Hace falta Rust *nightly* con `rust-src`, Python 3 y, para letras y fondos, `pillow` y `numpy`.
 
 ```sh
 rustup toolchain install nightly --component rust-src

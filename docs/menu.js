@@ -79,19 +79,41 @@ NOMBRES.forEach((n, i) => pieza('#lr', `relojes/${i}.jpg`, n, true, 752, 200, b 
 }));
 for (let i = 0; i < 17; i++) pieza('#lf', `mini/${i}.jpg`, `Fondo ${i + 1}`, false, 400, 225, () => { w.inicio(); w.pon_fondo(i); foto(i); });
 
-// Recorrido: el menú se maneja solo, tecla por tecla, hasta que alguien toca el control
-const PASOS = [[2, 'Con ◀ sale el menú lateral.'], [1, 'Bajas con las flechas…'], [4, '…y entras a Fuentes: HDMI, antena o cable.'], [1], [1], [6, 'Atrás regresa un paso.'], [1], [1], [4, 'Aspecto: aquí cambias cómo se ve.'], [3, 'Otro fondo, al momento.'], [3], [3], [1, 'También el color y las tarjetas.'], [1], [1], [4, 'Y el reloj, con muestra en vivo.'], [3, 'Doce diseños.'], [3], [3], [3], [3], [7, 'Inicio te devuelve a tus tarjetas.'], [3], [3], [1], [2], [0], [2]];
+// Recorrido: el menú se maneja solo, en orden y tecla por tecla, desde que enciende hasta que se apaga.
+// Cada paso: tecla, explicación y cuánto se queda (en milésimas). Se detiene si alguien toca el control.
+const ARRIBA = 0, ABAJO = 1, IZQ = 2, DER = 3, OK = 4, ATRAS = 6, INICIO = 7;
+const PASOS = [
+  [DER, 'Inicio: hora, clima y tus tarjetas.'], [DER], [DER], [INICIO],
+  [IZQ, 'Con ◀ sale el menú lateral.'], [ABAJO],
+  [OK, 'Fuentes: HDMI, antena o cable.'], [ABAJO], [ABAJO], [ATRAS, 'Atrás regresa un paso.'], [ABAJO],
+  [OK, 'Ajustes: todo en un solo lugar.'], [OK, 'Imagen: modo, luz, brillo y color.'], [ABAJO], [ABAJO], [IZQ], [IZQ], [DER], [DER], [ATRAS],
+  [ABAJO], [OK, 'Sonido: volumen, graves y agudos.'], [ABAJO], [ABAJO], [ATRAS],
+  [ABAJO], [ABAJO], [OK, 'Apps: ordena, agrega o quita tarjetas.'], [ATRAS],
+  [ABAJO], [OK, 'Red: conexión y redes cercanas.'], [ATRAS], [ABAJO], [ABAJO], [OK, 'Sistema: memoria y espacio.'], [ATRAS], [ATRAS], [ABAJO],
+  [OK, 'Aspecto: aquí cambias cómo se ve.'], [DER, 'Otro fondo, al momento.', 1300], [DER, '', 1300], [DER, '', 1300], [ABAJO], [ABAJO], [ABAJO],
+  [OK, 'Reloj: doce diseños, con muestra en vivo.'], [DER, '', 1100], [DER, '', 1100], [DER, '', 1100], [DER, '', 1100], [DER, '', 1100], [DER, '', 1100],
+  [INICIO, 'Así queda tu inicio.', 2400], [IZQ], [ABAJO], [ABAJO], [ABAJO], [ABAJO],
+  [OK, 'Reposo: el reloj sobre tu fondo.', 2600], [ATRAS], [ABAJO],
+  [OK, 'Apagar pregunta antes.'], [ABAJO], [OK, 'Y se apaga.', 3200],
+];
 function para() { if (gira) { clearTimeout(gira); gira = 0; $('#gira').textContent = 'Ver recorrido'; dice.textContent = AYUDA; } }
 function recorre() {
-  let i = 0; $('#gira').textContent = 'Detener recorrido'; if (!encendida) enciende(true); w.inicio(); pinta();
+  $('#gira').textContent = 'Detener recorrido';
+  let i = 0;
+  const empieza = () => {
+    i = 0; w.pon_fondo(3); w.pon_reloj(0); foto(3);
+    if (encendida) { w.inicio(); pinta(); } else enciende(true);
+    gira = setTimeout(paso, 1700);
+  };
   const paso = () => {
     if (document.hidden) { gira = setTimeout(paso, 1500); return; }
-    const [k, t] = PASOS[i++ % PASOS.length], b = document.querySelector(`.control [data-k="${k}"]`);
+    if (i === PASOS.length) return empieza();
+    const [k, texto, espera] = PASOS[i++], b = document.querySelector(`.control [data-k="${k}"]`);
     b.classList.add('pulsa'); setTimeout(() => b.classList.remove('pulsa'), 260); tecla(k);
-    if (t) { clearTimeout(limpia); dice.textContent = t; }
-    gira = setTimeout(paso, t ? 1900 : 900);
+    if (texto) { clearTimeout(limpia); dice.textContent = texto; }
+    gira = setTimeout(paso, espera || (texto ? 2000 : 750));
   };
-  gira = setTimeout(paso, 1200);
+  empieza();
 }
 $('#gira').onclick = () => w && (gira ? para() : recorre());
 document.querySelectorAll('.control [data-k]').forEach(b => b.onclick = () => { para(); tecla(+b.dataset.k); });

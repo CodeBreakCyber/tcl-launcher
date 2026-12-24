@@ -34,6 +34,11 @@ fn s() -> &'static mut S {
             d.wifi = 90;
             d.red = "Wi-Fi".into();
             d.fuente = 24;
+            // Datos de ejemplo: en la TV salen los de verdad.
+            d.ip = "192.168.1.20".into();
+            d.mem = "96 MB libres de 228".into();
+            d.disco = "150 MB libres".into();
+            d.encendida = "2 h 14 min".into();
             d.redes = vec![("Mi casa".into(), 95, true), ("Vecino".into(), 48, true)];
             S { u, l: gfx::Lienzo::new(1280, 720), d, foto: vec![0; 1280 * 720], txt: vec![0; 256] }
         })

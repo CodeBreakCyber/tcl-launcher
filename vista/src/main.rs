@@ -239,39 +239,6 @@ fn main() {
         )
         .unwrap();
     }
-    // recorrido animado para la portada del proyecto
-    {
-        let mut e = Vivo {
-            v: d.v,
-            hora: Some((20, 45)),
-            fecha: "jueves 24 de diciembre".into(),
-            wifi: 92,
-            red: "Mi casa".into(),
-            fuente: 24,
-            ..Default::default()
-        };
-        e.clima = Some(Clima { icono: ic::NUBESOL, ahora: 18, ciudad: "Quito".into(), dias: vec![] });
-        let mut u = Ui::new();
-        u.nfondos = 17;
-        u.fondo = 3;
-        let mut l = gfx::Lienzo::new(1280, 720);
-        let pasos = [
-            Der, Der, Inicio, Izq, Abajo, Ok, Abajo, Atras, Abajo, Abajo, Ok, Der, Der, Der, Abajo, Abajo, Abajo, Ok,
-            Der, Der, Der, Der, Inicio, Der,
-        ];
-        for n in 0..=pasos.len() {
-            if n > 0 {
-                u.tecla(pasos[n - 1], &e);
-            }
-            e.seg = 10 + n as u32;
-            u.todo();
-            u.pintar(&mut l, &fo(u.fondo), &e);
-            let mut o = std::fs::File::create(format!("paso_{n:02}.ppm")).unwrap();
-            o.write_all(b"P6 1280 720 255\n").unwrap();
-            o.write_all(&l.b.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect::<Vec<_>>())
-                .unwrap();
-        }
-    }
     // teclas al azar: nunca debe romperse ni pintar distinto por partes
     let mut u = Ui::new();
     u.nfondos = 8;
