@@ -102,13 +102,6 @@ summary{cursor:pointer;font-weight:700;font-size:19px}
 details p{margin-top:10px;color:var(--sub)}
 footer{padding:80px 0 50px;color:var(--sub);font-size:16px}
 footer p{max-width:80ch}
-/* qué hace */
-.hace{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:26px}
-.hace p{margin:0;color:var(--sub)}.hace img{display:block;width:100%;height:auto}
-.hace .caja:has(img){padding:0;overflow:hidden;display:flex;flex-direction:column}.hace .caja:has(img)>div{padding:22px 26px 26px}
-.hace .ancha{grid-column:span 2}.hace .ancha img{height:100%;min-height:0;flex:1;object-fit:cover;object-position:left top;aspect-ratio:2/1}
-.hace .caja:not(.ancha)>img{flex:1;object-fit:cover;object-position:left top;min-height:0}
-.hace .entera{grid-column:1/-1;display:grid;grid-template-columns:3fr 2fr;gap:28px;align-items:center}
 /* ¿sirve? */
 .prueba-tv{margin-top:26px;padding:34px 36px;min-height:230px}
 .puntos{display:flex;gap:8px;margin-bottom:22px}.puntos i{width:34px;height:6px;border-radius:3px;background:var(--panel2);transition:background .3s}.puntos i.ya-va{background:var(--ac)}
@@ -133,6 +126,7 @@ footer p{max-width:80ch}
 .si-no.no li::before{content:"✕";background:#4d2326;color:#ffa79f}
 .beta{display:inline-block;margin-left:6px;padding:3px 9px;border-radius:8px;background:var(--ac);color:var(--sobre);font-size:14px;line-height:1.300;vertical-align:2px}.etapa{margin:22px auto 0;max-width:58ch;text-align:center;color:var(--sub)}.etapa strong{color:var(--tinta)}
 /* instalar */
+.antes{margin-top:26px}.antes ul{color:var(--tinta)}
 .guiado{margin-top:26px;position:relative}.guiado>input{position:absolute;opacity:0;pointer-events:none}
 .pestanas{display:inline-flex;gap:6px;padding:6px;border-radius:18px;background:var(--panel)}
 .pestanas label{padding:11px 24px;border-radius:13px;font-weight:700;cursor:pointer;color:var(--sub)}.pestanas label:hover{color:var(--tinta)}
@@ -146,8 +140,8 @@ footer p{max-width:80ch}
 summary{list-style:none;display:flex;justify-content:space-between;gap:16px;align-items:center}summary::-webkit-details-marker{display:none}
 summary::after{content:"";flex:none;width:9px;height:9px;border:solid var(--ac);border-width:0 2.500px 2.500px 0;transform:rotate(45deg);transition:transform .2s;margin-right:4px}details[open] summary::after{transform:rotate(-135deg)}
 section{scroll-margin-top:0}
-@media(max-width:860px){.guiado .pasos{grid-template-columns:1fr}.viaje{grid-template-columns:1fr;gap:46px}.viaje li{max-width:380px;margin:auto}.viaje li+li::before{left:50%;top:-34px;transform:translateX(-50%) rotate(135deg)}.hace{grid-template-columns:1fr 1fr}.hace .entera{grid-template-columns:1fr;gap:12px}.tv{grid-template-columns:1fr;gap:18px}.control{grid-template-columns:auto 1fr;border-radius:28px;align-items:center;padding:18px}.dos{grid-template-columns:1fr}nav a:not([href="#instalar"],[href="documentacion.html"]){display:none}nav{gap:14px;flex-wrap:nowrap;font-size:16px}header{gap:10px}.marca{white-space:nowrap;font-size:18px}section{padding-top:58px}.marco{padding:7px 7px 20px;border-radius:12px}.marco::after{bottom:7px}}
-@media(max-width:560px){.hace{grid-template-columns:1fr}.hace .ancha{grid-column:auto}.pestanas{display:flex}.pestanas label{flex:1;text-align:center;padding:11px 6px}#lr,#lf{grid-template-columns:1fr 1fr;gap:10px}#lr .pieza{font-size:16px}}
+@media(max-width:860px){.guiado .pasos{grid-template-columns:1fr}.viaje{grid-template-columns:1fr;gap:46px}.viaje li{max-width:380px;margin:auto}.viaje li+li::before{left:50%;top:-34px;transform:translateX(-50%) rotate(135deg)}.tv{grid-template-columns:1fr;gap:18px}.control{grid-template-columns:auto 1fr;border-radius:28px;align-items:center;padding:18px}.dos{grid-template-columns:1fr}nav a:not([href="#instalar"],[href="documentacion.html"]){display:none}nav{gap:14px;flex-wrap:nowrap;font-size:16px}header{gap:10px}.marca{white-space:nowrap;font-size:18px}section{padding-top:58px}.marco{padding:7px 7px 20px;border-radius:12px}.marco::after{bottom:7px}}
+@media(max-width:560px){.pestanas{display:flex}.pestanas label{flex:1;text-align:center;padding:11px 6px}#lr,#lf{grid-template-columns:1fr 1fr;gap:10px}#lr .pieza{font-size:16px}}
 @media(max-width:430px){.cruz{grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px)}.pasos li{padding:76px 20px 10px}.pasos li::before{left:20px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -156,7 +150,7 @@ section{scroll-margin-top:0}
 <div class="ancho">
 <header>
   <a class="marca" href="#">TCL Launcher <span class="beta">Beta</span></a>
-  <nav aria-label="Secciones"><a href="#compatible">¿Sirve en mi TV?</a><a href="#instalar">Instalar</a><a href="#hace">Qué hace</a><a href="#tomas">Capturas</a><a href="documentacion.html">Documentación</a><a href="https://github.com/CodeBreakCyber/tcl-launcher">Código</a></nav>
+  <nav aria-label="Secciones"><a href="#compatible">¿Sirve en mi TV?</a><a href="#instalar">Instalar</a><a href="#tomas">Capturas</a><a href="#dudas">Dudas</a><a href="documentacion.html">Documentación</a><a href="https://github.com/CodeBreakCyber/tcl-launcher">Código</a></nav>
 </header>
 <main>
 <section class="entrada">
@@ -198,46 +192,47 @@ section{scroll-margin-top:0}
 
 <section id="instalar">
   <h2>Descargar e instalar</h2>
-  <p class="sub">TV encendida y computadora en el mismo Wi-Fi. Si tu TV no sirve, te avisa y no cambia nada.</p>
+  <p class="sub">Se hace desde una computadora, no desde la TV. Son seis pasos y no hay que saber programar.</p>
+  <div class="caja antes"><h3>Antes de empezar</h3><ul class="si-no"><li>La TV está encendida.</li><li>La computadora y la TV usan el mismo Wi-Fi.</li><li>La TV ya tiene <a href="#root">root</a>. Sin eso el instalador no puede entrar.</li></ul></div>
   <div class="guiado">
     <input type="radio" name="so" id="so-windows" checked><input type="radio" name="so" id="so-mac"><input type="radio" name="so" id="so-linux">
     <div class="pestanas"><label for="so-windows">Windows</label><label for="so-mac">Mac</label><label for="so-linux">Linux</label></div>
     <ol class="pasos p-windows">
-      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v28M21 28l11 11 11-11M12 46v6a4 4 0 0 0 4 4h32a4 4 0 0 0 4-4v-6"/></svg><h3>Descarga y descomprime</h3><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-windows.zip">Descargar</a></li>
-      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="12" width="48" height="32" rx="5"/><path d="M24 54h16M27 21l12 7-12 7z"/></svg><h3>Doble clic en <code>INSTALAR.bat</code></h3><p class="sub">Si sale un aviso: «Más información» y «Ejecutar de todas formas».</p></li>
-      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v20M45 17a20 20 0 1 1-26 0"/></svg><h3>Apaga y enciende la TV</h3><p class="sub">Espera 10 segundos entre una cosa y otra.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v28M21 28l11 11 11-11M12 46v6a4 4 0 0 0 4 4h32a4 4 0 0 0 4-4v-6"/></svg><h3>Descarga</h3><p class="sub">El archivo para Windows. Es gratis y no pide cuenta.</p><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-windows.zip">Descargar para Windows</a></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 50V16a4 4 0 0 1 4-4h14l6 8h20a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4z"/></svg><h3>Descomprime</h3><p class="sub">Clic derecho en el archivo y «Extraer todo». No lo abras desde dentro del .zip: no funciona.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="12" width="48" height="32" rx="5"/><path d="M24 54h16M27 21l12 7-12 7z"/></svg><h3>Doble clic en <code>INSTALAR.bat</code></h3><p class="sub">Si Windows avisa, toca «Más información» y «Ejecutar de todas formas». Busca la TV solo.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14h44v30H30L18 54V44h-8zM21 25h22M21 34h14"/></svg><h3>Contesta lo que pregunta</h3><p class="sub">Tu ciudad, para el clima, y la dirección de tu TV Box. Si no tienes caja, pulsa Enter. Al final escribe <code>s</code> para instalar.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="22"/><path d="M22 33l7 7 14-15"/></svg><h3>Espera a que diga «Instalado»</h3><p class="sub">No apagues la TV mientras copia. Si algo no coincide, te lo dice y no cambia nada.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v20M45 17a20 20 0 1 1-26 0"/></svg><h3>Apaga y enciende la TV</h3><p class="sub">Apágala con el control, espera 10 segundos y enciéndela. Ya sale el menú nuevo.</p></li>
     </ol>
     <ol class="pasos p-mac">
-      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v28M21 28l11 11 11-11M12 46v6a4 4 0 0 0 4 4h32a4 4 0 0 0 4-4v-6"/></svg><h3>Descarga y descomprime</h3><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-mac.zip">Descargar</a></li>
-      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="12" width="48" height="32" rx="5"/><path d="M24 54h16M27 21l12 7-12 7z"/></svg><h3>Clic derecho en <code>INSTALAR.command</code> y Abrir</h3><p class="sub">Si falta Python, el Mac ofrece instalarlo.</p></li>
-      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v20M45 17a20 20 0 1 1-26 0"/></svg><h3>Apaga y enciende la TV</h3><p class="sub">Espera 10 segundos entre una cosa y otra.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v28M21 28l11 11 11-11M12 46v6a4 4 0 0 0 4 4h32a4 4 0 0 0 4-4v-6"/></svg><h3>Descarga</h3><p class="sub">El archivo para Mac. Es gratis y no pide cuenta.</p><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-mac.zip">Descargar para Mac</a></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 50V16a4 4 0 0 1 4-4h14l6 8h20a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4z"/></svg><h3>Descomprime</h3><p class="sub">Doble clic en el archivo. Aparece la carpeta <code>tcl-launcher</code>.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="12" width="48" height="32" rx="5"/><path d="M24 54h16M27 21l12 7-12 7z"/></svg><h3>Clic derecho en <code>INSTALAR.command</code> y «Abrir»</h3><p class="sub">Si no te deja, permítelo en Ajustes del Sistema → Privacidad y seguridad. Si falta Python, el Mac ofrece instalarlo.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14h44v30H30L18 54V44h-8zM21 25h22M21 34h14"/></svg><h3>Contesta lo que pregunta</h3><p class="sub">Tu ciudad, para el clima, y la dirección de tu TV Box. Si no tienes caja, pulsa Enter. Al final escribe <code>s</code> para instalar.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="22"/><path d="M22 33l7 7 14-15"/></svg><h3>Espera a que diga «Instalado»</h3><p class="sub">No apagues la TV mientras copia. Si algo no coincide, te lo dice y no cambia nada.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v20M45 17a20 20 0 1 1-26 0"/></svg><h3>Apaga y enciende la TV</h3><p class="sub">Apágala con el control, espera 10 segundos y enciéndela. Ya sale el menú nuevo.</p></li>
     </ol>
     <ol class="pasos p-linux">
-      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v28M21 28l11 11 11-11M12 46v6a4 4 0 0 0 4 4h32a4 4 0 0 0 4-4v-6"/></svg><h3>Descarga y descomprime</h3><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-linux.tar.gz">Descargar</a></li>
-      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="12" width="48" height="32" rx="5"/><path d="M24 54h16M27 21l12 7-12 7z"/></svg><h3><code>./INSTALAR.sh</code> en una terminal</h3><p class="sub">Usa Python 3.</p></li>
-      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v20M45 17a20 20 0 1 1-26 0"/></svg><h3>Apaga y enciende la TV</h3><p class="sub">Espera 10 segundos entre una cosa y otra.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v28M21 28l11 11 11-11M12 46v6a4 4 0 0 0 4 4h32a4 4 0 0 0 4-4v-6"/></svg><h3>Descarga</h3><p class="sub">El archivo para Linux. Es gratis y no pide cuenta.</p><a class="b si" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-linux.tar.gz">Descargar para Linux</a></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 50V16a4 4 0 0 1 4-4h14l6 8h20a4 4 0 0 1 4 4v26a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4z"/></svg><h3>Descomprime</h3><p class="sub">Con clic derecho y «Extraer aquí», o en una terminal: <code>tar xf tcl-launcher-linux.tar.gz</code></p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="12" width="48" height="32" rx="5"/><path d="M24 54h16M27 21l12 7-12 7z"/></svg><h3>Abre <code>./INSTALAR.sh</code></h3><p class="sub">En una terminal, dentro de la carpeta <code>tcl-launcher</code>. Usa Python 3 y busca la TV solo.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14h44v30H30L18 54V44h-8zM21 25h22M21 34h14"/></svg><h3>Contesta lo que pregunta</h3><p class="sub">Tu ciudad, para el clima, y la dirección de tu TV Box. Si no tienes caja, pulsa Enter. Al final escribe <code>s</code> para instalar.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="32" r="22"/><path d="M22 33l7 7 14-15"/></svg><h3>Espera a que diga «Instalado»</h3><p class="sub">No apagues la TV mientras copia. Si algo no coincide, te lo dice y no cambia nada.</p></li>
+      <li><svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" fill="none" stroke="var(--ac)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v20M45 17a20 20 0 1 1-26 0"/></svg><h3>Apaga y enciende la TV</h3><p class="sub">Apágala con el control, espera 10 segundos y enciéndela. Ya sale el menú nuevo.</p></li>
     </ol>
-    
   </div>
-  <p class="nota volver"><strong>Para volver al menú original</strong>, abre <code>QUITAR</code> en la misma carpeta. Al instalar aceptas los <a href="terminos.html">términos</a>.</p>
-</section>
-
-<section id="hace">
-  <h2>Qué hace</h2>
-  <div class="hace">
-    <article class="caja ancha"><img src="tomas/panel.jpg" width="1280" height="720" loading="lazy" alt="Panel rápido abierto encima de un video"><div><h3>Panel rápido</h3><p>Con la tecla Menú cambias volumen, formato y brillo sin salir de lo que estás viendo.</p></div></article>
-    <article class="caja"><img src="tomas/fuentes.jpg" width="1280" height="720" loading="lazy" alt="Lista de fuentes con HDMI, USB, antena y cable"><div><h3>HDMI, antena y cable</h3><p>Todas las entradas en una sola lista.</p></div></article>
-    <article class="caja lisa"><h3>Sigue sin internet</h3><p>La hora sale del reloj de la TV y el clima usa el pronóstico guardado de 7 días.</p></article>
-    <article class="caja lisa"><h3>Fotos desde USB</h3><p>Abre JPG, PNG y BMP y las endereza solas. Video y música todavía están en prueba.</p></article>
-    <article class="caja lisa"><h3>Tus tarjetas</h3><p>Ordénalas, quita las que no usas y agrega otras desde Ajustes.</p></article>
-    <article class="caja entera"><div><h3>Con una TV Box Android en HDMI 2 <span class="opc">opcional</span></h3><p>YouTube y el navegador se abren en la caja, y Atrás te regresa al menú. El control de la TV también mueve la caja.</p></div><p class="sub">Necesita SmartTube y la depuración por red activada. Netflix abre solo si tu caja es compatible.</p></article>
+  <div class="dos">
+    <div class="caja"><h3>Actualizar</h3><p class="sub">Descarga la versión nueva y repite los pasos. Conserva tus tarjetas, tu fondo y tu reloj.</p></div>
+    <div class="caja"><h3>Volver al menú original</h3><p class="sub">En la misma carpeta abre <code>QUITAR</code>, igual que abriste el instalador. Después apaga y enciende la TV.</p></div>
   </div>
+  <p class="nota volver">Al instalar aceptas los <a href="terminos.html">términos</a>.</p>
 </section>
 
 <section id="tomas">
   <h2>Cada apartado por dentro</h2>
   <p class="sub">Capturas a tamaño de TV, dibujadas por el mismo programa que corre en ella, con datos de ejemplo. Toca una para verla completa.</p>
-  <div class="reja tomas"><a href="tomas/inicio.jpg"><img src="tomas/inicio.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Inicio"><strong>Inicio</strong><span>Hora, clima y tus tarjetas</span></a><a href="tomas/ajustes.jpg"><img src="tomas/ajustes.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Ajustes"><strong>Ajustes</strong><span>Todo en un solo lugar</span></a><a href="tomas/imagen.jpg"><img src="tomas/imagen.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Imagen"><strong>Imagen</strong><span>Modo, luz, brillo y color</span></a><a href="tomas/aspecto.jpg"><img src="tomas/aspecto.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Aspecto"><strong>Aspecto</strong><span>Fondo, color y tarjetas</span></a><a href="tomas/reloj.jpg"><img src="tomas/reloj.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Reloj"><strong>Reloj</strong><span>Con muestra en vivo</span></a><a href="tomas/organizar.jpg"><img src="tomas/organizar.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Apps"><strong>Apps</strong><span>Ordena, agrega o quita</span></a><a href="tomas/red.jpg"><img src="tomas/red.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Red"><strong>Red</strong><span>Conexión y redes cercanas</span></a><a href="tomas/sistema.jpg"><img src="tomas/sistema.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Sistema"><strong>Sistema</strong><span>Memoria y espacio</span></a><a href="tomas/reposo.jpg"><img src="tomas/reposo.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Reposo"><strong>Reposo</strong><span>Reloj sobre tu fondo</span></a></div>
+  <div class="reja tomas"><a href="tomas/inicio.jpg"><img src="tomas/inicio.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Inicio"><strong>Inicio</strong><span>Hora, clima y tus tarjetas</span></a><a href="tomas/ajustes.jpg"><img src="tomas/ajustes.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Ajustes"><strong>Ajustes</strong><span>Todo en un solo lugar</span></a><a href="tomas/imagen.jpg"><img src="tomas/imagen.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Imagen"><strong>Imagen</strong><span>Modo, brillo, contraste y color</span></a><a href="tomas/aspecto.jpg"><img src="tomas/aspecto.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Aspecto"><strong>Aspecto</strong><span>Fondo, color y tarjetas</span></a><a href="tomas/reloj.jpg"><img src="tomas/reloj.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Reloj"><strong>Reloj</strong><span>Con muestra en vivo</span></a><a href="tomas/organizar.jpg"><img src="tomas/organizar.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Apps"><strong>Apps</strong><span>Ordena, agrega o quita</span></a><a href="tomas/red.jpg"><img src="tomas/red.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Red"><strong>Red</strong><span>Conexión y redes cercanas</span></a><a href="tomas/sistema.jpg"><img src="tomas/sistema.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Sistema"><strong>Sistema</strong><span>Memoria y espacio</span></a><a href="tomas/reposo.jpg"><img src="tomas/reposo.jpg" width="1280" height="720" loading="lazy" alt="Pantalla Reposo"><strong>Reposo</strong><span>Reloj sobre tu fondo</span></a></div>
 </section>
 
 <section id="relojes">
@@ -254,9 +249,20 @@ section{scroll-margin-top:0}
 
 <section id="dudas">
   <h2>Dudas</h2>
-  <details><summary>¿Necesito una TV Box?</summary><p>No. Canales, HDMI, fotos, clima y ajustes funcionan solo con la TV. La caja sirve para YouTube y el navegador.</p></details>
-  <details><summary>¿Puedo volver al menú original?</summary><p>Sí. En la misma carpeta, abre <code>QUITAR</code> igual que abriste el instalador. Devuelve los archivos originales, de los que guarda copia antes de cambiar nada.</p></details>
+  <details><summary>¿Sirve en mi TCL con Google TV, Android o Roku?</summary><p>No. Esas TV usan otro sistema. Es solo para TV TCL con Linux y el menú propio de TCL. <a href="#compatible">Compruébalo con tres preguntas</a>.</p></details>
+  <details><summary>¿Cómo sé qué modelo tengo?</summary><p>Míralo en la etiqueta de atrás de la TV. Está probado en la L32S4600. En otro modelo, el instalador revisa si tiene el mismo programa de fábrica y, si no, no cambia nada.</p></details>
+  <details><summary>¿Me dan el root aquí?</summary><p>No. Es un trabajo aparte que cambia según la versión de la TV y, mal hecho, puede dejarla sin funcionar. Por eso no se incluye ni se explica.</p></details>
+  <details><summary>El instalador no encuentra mi TV, ¿qué hago?</summary><p>Revisa que esté encendida desde hace un minuto y en el mismo Wi-Fi que la computadora, no en una red de invitados. Apaga la VPN si usas una. Si aun así no aparece, lo más probable es que la TV no tenga root.</p></details>
   <details><summary>¿Puede dañar mi TV?</summary><p>No toca el firmware y, si tres encendidos seguidos salen mal, la TV vuelve sola al menú original. Aun así, modificar una TV siempre tiene un riesgo y va por tu cuenta: no hay garantía.</p></details>
+  <details><summary>¿Puedo volver al menú original?</summary><p>Sí. En la misma carpeta, abre <code>QUITAR</code> igual que abriste el instalador. Devuelve los archivos originales, de los que guarda copia antes de cambiar nada. Y si solo quieres verlo un momento, está en Ajustes → Menú de la TV.</p></details>
+  <details><summary>¿Pierdo mis canales?</summary><p>No. La lista de canales es del programa de fábrica, que sigue en la TV. Para buscar canales nuevos, entra en Ajustes → Menú de la TV.</p></details>
+  <details><summary>¿Funciona sin internet?</summary><p>Sí. La hora sale del reloj de la TV y el clima usa el pronóstico guardado de 7 días. Si la desenchufas, necesita internet una vez para volver a saber la hora.</p></details>
+  <details><summary>¿Necesito una TV Box?</summary><p>No. Canales, HDMI, fotos, clima y ajustes funcionan solo con la TV. La caja, una aparte con Android conectada en HDMI 2, sirve para YouTube y el navegador, y se mueve con el control de la TV.</p></details>
+  <details><summary>¿Puedo ver YouTube o Netflix?</summary><p>YouTube sí, con una TV Box que tenga SmartTube. Netflix solo abre si tu caja es compatible. Este menú no trae películas ni cuentas.</p></details>
+  <details><summary>Subo el brillo y el menú se ve igual, ¿por qué?</summary><p>El brillo cambia la imagen de HDMI y de los canales, no los dibujos del menú. Ábrelo mientras ves algo, con la tecla Menú, y notarás el cambio. Al moverlo, la TV pasa al modo de imagen Usuario.</p></details>
+  <details><summary>¿Qué puedo abrir desde una memoria USB?</summary><p>Fotos JPG, PNG y BMP. El video y la música están en prueba y pueden fallar.</p></details>
+  <details><summary>¿Cuesta algo o guarda mis datos?</summary><p>Es gratis, sin anuncios ni cuentas. Internet solo se usa para la hora y el clima de la ciudad que elijas. <a href="terminos.html">Términos y privacidad</a>.</p></details>
+  <details><summary>¿Se actualiza solo?</summary><p>No. Cuando salga una versión nueva, descárgala y vuelve a abrir el instalador. Tus ajustes se conservan.</p></details>
   <p class="nota volver">¿Otra duda? <a href="https://github.com/CodeBreakCyber/tcl-launcher/issues">Pregunta en GitHub</a>. Es público: no pongas claves ni datos de tu red.</p>
 </section>
 </main>
