@@ -219,9 +219,9 @@ impl Reproductor {
             printf(c"toca: no se pudo preparar\n".as_ptr());
             acaba(ERROR)
         }
-        // con candado, o video seguido sin lista: la descarga es nuestra y el reproductor solo recibe el video
+        // la descarga es nuestra, que elige la mejor calidad, y el reproductor solo recibe el video
         let u = CStr::from_ptr(uri).to_bytes();
-        if u.starts_with(b"https://") || u.starts_with(b"http://") && !u.windows(5).any(|x| x == b".m3u8") {
+        if u.starts_with(b"https://") || u.starts_with(b"http://") {
             DIRECTO.store(uri, Relaxed);
             let une: extern "C" fn(Cosa, *const c_char, Cosa, Cosa, Cosa, c_int) -> c_ulong =
                 transmute(busca(objetos, c"g_signal_connect_data"));

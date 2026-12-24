@@ -20,7 +20,9 @@ fn dato<'a>(l: &'a str, k: &str) -> Option<&'a str> {
     }
     None
 }
-/// La mejor calidad hasta 720 líneas; si no dice el tamaño, la de menor peso.
+/// Lo más pesado que se pide, en kilobits por segundo.
+const TOPE: i64 = 6500;
+/// La mejor calidad para esta TV.
 fn elige(t: &str) -> Option<&str> {
     let (mut mejor, mut nota) = (None, i64::MIN);
     let mut l = t.lines();
@@ -31,12 +33,14 @@ fn elige(t: &str) -> Option<&str> {
         let u = l.by_ref().find(|y| !y.trim().is_empty() && !y.starts_with('#'))?;
         let peso: i64 = dato(x, "BANDWIDTH").and_then(|b| b.parse().ok()).unwrap_or(0) / 1000;
         let alto: i64 = dato(x, "RESOLUTION").and_then(|r| r.split_once('x')?.1.parse().ok()).unwrap_or(0);
-        let n = if alto == 0 {
-            -peso
-        } else if alto <= 720 {
-            alto * 100_000 + peso
-        } else {
-            -alto * 100_000 - peso
+        // el panel es de 720 líneas: eso es lo mejor; 1080 sirve si no pesa demasiado, y antes que 576.
+        // sin tamaño, el peso dice la calidad; lo que solo trae sonido queda el último
+        let n = match alto {
+            _ if peso > TOPE => -peso,
+            0 if dato(x, "CODECS").map_or(false, |c| c.starts_with("mp4a") && !c.contains(',')) => 0,
+            0 => 10_000_000 + peso,
+            721.. => 70_000_000 - alto * 1000 + peso,
+            _ => alto * 100_000 + peso,
         };
         if n > nota {
             (mejor, nota) = (Some(u.trim()), n)
@@ -209,6 +213,11 @@ mod pruebas {
     fn calidad() {
         let t = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=9,RESOLUTION=1920x1080,CODECS=\"a,b\"\na\n#EXT-X-STREAM-INF:CODECS=\"a,b\",RESOLUTION=1280x720\nb\n#EXT-X-STREAM-INF:RESOLUTION=640x360\nc\n";
         assert_eq!(elige(t), Some("b"));
+        // Pluto TV no dice el tamaño: antes se cogía la peor
+        let t = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1042180,CODECS=\"avc1.64001F,mp4a.40.2\"\na\n#EXT-X-STREAM-INF:BANDWIDTH=3321280\nb\n#EXT-X-STREAM-INF:BANDWIDTH=9000000\nc\n#EXT-X-STREAM-INF:BANDWIDTH=2294080\nd\n";
+        assert_eq!(elige(t), Some("b"));
+        let t = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080\na\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=854x480\nb\n";
+        assert_eq!(elige(t), Some("a"));
     }
     /// Con red: `CANALES=lista.txt cargo test --release -- --ignored --nocapture`
     #[test]
