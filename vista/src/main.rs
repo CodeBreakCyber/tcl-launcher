@@ -16,12 +16,12 @@ use ui::*;
 /// Menú con el estilo de tarjetas, para las tomas que cuentan teclas.
 fn clasico() -> Ui {
     let mut u = Ui::new();
-    u.est = [0, 0, 0, 0, 0, 0, 0, 2];
+    u.est = [0, 0, 0, 0, 0, 0, 0, 2, 0, 0];
     u
 }
 /// Un estilo con su nivel de vidrio.
-fn con(e: [usize; 7], v: usize) -> [usize; 8] {
-    core::array::from_fn(|i| if i < 7 { e[i] } else { v })
+fn con(e: [usize; 7], v: usize, b: usize) -> [usize; 10] {
+    core::array::from_fn(|i| if i < 7 { e[i] } else { [v, b, v % 2][i - 7] })
 }
 /// Pinta hasta que lo elegido llega a su sitio. Por el camino, cada cuadro es igual que pintarlo entero.
 fn anda(u: &mut Ui, l: &mut gfx::Lienzo, f: &[u16], d: &Vivo, m: Option<&mut gfx::Lienzo>) {
@@ -42,6 +42,8 @@ fn anda(u: &mut Ui, l: &mut gfx::Lienzo, f: &[u16], d: &Vivo, m: Option<&mut gfx
     u.pintar(l, f, d);
 }
 fn main() {
+    let t0 = std::time::Instant::now();
+    let paso = |n: &str| println!("{n}: {:.1} s", t0.elapsed().as_secs_f32());
     let fo = |i: usize| -> Vec<u16> {
         std::fs::read(format!("../launcher/assets/fondos/{i}.565"))
             .unwrap()
@@ -475,22 +477,35 @@ fn main() {
             }
         }
     }
+    paso("pantallas y canales");
     let foto0 = fo(0);
     let f = &foto0;
     let mut u = clasico();
     // estilo, iconos, tamaño, hora, clima, barra, Wi-Fi: cada estilo con sus posiciones
     let estilos: Vec<[usize; 7]> = vec![
         [0; 7],
+        [0; 7],
+        [0, 1, 1, 1, 3, 1, 1],
         [0, 1, 1, 1, 3, 1, 1],
         [0, 2, 1, 2, 0, 1, 0],
+        [0, 2, 1, 2, 0, 1, 0],
+        [1, 0, 1, 1, 0, 0, 0],
         [1, 0, 1, 1, 0, 0, 0],
         [1, 2, 0, 0, 2, 0, 2],
+        [1, 2, 0, 0, 2, 0, 2],
+        [1, 1, 2, 2, 1, 0, 1],
         [1, 1, 2, 2, 1, 0, 1],
         [2, 0, 1, 0, 3, 2, 0],
+        [2, 0, 1, 0, 3, 2, 0],
+        [2, 1, 2, 1, 1, 0, 1],
         [2, 1, 2, 1, 1, 0, 1],
         [2, 2, 0, 2, 4, 1, 2],
+        [2, 2, 0, 2, 4, 1, 2],
+        [3, 0, 1, 2, 0, 1, 0],
         [3, 0, 1, 2, 0, 1, 0],
         [3, 1, 0, 0, 1, 0, 1],
+        [3, 1, 0, 0, 1, 0, 1],
+        [3, 2, 2, 2, 2, 2, 0],
         [3, 2, 2, 2, 2, 2, 0],
     ];
     let extras = ui::extras(&std::fs::read_to_string("../vista/apps.txt").unwrap_or_default());
@@ -499,7 +514,7 @@ fn main() {
         hilos.spawn(move || {
         let f = foto;
         let mut u = clasico();
-        u.est = con(*est, nv % 4);
+        u.est = con(*est, nv / 2 % 4, nv % 2);
         u.nfondos = 8;
         // con apps de la TV Box, para que haya más de las que caben
         u.pon_extras(extras.clone());
@@ -567,7 +582,7 @@ fn main() {
             for disf in 0..12 {
                 let mut e = Vivo { v: d.v, wifi: 80, red: "Mi casa".into(), hora: Some((9, 37)), fecha: "jueves 24 de diciembre".into(), ..Default::default() };
                 let mut u = clasico();
-                u.est = con(*est, nv % 4);
+                u.est = con(*est, nv / 2 % 4, nv % 2);
                 u.nfondos = 8;
                 u.p = p;
                 u.reloj = [disf, (disf + j) % 2, 0, j % 2];
@@ -593,6 +608,51 @@ fn main() {
         }
         });
     });
+    paso("estilos");
+    // tomar una app, moverla, soltarla y quitarla, en cada estilo y en la lista
+    for (n, est, al, v0) in [("t6", [1, 0, 1, 1, 0, 0, 0], false, 1), ("t7", [2, 0, 1, 0, 3, 2, 0], false, 0), ("t8", [0, 0, 1, 0, 0, 0, 0], false, 0), ("t9", [3, 0, 1, 2, 0, 1, 0], true, 0)] {
+        let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
+        let mut u = clasico();
+        u.nfondos = 17;
+        u.por_uso = true;
+        u.est = con(est, 2, v0);
+        u.est[9] = 0;
+        u.apps = vec![0, 7, 6, 3, 2, 5, 4];
+        u.pintar(&mut l, f, &d);
+        let mas = if al {
+            u.p = P::Apps;
+            u.f = 1;
+            u.todo();
+            Abajo
+        } else {
+            Der
+        };
+        u.tecla(if al { Ok } else { Largo }, &d);
+        assert!(u.toma && !u.por_uso && u.ed == 0);
+        for _ in 0..2 {
+            u.tecla(mas, &d);
+            anda(&mut u, &mut l, f, &d, Some(&mut m));
+        }
+        assert_eq!((&u.apps[..], u.f), (&[7, 6, 0, 3, 2, 5, 4][..], 2 + al as usize));
+        let mut o = std::fs::File::create(format!("{n}.ppm")).unwrap();
+        o.write_all(b"P6 1280 720 255\n").unwrap();
+        o.write_all(&l.b.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect::<Vec<_>>()).unwrap();
+        u.cambio = false;
+        u.tecla(Ok, &d);
+        assert!(!u.toma && u.cambio);
+        let mut w = clasico();
+        w.nfondos = 17;
+        w.cargar(&u.conf());
+        assert_eq!(w.apps, u.apps);
+        // Menú la quita; elegirla en la lista la vuelve a poner, al final
+        u.tecla(if al { Ok } else { Largo }, &d);
+        u.tecla(Menu, &d);
+        assert_eq!((&u.apps[..], u.toma), (&[7, 6, 3, 2, 5, 4][..], false));
+        u.agarra(0);
+        assert_eq!((u.apps.last(), u.toma), (Some(&0), true));
+        u.tecla(Inicio, &d);
+        assert!(!u.toma && u.p == P::Inicio)
+    }
     // tomas de los estilos
     for (n, est, bg, ac, p, f0) in [
         ("s1a", [1usize, 0, 1, 1, 0, 0, 0], 5usize, 0usize, P::Inicio, 2usize),
@@ -620,6 +680,13 @@ fn main() {
         ("i3c", [3, 0, 1, 2, 0, 1, 0], 3, 0, P::Reloj, 0),
         ("i3d", [3, 0, 1, 2, 0, 1, 0], 3, 0, P::Red, 1),
         ("i0a", [0, 0, 1, 0, 0, 0, 0], 3, 0, P::Aspecto, 1),
+        ("t1", [1, 0, 1, 1, 0, 0, 0], 5, 0, P::Inicio, 2),
+        ("t2", [1, 2, 1, 1, 0, 0, 0], 3, 2, P::Inicio, 5),
+        ("t3", [2, 0, 1, 0, 3, 2, 0], 6, 1, P::Inicio, 3),
+        ("t4", [3, 1, 1, 2, 0, 1, 0], 0, 0, P::Inicio, 4),
+        ("t5", [3, 0, 1, 2, 0, 1, 0], 3, 1, P::Apps, 3),
+        ("v4", [1, 1, 0, 0, 0, 0, 0], 5, 0, P::Inicio, 2),
+        ("v5", [2, 1, 1, 0, 3, 2, 0], 0, 0, P::Inicio, 2),
         ("v1", [1, 0, 1, 1, 0, 0, 0], 5, 0, P::Aspecto, 2),
         ("v2", [3, 0, 1, 2, 0, 1, 0], 0, 0, P::Inicio, 4),
         ("v3", [3, 0, 1, 2, 0, 1, 0], 0, 0, P::Inicio, 4),
@@ -631,8 +698,8 @@ fn main() {
         u.nfondos = 17;
         u.pon_extras(extras.clone());
         u.apps = vec![0, 7, 8, 3, 9, 5, 4, 1];
-        let v = [2, 0, 1, 3][n.strip_prefix('v').and_then(|x| x.parse().ok()).unwrap_or(0)];
-        (u.est, u.fondo, u.acento, u.p, u.f) = (con(est, v), bg, ac, p, f0);
+        let v = [2, 0, 1, 3, 0, 0][n.strip_prefix('v').and_then(|x| x.parse().ok()).unwrap_or(0)];
+        (u.est, u.fondo, u.acento, u.p, u.f) = (con(est, v, n.starts_with('t') as usize), bg, ac, p, f0);
         if n == "m1" {
             for k in [Izq; 14].iter().chain(&[Arriba, Arriba, Ok, Der, Der, Der, Ok, Ok]) {
                 u.tecla(*k, &d);
@@ -649,11 +716,12 @@ fn main() {
         o.write_all(b"P6 1280 720 255\n").unwrap();
         o.write_all(&l.b.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect::<Vec<_>>()).unwrap();
     }
+    paso("tomas");
     // segundos por trozos: igual que repintar todo
-    {
+    std::thread::scope(|hilos| for parte in 0..8usize {
         let mut e = Vivo { v: d.v, hora: Some((14, 8)), fecha: "jueves 24 de diciembre".into(), ..Default::default() };
-        for (p, k, hh) in
-            (0..96usize).flat_map(|k| [(P::Reloj, k, (9, 37)), (P::Reposo, k, (23, 46)), (P::Inicio, k, (20, 48))])
+        hilos.spawn(move || for (p, k, hh) in
+            (0..96usize).filter(move |k| k % 8 == parte).flat_map(|k| [(P::Reloj, k, (9, 37)), (P::Reposo, k, (23, 46)), (P::Inicio, k, (20, 48))])
         {
             e.hora = Some(hh);
             e.clima = Some(Clima { icono: ic::NUBE, ahora: 17, ciudad: "Tu ciudad".into(), dias: vec![] });
@@ -685,8 +753,8 @@ fn main() {
                 w.pintar(&mut m, &f, &e);
                 assert!(l.b == m.b, "segundos {s}");
             }
-        }
-    }
+        });
+    });
     // hora, clima y Wi-Fi por trozos: igual que repintar todo, en cada pantalla
     {
         let mut e = Vivo { v: d.v, wifi: 80, red: "Mi casa".into(), ..Default::default() };
@@ -736,5 +804,6 @@ fn main() {
     w.cargar(&c);
     assert!(w.conf() == c);
     w.cargar("v1 99 99 7\napps 9 9 x 2 2\nusos z");
+    paso("trozos");
     println!("azar y guardado: bien");
 }

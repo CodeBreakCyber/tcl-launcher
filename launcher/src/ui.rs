@@ -17,7 +17,6 @@ pub enum P {
     Reposo,
     Red,
     Apps,
-    Editar,
     Usb,
     Foto,
     Toca,
@@ -274,9 +273,6 @@ enum Ac {
     Vuelve,
     Edita(usize),
     Criterio,
-    Antes,
-    Despues,
-    Pone,
     Busca,
     Abre(usize),
     AFuentes,
@@ -305,7 +301,7 @@ pub struct Ui {
     pub apps: Vec<usize>,
     pub usos: Vec<u32>,
     /// Estilo, iconos, tamaño y sitio de cada cosa; ver `estilo`.
-    pub est: [usize; 8],
+    pub est: [usize; 10],
     /// Lo que se movió a mano en cada estilo: hora, clima y apps.
     pub mov: [[(i32, i32); 3]; 4],
     pub paso: Option<Paso>,
@@ -315,7 +311,9 @@ pub struct Ui {
     de_quien: u64,
     pub extra: Vec<Extra>,
     pub por_uso: bool,
-    ed: usize,
+    /// La app que se está moviendo.
+    pub ed: usize,
+    pub toma: bool,
     /// Lista de canales abierta encima del canal, y por dónde va.
     pub lado: bool,
     pub lf: usize,
@@ -570,7 +568,7 @@ impl Ui {
             sucio: alloc::vec![TODO],
             apps: alloc::vec![0, 7, 6, 3, 2, 5, 4],
             usos: alloc::vec![0; NA],
-            est: [1, 0, 1, 1, 0, 0, 0, 2],
+            est: [1, 0, 1, 1, 0, 0, 0, 2, 1, 0],
             mov: [[(0, 0); 3]; 4],
             paso: None,
             capa: ((0, 0, 0, 0), Vec::new()),
@@ -579,6 +577,7 @@ impl Ui {
             extra: Vec::new(),
             por_uso: false,
             ed: 0,
+            toma: false,
             cambio: false,
             abre: None,
             aviso: "",
@@ -595,9 +594,7 @@ impl Ui {
         self.usos = alloc::vec![0; NA + self.extra.len()];
         self.cargar(&c);
         // la que se estuviera mirando pudo cambiar de número
-        if self.p == P::Editar && self.ed >= NA {
-            self.atras()
-        }
+        self.suelta_app();
         self.todo();
         nueva
     }
@@ -674,8 +671,15 @@ impl Ui {
                         self.mov = core::array::from_fn(|e| core::array::from_fn(|q| (v[e * 6 + q * 2], v[e * 6 + q * 2 + 1])))
                     }
                 }
-                "estilo" if n.len() == 8 => {
-                    let t = [ESTILO.len(), 3, 3, 3, 5, 3, 3, 4];
+                "estilo" if n.len() >= 8 => {
+                    let mut n = n;
+                    if n.len() == 8 {
+                        n.push((n[0] == 1) as usize)
+                    }
+                    if n.len() == 9 {
+                        n.push(0)
+                    }
+                    let t = [ESTILO.len(), 3, 3, 3, 5, 3, 3, 4, 2, 2];
                     self.est = core::array::from_fn(|i| if n[i] < t[i] { n[i] } else { 0 })
                 }
                 "uso" => {
@@ -786,7 +790,8 @@ impl Ui {
                 aj(ic::SONIDO, "Graves", V::Graves),
                 aj(ic::SONIDO, "Agudos", V::Agudos)
             ],
-            P::Aspecto => alloc::vec![
+            P::Aspecto => {
+                let mut v = alloc::vec![
                 es(ic::CASA, EST),
                 es(ic::TIENDA, ICO),
                 es(ic::NIEBLA, VID),
@@ -813,7 +818,13 @@ impl Ui {
                     ac: Ac::Tema
                 },
                 ir(ic::RELOJ, "Reloj", DISENO[self.reloj[0]], P::Reloj)
-            ],
+                ];
+                if !self.opciones(FON).is_empty() {
+                    v.insert(3, es(ic::ESPEJO, FON))
+                }
+                v.insert(3, es(ic::OK, RES));
+                v
+            }
             P::Posicion => core::iter::once(ir(ic::ESTRELLA, "Mover a mi gusto", "Con las flechas", P::Mover)).chain([(TAMA, ic::TIENDA), (HOR, ic::RELOJ), (CLI, ic::NUBESOL), (BAR, ic::DER), (WIF, ic::WIFI4)]
                 .iter()
                 .filter(|q| !self.opciones(q.0).is_empty())
@@ -884,10 +895,10 @@ impl Ui {
                     v.push(Fila {
                         i: if i < NA { APPS[i].icono } else { ic::TIENDA },
                         n: self.nombre(i).into(),
-                        d: if !vi.contains(&i) && i >= NA {
-                            "OK para ponerla".into()
+                        d: if self.toma && self.ed == i {
+                            "Menú: quitar".into()
                         } else if !vi.contains(&i) {
-                            "Quitada del inicio".into()
+                            "OK para ponerla".into()
                         } else if u == 0 {
                             "Sin abrir aún".into()
                         } else if u == 1 {
@@ -966,22 +977,6 @@ impl Ui {
                 aj(ic::ESTRELLA, "Sonido", V::ModoSonido),
                 aj(ic::RELOJ, "Apagar en", V::Dormir)
             ],
-            P::Editar => {
-                let e = self.apps.contains(&self.ed);
-                let mut v = Vec::new();
-                let s = |i, n: &str, ac| Fila { i, n: n.into(), d: String::new(), niv: None, ac };
-                if e && !self.por_uso {
-                    v.push(s(ic::VOLVER, "Mover antes", Ac::Antes));
-                    v.push(s(ic::DER, "Mover después", Ac::Despues))
-                }
-                v.push(s(
-                    if e { ic::BORRAR } else { ic::ESTRELLA },
-                    if e { "Quitar del inicio" } else { "Poner en el inicio" },
-                    Ac::Pone,
-                ));
-                v.push(s(ic::OK, "Listo", Ac::Vuelve));
-                v
-            }
             P::Apagar => alloc::vec![
                 Fila { i: ic::VOLVER, n: "Seguir viendo".into(), d: String::new(), niv: None, ac: Ac::Vuelve },
                 Fila { i: ic::ENERGIA, n: "Apagar la TV".into(), d: String::new(), niv: None, ac: Ac::Apaga }
@@ -990,6 +985,7 @@ impl Ui {
         }
     }
     fn ir(&mut self, p: P) {
+        self.suelta_app();
         if p == P::Inicio {
             self.pila.clear();
             self.f = 0
@@ -1128,7 +1124,7 @@ impl Ui {
             self.todo()
         }
     }
-    fn mueve(&mut self, n: usize) {
+    pub fn mueve(&mut self, n: usize) {
         let de = self.donde();
         if self.est[EST] != 0 && self.p == P::Inicio {
             let antes = self.ventana();
@@ -1187,6 +1183,10 @@ impl Ui {
         }
         if k == K::Inicio {
             self.ir(P::Inicio);
+            return Pide::Nada;
+        }
+        if self.toma && matches!(self.p, P::Inicio | P::Apps) {
+            self.tecla_toma(k);
             return Pide::Nada;
         }
         match self.p {
@@ -1389,8 +1389,7 @@ impl Ui {
                 },
                 K::Largo => match app {
                     Some(a) => {
-                        self.ed = a;
-                        self.ir(P::Editar)
+                        self.agarra(a)
                     }
                     None => self.ir(P::Apps),
                 },
@@ -1465,31 +1464,10 @@ impl Ui {
                         self.cambio = true;
                         self.todo()
                     }
-                    Ac::Edita(i) if k != K::Izq => {
-                        self.ed = *i;
-                        self.ir(P::Editar)
+                    Ac::Edita(i) if k == K::Ok => {
+                        self.agarra(*i)
                     }
                     Ac::Busca if k == K::Ok => return Pide::Redes,
-                    Ac::Antes | Ac::Despues if k == K::Ok => {
-                        if let Some(i) = self.apps.iter().position(|x| *x == self.ed) {
-                            let j = if matches!(fs[self.f].ac, Ac::Antes) { i.wrapping_sub(1) } else { i + 1 };
-                            if j < self.apps.len() {
-                                self.apps.swap(i, j);
-                                self.cambio = true
-                            }
-                        }
-                        self.todo()
-                    }
-                    Ac::Pone if k == K::Ok => {
-                        if let Some(i) = self.apps.iter().position(|x| *x == self.ed) {
-                            self.apps.remove(i);
-                        } else {
-                            self.apps.push(self.ed)
-                        }
-                        self.f = 0;
-                        self.cambio = true;
-                        self.todo()
-                    }
                     Ac::Acento => {
                         self.acento = (self.acento as i32 + s).rem_euclid(PAL.len() as i32) as usize;
                         self.cambio = true;
@@ -1555,7 +1533,7 @@ impl Ui {
             self.de_quien = k;
             self.borroso = borroso(foto, self.est[VID])
         }
-        for r in &v {
+        for r in &mut v {
             l.clip = *r;
             // un cuadro del deslizamiento: lo de detrás se pone tal cual y solo se dibuja lo que se mueve
             let z = self.paso.as_ref().filter(|p| p.cuadro == *r && self.aviso.is_empty()).map(|p| p.zona);
@@ -1566,6 +1544,8 @@ impl Ui {
             };
             let an = (z.2 - z.0) as usize;
             if self.capa.0 != z {
+                // el primer cuadro lleva la zona entera
+                *r = z;
                 l.clip = z;
                 self.escena(l, foto, d, true);
                 self.capa.1.clear();
@@ -1607,7 +1587,7 @@ impl Ui {
         if self.abre.is_some() {
             return;
         }
-        if self.p == P::Mover || self.p == P::Inicio && self.mov[self.est[EST]] != [(0, 0); 3] {
+        if self.p == P::Mover || self.toma || self.p == P::Inicio && self.mov[self.est[EST]] != [(0, 0); 3] {
             return self.todo();
         }
         if self.est[EST] != 0 && !matches!(self.p, P::Reposo | P::Foto | P::Toca | P::Panel | P::Nuevo) {
@@ -1681,9 +1661,9 @@ impl Ui {
             let y = PY + i as i32 * PH;
             let s = i == self.f;
             if s {
-                l.redondo(PX, y, PW, PH - 6, 18, ac, true)
+                l.redondo(PX, y, PW, PH - 6, 18, self.llano(), true)
             }
-            let (c, u) = if s { (SOBRE, 0x4a3a26) } else { (t.tinta, t.sub) };
+            let (c, u) = if s { self.encima() } else { (t.tinta, t.sub) };
             l.icono(f.i, 0, PX + 14, y + 6, c);
             l.texto_en(F30, PX + 70, y + 37, 230, &f.n, c);
             let fin = PX + PW - 16;
@@ -1732,14 +1712,14 @@ impl Ui {
                     self.alza(l, (x + 12, ry - 2, wi - 10, AL), 18)
                 } else {
                     l.alfa = if foco || self.lado { 255 } else { 60 };
-                    l.redondo(x + 14, ry, wi - 14, AL - 4, 16, if foco { ac } else if self.lado { raya } else { t.tinta }, true);
+                    l.redondo(x + 14, ry, wi - 14, AL - 4, 16, if foco { self.llano() } else if self.lado { raya } else { t.tinta }, true);
                     l.alfa = 255
                 }
             }
-            let c = if s && foco { SOBRE } else { t.tinta };
+            let c = if s && foco { self.encima().0 } else { t.tinta };
             let cu = if *q > 0 { format!("{q}") } else { "+".into() };
             l.texto_en(F30, x + 30, ry + 34, wi - 110, n, c);
-            l.derecha(F26, x + wi - 16, ry + 33, &cu, if s && foco { SOBRE } else { t.sub });
+            l.derecha(F26, x + wi - 16, ry + 33, &cu, if s && foco { self.encima().1 } else { t.sub });
         }
         let dx = x + wi + 14;
         l.alfa = if self.lado { 255 } else { 50 };
@@ -1771,14 +1751,14 @@ impl Ui {
             let s = i == self.lf && self.col == 1 && !self.riel;
             if s {
                 if self.lado {
-                    l.redondo(dx, ry, wd - 14 + 6, AL - 4, 16, ac, true)
+                    l.redondo(dx, ry, wd - 14 + 6, AL - 4, 16, self.llano(), true)
                 } else {
                     self.alza(l, (dx - 2, ry - 2, wd - 4, AL), 18)
                 }
             }
             let suena = self.lado && i == d.viendo;
             let (n, r) = a.n.split_once('\t').unwrap_or((&a.n, ""));
-            let (c, u) = if s { (SOBRE, SOBRE) } else if suena { (ac, ac) } else { (t.tinta, t.sub) };
+            let (c, u) = if s { self.encima() } else if suena { (ac, ac) } else { (t.tinta, t.sub) };
             l.derecha(F26, dx + 62, ry + 33, &format!("{}", i + 1), u);
             let r = if suena { "Viendo" } else { r };
             let ar = ancho(F26, r).min(230);
@@ -1898,7 +1878,7 @@ impl Ui {
             }
             let (_, _, w, h) = T[0];
             let r = (x - 7, y - 12, w + 14, h + 14);
-            self.alza_app(l, r, 28);
+            self.alza(l, r, 28);
             return self.tarjeta(l, r, self.visibles().get(aqui).copied(), true);
         }
         let (fs, q, de) = (self.filas(d), self.dentro(false), self.desde());
@@ -1913,7 +1893,7 @@ impl Ui {
             for (i, f) in fs.iter().enumerate().skip(de).take(6) {
                 let fy = q.y + (i - de) as i32 * q.paso;
                 if (fy - y).abs() < q.paso {
-                    self.dib_texto(l, &q, fy, f, (SOBRE, 0x4a3a26), i == aqui)
+                    self.dib_texto(l, &q, fy, f, self.encima(), i == aqui)
                 }
             }
         }
@@ -1980,6 +1960,9 @@ impl Ui {
                 if self.p == P::Mover {
                     return self.dib_mover(l, d);
                 }
+                if self.toma {
+                    self.dib_toma(l, d)
+                }
                 return self.dib_nota(l);
             }
             self.dib_nota(l);
@@ -2026,7 +2009,6 @@ impl Ui {
                         "USB"
                     }
                 }
-                P::Editar => self.nombre(self.ed),
                 _ => "¿Apagar la TV?",
             };
             let q = self.dentro(self.p == P::Usb && d.cat == CANALES);
@@ -2035,10 +2017,7 @@ impl Ui {
                 self.dib_hoja(l, &q)
             }
             let al: String = match self.p {
-                P::Editar => match self.visibles().iter().position(|x| *x == self.ed) {
-                    Some(i) => format!("puesto {} de {}", i + 1, self.apps.len()),
-                    None => String::new(),
-                },
+                P::Apps => if self.toma { "OK: soltar" } else { "OK: mover" }.into(),
                 P::Usb if !d.dir.is_empty() => d.dir.trim_start_matches('/').into(),
                 P::Usb if d.cat > 1 && !vivo => ["Fotos", "Videos", "Música"][(d.cat as usize - 2).min(2)].into(),
                 _ => String::new(),
@@ -2093,6 +2072,8 @@ impl Ui {
             self.dib_barra(l, ac);
             if self.p == P::Mover {
                 self.dib_mover(l, d)
+            } else if self.toma && self.casa() {
+                self.dib_toma(l, d)
             }
             return;
         }
@@ -2104,9 +2085,9 @@ impl Ui {
             let y = 84 + i as i32 * 94;
             let s = if self.riel { i == self.rf } else { *p == act };
             if s {
-                l.redondo(20, y, if self.riel { 284 } else { 80 }, 74, 22, ac, true)
+                self.marca_barra(l, (20, y, if self.riel { 284 } else { 80 }, 74), 22, self.riel)
             }
-            let c = if s { SOBRE } else { t.tinta };
+            let c = if s { self.encima().0 } else { t.tinta };
             l.icono(*ico, 0, 40, y + 17, c);
             if self.riel {
                 l.texto(F30, 100, y + 48, n, c);
@@ -2114,6 +2095,8 @@ impl Ui {
         }
         if self.p == P::Mover {
             self.dib_mover(l, d)
+        } else if self.toma && self.p == P::Inicio {
+            self.dib_toma(l, d)
         }
     }
 }

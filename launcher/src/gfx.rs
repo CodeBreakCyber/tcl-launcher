@@ -315,30 +315,37 @@ impl Lienzo {
             }
         }
     }
-    /// Sombra suave alrededor de un rectángulo redondeado, en una pasada. No pinta debajo de lo que queda tapado.
+    /// Sombra suave alrededor de un rectángulo redondeado, en una pasada. Cae 4 puntos más abajo
+    /// y queda toda por fuera: a través de un vidrio transparente se vería como un borde negro.
     pub fn sombra_caja(&mut self, x: i32, y: i32, w: i32, h: i32, r: i32) {
         const L: i32 = 20;
-        let v = self.clip;
+        let (v, y) = (self.clip, y + 4);
         for j in (y - L).max(v.1)..(y + h + L).min(v.3) {
             let dy = (y + r - j).max(j - (y + h - 1 - r)).max(0);
+            // lo mismo desde la caja, que está 4 puntos más arriba
+            let ey = (y - 4 + r - j).max(j - (y + h - 5 - r)).max(0);
             let mut i = (x - L).max(v.0);
             while i < (x + w + L).min(v.2) {
                 let dx = (x + r - i).max(i - (x + w - 1 - r)).max(0);
-                if dx == 0 && dy < r {
+                if dx == 0 && (dy < r || ey < r) {
                     // el centro: salta al otro borde
                     i = i.max(x + w - r);
                     continue;
                 }
-                let d = if dx == 0 {
-                    dy * 8
-                } else if dy == 0 {
-                    dx * 8
-                } else {
-                    raiz(((dx * dx + dy * dy) * 64) as u32) as i32
-                } - r * 8;
-                if d > -16 && d < L * 8 {
+                let lejos = |dy: i32| {
+                    if dx == 0 {
+                        dy * 8
+                    } else if dy == 0 {
+                        dx * 8
+                    } else {
+                        raiz(((dx * dx + dy * dy) * 64) as u32) as i32
+                    }
+                };
+                let d = lejos(dy) - r * 8;
+                let fuera = if d > -48 && d < L * 8 { (lejos(ey) - r * 8 + 4).clamp(0, 8) as u32 } else { 0 };
+                if fuera > 0 {
                     let k = (L * 8 - d.max(0)) as u32;
-                    self.px(i, j, 0, k * k * 88 / (L * L * 64) as u32 * self.alfa / 255)
+                    self.px(i, j, 0, k * k * 88 / (L * L * 64) as u32 * self.alfa / 255 * fuera / 8)
                 }
                 i += 1
             }
