@@ -1,4 +1,5 @@
-//! toca <ruta>: reproduce un video o una canción con el decodificador de la TV (GStreamer 0.10 de fábrica).
+//! toca <ruta o dirección>: reproduce un video, una canción o un canal de internet con el decodificador de la TV (GStreamer 0.10 de fábrica).
+//! toca -r <dirección>: descarga hasta 300 KB o 12 s y cuenta lo recibido; no usa pantalla ni sonido.
 //! Órdenes en /tmp/toca.mando: p pausa o sigue, + adelanta, - atrasa, s termina.
 //! Estado en /tmp/toca.est: «segundo total pausa». Al acabar escribe /tmp/toca.fin: 0 terminó, 1 error, 2 detenido.
 #![no_std]
@@ -8,7 +9,7 @@ use ayudantes::libc::*;
 use core::ffi::*;
 use core::mem::transmute;
 use core::ptr::{null, null_mut};
-use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 
 ayudantes::entrada!();
 
@@ -78,6 +79,23 @@ unsafe fn carga(nombre: &CStr) -> Cosa {
     l
 }
 
+/// La TV necesita estas a la vista antes de cargar sus piezas.
+unsafe fn previas() {
+    for n in [
+        c"libpthread.so.0",
+        c"librt.so.1",
+        c"libstdc++.so.6",
+        c"liblinux.so",
+        c"libMMAPInfo.so",
+        c"libsysteminfo.so",
+        c"libDBC.so",
+    ] {
+        if dlopen(n.as_ptr(), PEREZOSA_Y_COMPARTIDA).is_null() {
+            printf(c"toca: %s\n".as_ptr(), dlerror());
+        }
+    }
+}
+
 type Consulta = extern "C" fn(Cosa, *mut c_int, *mut i64) -> c_int;
 
 struct Reproductor {
@@ -93,20 +111,7 @@ struct Reproductor {
 
 impl Reproductor {
     unsafe fn nuevo(ruta: *const c_char) -> Reproductor {
-        // La TV necesita estas a la vista antes de cargar sus decodificadores.
-        for n in [
-            c"libpthread.so.0",
-            c"librt.so.1",
-            c"libstdc++.so.6",
-            c"liblinux.so",
-            c"libMMAPInfo.so",
-            c"libsysteminfo.so",
-            c"libDBC.so",
-        ] {
-            if dlopen(n.as_ptr(), PEREZOSA_Y_COMPARTIDA).is_null() {
-                printf(c"toca: %s\n".as_ptr(), dlerror());
-            }
-        }
+        previas();
         let (gst, objetos, glib) =
             (carga(c"libgstreamer-0.10.so.0"), carga(c"libgobject-2.0.so.0"), carga(c"libglib-2.0.so.0"));
         let inicia: extern "C" fn(*mut c_int, *mut *mut *mut c_char) = transmute(busca(gst, c"gst_init"));
@@ -119,7 +124,9 @@ impl Reproductor {
 
         inicia(null_mut(), null_mut());
         let aparato = fabrica(c"playbin2".as_ptr(), c"p".as_ptr());
-        let uri = direccion(ruta, null(), null_mut());
+        // «algo://» ya es una dirección; lo demás es un archivo
+        let es_red = CStr::from_ptr(ruta).to_bytes().windows(3).any(|x| x == b"://");
+        let uri = if es_red { ruta as *mut c_char } else { direccion(ruta, null(), null_mut()) };
         if aparato.is_null() || uri.is_null() {
             printf(c"toca: no se pudo preparar\n".as_ptr());
             acaba(ERROR)
@@ -162,6 +169,58 @@ impl Reproductor {
     }
 }
 
+static LLEGO: AtomicUsize = AtomicUsize::new(0);
+unsafe extern "C" fn cuenta(_: Cosa, bufer: Cosa, _: Cosa, _: Cosa) {
+    // GstBuffer 0.10: el tamaño va detrás de los datos
+    LLEGO.fetch_add(*(bufer as *const u32).add(5) as usize, Relaxed);
+}
+/// Comprueba si la TV puede bajar un canal, sin tocar imagen ni sonido.
+unsafe fn red(uri: *const c_char) -> ! {
+    previas();
+    let (gst, objetos) = (carga(c"libgstreamer-0.10.so.0"), carga(c"libgobject-2.0.so.0"));
+    let inicia: extern "C" fn(*mut c_int, *mut *mut *mut c_char) = transmute(busca(gst, c"gst_init"));
+    let linea: extern "C" fn(*const c_char, *mut Cosa) -> Cosa = transmute(busca(gst, c"gst_parse_launch"));
+    let toma: extern "C" fn(Cosa, *const c_char) -> Cosa = transmute(busca(gst, c"gst_bin_get_by_name"));
+    let avisos: extern "C" fn(Cosa) -> Cosa = transmute(busca(gst, c"gst_element_get_bus"));
+    let estado: extern "C" fn(Cosa, c_int) -> c_int = transmute(busca(gst, c"gst_element_set_state"));
+    let espera: extern "C" fn(Cosa, u64, c_int) -> Cosa = transmute(busca(gst, c"gst_bus_timed_pop_filtered"));
+    let error: extern "C" fn(Cosa, *mut Cosa, *mut *mut c_char) = transmute(busca(gst, c"gst_message_parse_error"));
+    let une: extern "C" fn(Cosa, *const c_char, Cosa, Cosa, Cosa, c_int) -> c_ulong =
+        transmute(busca(objetos, c"g_signal_connect_data"));
+    inicia(null_mut(), null_mut());
+    let mut t = [0 as c_char; 1024];
+    snprintf(
+        t.as_mut_ptr(),
+        t.len(),
+        c"hlssrc location=\"%s\" ! fakesink name=f signal-handoffs=true sync=false".as_ptr(),
+        uri,
+    );
+    let mut mal: Cosa = null_mut();
+    let p = linea(t.as_ptr(), &mut mal);
+    if p.is_null() {
+        let m = if mal.is_null() { c"?".as_ptr() } else { *(mal as *const *const c_char).add(2) };
+        printf(c"red: no se pudo preparar: %s\n".as_ptr(), m);
+        acaba(ERROR)
+    }
+    une(toma(p, c"f".as_ptr()), c"handoff".as_ptr(), cuenta as Cosa, null_mut(), null_mut(), 0);
+    estado(p, SONANDO);
+    let (av, mut m) = (avisos(p), null_mut());
+    for _ in 0..24 {
+        m = espera(av, 500_000_000, AVISO_FIN | AVISO_ERROR);
+        if !m.is_null() || LLEGO.load(Relaxed) > 300_000 {
+            break;
+        }
+    }
+    if !m.is_null() && *(m as *const c_int).add(6) == AVISO_ERROR {
+        let (mut e, mut detalle): (Cosa, *mut c_char) = (null_mut(), null_mut());
+        error(m, &mut e, &mut detalle);
+        printf(c"red: error %s\n".as_ptr(), if e.is_null() { c"?".as_ptr() } else { *(e as *const *const c_char).add(2) });
+    }
+    printf(c"red: %d KB\n".as_ptr(), (LLEGO.load(Relaxed) / 1024) as c_int);
+    fflush(null_mut());
+    _exit(0)
+}
+
 /// Órdenes que dejó el menú desde la última vez.
 unsafe fn ordenes(b: &mut [u8; 8]) -> &[u8] {
     let f = open(MANDO.as_ptr(), 0);
@@ -185,7 +244,12 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
     for n in [FIN, ESTADO, MANDO] {
         unlink(n.as_ptr());
     }
+    if c > 2 && CStr::from_ptr(*v.add(1)) == c"-r" {
+        red(*v.add(2))
+    }
+    let canal = CStr::from_ptr(*v.add(1)).to_bytes().windows(3).any(|x| x == b"://");
     let r = Reproductor::nuevo(*v.add(1));
+    let (mut ultimo, mut quieto) = (0i64, 0);
     let (mut pausa, mut total) = (false, 0i64);
     let como = loop {
         let mut fin = r.aviso();
@@ -194,6 +258,10 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
         }
         let mut va = r.tiempo(r.posicion).unwrap_or(0);
         total = r.tiempo(r.duracion).unwrap_or(total);
+        // en directo la TV inventa una duración de semanas
+        if canal {
+            total = 0
+        }
         let mut b = [0u8; 8];
         for &o in ordenes(&mut b) {
             match o {
@@ -202,7 +270,8 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                     (r.estado)(r.aparato, if pausa { PAUSA } else { SONANDO });
                 }
                 b's' => fin = Some(DETENIDO),
-                b'+' | b'-' => {
+                // un canal en directo no tiene adónde saltar
+                b'+' | b'-' if total > 0 || !canal => {
                     va += if o == b'+' { SALTO } else { -SALTO };
                     if total > 0 {
                         va = va.min(total - 2 * SEGUNDO);
@@ -211,6 +280,15 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                     (r.salta)(r.aparato, EN_TIEMPO, SALTO_LIMPIO, va);
                 }
                 _ => {}
+            }
+        }
+        // canal que no arranca o se queda parado unos 25 s: se da por caído
+        if canal && !pausa {
+            quieto = if va != ultimo { 0 } else { quieto + 1 };
+            ultimo = va;
+            if quieto > 165 {
+                printf(c"toca: canal parado\n".as_ptr());
+                fin = Some(ERROR)
             }
         }
         let mut t = [0 as c_char; 64];

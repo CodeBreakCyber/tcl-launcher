@@ -193,7 +193,8 @@ unsafe fn auxiliar(solo_hora: bool) -> ! {
 fn comillas(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
-const GST:&str="LD_LIBRARY_PATH=/vendor/lib:/vendor/lib/utopia:/vendor/lib/gstreamer-0.10:/config GST_PLUGIN_PATH=/vendor/lib/gstreamer-0.10 GST_REGISTRY=/tmp/toca.reg GST_REGISTRY_FORK=no HOME=/tmp ";
+/// La carpeta DLNA va primero: trae la versión del decodificador que TCL hizo para programas aparte.
+const GST:&str="LD_LIBRARY_PATH=/vendor/lib/DLNA:/vendor/lib:/vendor/lib/utopia:/vendor/lib/gstreamer-0.10:/config GST_PLUGIN_PATH=/vendor/lib/gstreamer-0.10 GST_REGISTRY=/tmp/toca.reg GST_REGISTRY_FORK=no HOME=/tmp ";
 fn consola(s: String) {
     let mut s = s;
     s.push('\0');
@@ -249,13 +250,45 @@ unsafe fn web(o: &CStr) -> c_int {
     }
 }
 /// Abre una foto, video o canción con su ayudante.
-fn abre_arch(base: &str, d: &Vivo) {
+fn abre_arch(base: &str, d: &Vivo, dires: &[String]) {
     let a = &d.arch[d.viendo];
-    let r = comillas(&format!("{base}{}{}/{}", if d.dir.is_empty() { "" } else { "/" }, d.dir, a.n));
+    let canal = if d.cat == CANALES { dires.get(d.viendo) } else { None };
+    let r = if let Some(u) = canal { comillas(u) } else { comillas(&format!("{base}{}{}/{}", if d.dir.is_empty() { "" } else { "/" }, d.dir, a.n)) };
     if a.t == 1 {
         consola(format!("rm -f /tmp/foto.mal /tmp/foto.565; (LD_LIBRARY_PATH=/vendor/lib /OAD/indice/foto {r} /tmp/foto.565 >/tmp/foto.log 2>&1 || : >/tmp/foto.mal) &"))
     } else {
         consola(format!("(killall toca 2>/dev/null; n=0; while pidof toca >/dev/null && [ $n -lt 30 ]; do n=$((n+1)); usleep 100000; done; rm -f /tmp/toca.est /tmp/toca.fin; {GST}/OAD/indice/toca {r} >/tmp/toca.log 2>&1 || echo 1 >/tmp/toca.fin) &"))
+    }
+}
+/// Lista de canales: una línea «@País» y debajo, uno por línea, «nombre TAB calidad TAB dirección».
+fn paises(d: &mut Vivo) {
+    let b = tv::leer(c"/OAD/indice/canales").unwrap_or_default();
+    let t = String::from_utf8_lossy(&b);
+    d.cat = PAISES;
+    d.dir.clear();
+    d.arch.clear();
+    for g in t.split('@').skip(1) {
+        let mut l = g.lines();
+        let n = l.next().unwrap_or("");
+        let c = l.filter(|x| !x.is_empty()).count();
+        d.arch.push(Arch { n: format!("{n}\t{c} canales"), t: 0 })
+    }
+}
+fn canales(d: &mut Vivo, dires: &mut Vec<String>, j: usize) {
+    let b = tv::leer(c"/OAD/indice/canales").unwrap_or_default();
+    let t = String::from_utf8_lossy(&b);
+    d.arch.clear();
+    dires.clear();
+    d.cat = CANALES;
+    if let Some(g) = t.split('@').skip(1).nth(j) {
+        let mut l = g.lines();
+        d.pais = l.next().unwrap_or("").into();
+        for x in l {
+            if let Some((n, u)) = x.rsplit_once('\t') {
+                d.arch.push(Arch { n: n.into(), t: 2 });
+                dires.push(u.into())
+            }
+        }
     }
 }
 /// Primera pantalla de Archivos: los tres tipos; vacía si no hay memoria conectada.
@@ -307,6 +340,8 @@ fn tecla(k: u32) -> Option<K> {
         0x70e2 | 0x7045 => K::Izq,
         0x70c4 | 0x7015 => K::Inicio,
         0x70f7 => K::Menu,
+        0x70d2 => K::CanalMas,
+        0x70d3 => K::CanalMenos,
         _ => return None,
     })
 }
@@ -379,6 +414,17 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
         let t = tv::Tv::abrir();
         let r = if c > 3 { t.set(core::mem::transmute(i as u8), num(3)) } else { 0 };
         printf(c"X %d r=%d leo %d\n".as_ptr(), i, r, t.get(i as usize));
+        exit(0)
+    }
+    // diagnóstico: «Y» dice la entrada actual; «Y número» la cambia
+    if modo == b'Y' {
+        let t = tv::Tv::abrir();
+        if c > 2 {
+            t.entrada(String::from_utf8_lossy(CStr::from_ptr(*v.add(2)).to_bytes()).parse().unwrap_or(23));
+        }
+        let mut d = Vivo::default();
+        t.fuente(&mut d);
+        printf(c"Y %d senal %d\n".as_ptr(), d.fuente, d.senal);
         exit(0)
     }
     // diagnóstico: valores de imagen por defecto, lo mismo que el botón del menú
@@ -583,6 +629,8 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
     let mut tap = 0; // botón rojo visto por infrarrojo
     let mut casita = 0;
     let mut todo_usb: Vec<Arch> = Vec::new();
+    let mut dires: Vec<String> = Vec::new();
+    let mut pais_f = 0;
     let mut mira_usb = 0;
     let mut renueva = ms();
     let mut al_dia = false;
@@ -1137,6 +1185,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                             K::Izq => b'i',
                             K::Der => b'd',
                             K::Atras => b'v',
+                            K::CanalMas | K::CanalMenos => continue,
                             _ => b'o',
                         };
                         if !a_la_caja(b) {
@@ -1187,6 +1236,28 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                     u.f = 0;
                     u.todo()
                 }
+                Pide::Canales => {
+                    paises(&mut d);
+                    hito(c"canales, paises", d.arch.len() as c_int);
+                    u.f = 0;
+                    u.todo()
+                }
+                Pide::Sube if d.cat == PAISES => {
+                    d.cat = 0;
+                    d.arch.clear();
+                    u.atras()
+                }
+                Pide::Sube if d.cat == CANALES => {
+                    paises(&mut d);
+                    u.f = pais_f.min(d.arch.len().saturating_sub(1));
+                    u.todo()
+                }
+                Pide::Abre(j) if d.cat == PAISES => {
+                    pais_f = j;
+                    canales(&mut d, &mut dires, j);
+                    u.f = 0;
+                    u.todo()
+                }
                 Pide::Sube if d.cat > 1 => {
                     let f = d.cat as usize - 2;
                     raiz_cat(&mut d);
@@ -1229,7 +1300,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                             if x.t != 1 && !toco {
                                 hito(c"reproductor: sin entrada", t.entrada(34));
                             }
-                            abre_arch(&ruta_usb, &d);
+                            abre_arch(&ruta_usb, &d, &dires);
                             if x.t == 1 {
                                 foto_t = ms().max(1);
                                 aviso = 0
@@ -1269,7 +1340,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                                     d.pausa = false;
                                     u.todo()
                                 }
-                                abre_arch(&ruta_usb, &d);
+                                abre_arch(&ruta_usb, &d, &dires);
                             }
                         }
                     } else if b != 0 {
@@ -1494,7 +1565,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                     d.viendo = i;
                     d.pos = 0;
                     d.dur = 0;
-                    abre_arch(&ruta_usb, &d);
+                    abre_arch(&ruta_usb, &d, &dires);
                     u.todo()
                 } else {
                     toco = false;
@@ -1502,7 +1573,11 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                     u.vuelve_usb(d.viendo);
                     if mal {
                         aviso = ms().max(1);
-                        u.aviso = "La TV no puede reproducir ese archivo";
+                        u.aviso = if d.cat == CANALES {
+                            "Ese canal no responde ahora. Prueba otro"
+                        } else {
+                            "La TV no puede reproducir ese archivo"
+                        };
                         u.todo()
                     }
                 }
@@ -1610,7 +1685,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
             }
             if us != d.usb {
                 hito(c"usb", d.usb);
-                if matches!(u.p, P::Usb | P::Foto) && foto_t == 0 {
+                if matches!(u.p, P::Usb | P::Foto) && foto_t == 0 && d.cat < PAISES {
                     if u.p == P::Foto {
                         u.vuelve_usb(0)
                     }

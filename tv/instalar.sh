@@ -25,7 +25,7 @@ pon) mira
  sed -f app.sed $O/app.cfg >$C/app.cfg.n; [ "`m $C/app.cfg.n`" = $MIO ] || { rm -f $C/app.cfg.n; no "el arranque nuevo no salio como el probado; no cambie nada"; }
  for f in indice caja facil foto toca vigia yt.sh sincirculo.sh; do cp $f $I/$f.n && chmod 755 $I/$f.n && mv $I/$f.n $I/$f || no "no pude copiar $f"; done
  for f in fondos/*.565; do mv $f $I/$f || no "no pude copiar $f"; done
- for f in ciudad caja.ip; do [ -s $f ] && cp $f $I/$f; done
+ for f in ciudad caja.ip canales; do [ -s $f ] && cp $f $I/$f; done
  [ -e $I/conf ] || { if [ -s $I/caja.ip ]; then echo "v1 0 3 0 0"; else printf 'v1 0 3 0 0\napps 6 3 4 5\n'; fi >$I/conf; }
  rm -f $I/intento; cp GO_UI $G/GO_UI.n && chmod 755 $G/GO_UI.n && mv $G/GO_UI.n $G/GO_UI || no "no pude poner la entrada"
  # seguro: si 3 encendidos seguidos no llegan sanos, vuelve solo el arranque original

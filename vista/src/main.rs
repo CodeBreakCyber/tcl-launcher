@@ -138,6 +138,14 @@ fn main() {
         d.pos = 63;
         d.dur = 215;
         pi("c4", P::Toca, 4, &mut d);
+        let ar = core::mem::take(&mut d.arch);
+        d.cat = ui::CANALES;
+        d.pais = "Ecuador".into();
+        d.arch = ["MakroDigital Television\t720p", "Unsion TV\t1080p"].iter().map(|n| Arch { n: (*n).into(), t: 2 }).collect();
+        d.barra = true;
+        pi("e3", P::Toca, 1, &mut d);
+        d.cat = 0;
+        d.arch = ar;
     }
     {
         let mut e = Vivo { v: d.v, hora: d.hora, cat: 1, cuenta: [128, 14, 0], ..Default::default() };
@@ -151,6 +159,22 @@ fn main() {
             .map(|n| Arch { n: (*n).into(), t: 1 })
             .collect();
         g("d2", &a5, 2, true, 1, &e);
+        // Inicio → menú lateral → Fuentes → Canales, como se hace con el control
+        let ca = [Izq, Abajo, Ok, Abajo, Abajo, Abajo, Abajo, Ok, Abajo];
+        e.cat = ui::PAISES;
+        e.arch = ["Deportes\t9 canales", "Ecuador\t2 canales", "Argentina\t4 canales", "Costa Rica\t7 canales"]
+            .iter()
+            .map(|n| Arch { n: (*n).into(), t: 0 })
+            .collect();
+        g("e1", &ca, 2, false, 1, &e);
+        e.cat = ui::CANALES;
+        e.pais = "Ecuador".into();
+        e.arch = ["MakroDigital Television\t720p", "Unsion TV\t1080p"]
+            .iter()
+            .map(|n| Arch { n: (*n).into(), t: 2 })
+            .collect();
+        g("e2", &ca, 2, false, 0, &e);
+        e.barra = true;
     }
     for (n, ap, b) in [("todas1", vec![0, 1, 2, 3, 4, 5, 6], 0usize), ("todas2", vec![6, 7, 1, 0], 3)] {
         let mut u = Ui::new();

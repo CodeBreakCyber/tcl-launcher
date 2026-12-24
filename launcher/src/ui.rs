@@ -32,6 +32,8 @@ pub enum K {
     Atras,
     Inicio,
     Menu,
+    CanalMas,
+    CanalMenos,
 }
 /// Lo que la pantalla le pide a la TV.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -45,6 +47,7 @@ pub enum Pide {
     Redes,
     Usb,
     Archivos,
+    Canales,
     Abre(usize),
     Sube,
     Toca(u8),
@@ -56,6 +59,8 @@ pub struct Arch {
     pub n: String,
     pub t: u8,
 }
+pub const PAISES: u8 = 10;
+pub const CANALES: u8 = 11;
 /// Valores vivos de la TV; `i32::MIN` = la TV no respondió.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum V {
@@ -105,7 +110,9 @@ pub struct Vivo {
     pub dur: i32,
     pub pausa: bool,
     pub barra: bool,
+    /// 0 carpetas, 1 a 4 archivos por tipo, `PAISES` y `CANALES` canales de internet.
     pub cat: u8,
+    pub pais: String,
     pub cuenta: [usize; 3],
     pub parcial: bool,
 }
@@ -189,6 +196,7 @@ enum Ac {
     Abre(usize),
     AFuentes,
     Fabrica,
+    Canales,
 }
 struct Fila {
     i: u8,
@@ -427,6 +435,13 @@ impl Ui {
                 fu(ic::HDMI, "HDMI 2", "Puerto 2", "goui_setting_HDMI2", &[23]),
                 fu(ic::HDMI, "HDMI 3", "Puerto 3", "goui_setting_HDMI3", &[24]),
                 ir(ic::USB, "USB", us, P::Usb),
+                Fila {
+                    i: ic::WEB,
+                    n: "Canales".into(),
+                    d: "Por internet, según el país".into(),
+                    niv: None,
+                    ac: Ac::Canales
+                },
                 fu(ic::ANTENA, "Antena", "Canales de aire", "goui_setting_Air", &[1, 28]),
                 or(ic::CABLE, "Cable", "Canales por cable", "goui_setting_Cable"),
                 fu(ic::AV, "AV", "Amarillo, blanco y rojo", "goui_setting_AV", &[2])
@@ -586,6 +601,22 @@ impl Ui {
                         } else {
                             format!("{c}")
                         },
+                        niv: None,
+                        ac: Ac::Abre(j),
+                    }
+                })
+                .collect(),
+            // el nombre trae detrás de un tabulador la cuenta o la calidad
+            P::Usb if d.cat >= PAISES => d
+                .arch
+                .iter()
+                .enumerate()
+                .map(|(j, a)| {
+                    let (n, c) = a.n.split_once('\t').unwrap_or((&a.n, ""));
+                    Fila {
+                        i: if d.cat == PAISES { ic::WEB } else { ic::TV },
+                        n: n.into(),
+                        d: c.into(),
                         niv: None,
                         ac: Ac::Abre(j),
                     }
@@ -770,6 +801,18 @@ impl Ui {
                     _ => Pide::Nada,
                 }
             }
+            // en un canal las flechas no cambian nada: para eso están CH+ y CH−
+            P::Toca if d.cat == CANALES => {
+                return match k {
+                    K::CanalMas => Pide::Toca(b'd'),
+                    K::CanalMenos => Pide::Toca(b'a'),
+                    K::Atras => {
+                        self.vuelve_usb(d.viendo);
+                        Pide::Nada
+                    }
+                    _ => Pide::Toca(0),
+                }
+            }
             P::Toca => {
                 return match k {
                     K::Izq => Pide::Toca(b'-'),
@@ -918,6 +961,10 @@ impl Ui {
                     }
                     Ac::Orden(o) if k == K::Ok => return Pide::Orden(o),
                     Ac::Fabrica if k == K::Ok => return Pide::Fabrica,
+                    Ac::Canales if k != K::Izq => {
+                        self.ir(P::Usb);
+                        return Pide::Canales;
+                    }
                     Ac::Apaga if k == K::Ok => return Pide::Apagar,
                     Ac::Vuelve if k == K::Ok => self.atras(),
                     Ac::Aj(v) => {
@@ -999,7 +1046,7 @@ impl Ui {
         }
         Pide::Nada
     }
-    fn atras(&mut self) {
+    pub fn atras(&mut self) {
         if self.p != P::Inicio && self.pila.len() <= 1 && RIEL.iter().any(|r| r.2 == self.p) {
             self.a_riel()
         } else if let Some((p, f)) = self.pila.pop() {
@@ -1129,7 +1176,8 @@ impl Ui {
     /// Barra del reproductor. En los videos aparece al tocar el control y se va sola.
     fn dib_toca(&self, l: &mut Lienzo, d: &Vivo, ac: u32, musica: bool) {
         let n = d.arch.get(d.viendo).map_or("", |a| a.n.rsplit('/').next().unwrap_or(""));
-        let n = n.rsplit_once('.').map_or(n, |x| x.0);
+        let canal = d.cat == CANALES;
+        let n = if canal { n.split('\t').next().unwrap_or("") } else { n.rsplit_once('.').map_or(n, |x| x.0) };
         if musica {
             l.redondo(520, 130, 240, 240, 48, ac, true);
             l.marca_nota(640, 250, SOBRE);
@@ -1154,6 +1202,11 @@ impl Ui {
             ""
         };
         l.derecha(F30, 1124, 572, e, ac);
+        if canal {
+            l.texto(F26, 156, 640, "CH+ y CH-: cambiar de canal    Atrás: lista", 0xd3cfda);
+            l.derecha(F26, 1124, 640, &d.pais, 0xd3cfda);
+            return;
+        }
         let a = l.texto(F26, 156, 640, &tx(d.pos), 0xd3cfda);
         let b = l.derecha(F26, 1124, 640, &tx(d.dur), 0xd3cfda);
         let (x, w) = (a.max(250) + 16, b.min(1030) - 16 - a.max(250) - 16);
@@ -1303,7 +1356,9 @@ impl Ui {
                 P::Red => "Red",
                 P::Apps => "Apps",
                 P::Usb => {
-                    if d.cat > 0 {
+                    if d.cat >= PAISES {
+                        "Canales"
+                    } else if d.cat > 0 {
                         "Archivos"
                     } else {
                         "USB"
@@ -1337,7 +1392,11 @@ impl Ui {
                     166 + ancho(F64, ti) + 28,
                     82,
                     620,
-                    ["Fotos", "Videos", "Música"][(d.cat - 2).min(2) as usize],
+                    match d.cat {
+                        PAISES => "por país",
+                        CANALES => &d.pais,
+                        c => ["Fotos", "Videos", "Música"][(c - 2).min(2) as usize],
+                    },
                     0xffffff,
                 );
             }
@@ -1353,7 +1412,9 @@ impl Ui {
                     F30,
                     196,
                     176,
-                    if d.dir.is_empty() && d.cat < 2 {
+                    if d.cat >= PAISES {
+                        "Falta la lista de canales"
+                    } else if d.dir.is_empty() && d.cat < 2 {
                         "Conecta una memoria USB a la TV"
                     } else {
                         "Aquí no hay fotos, videos ni música"

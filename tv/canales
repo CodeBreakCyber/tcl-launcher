@@ -1,0 +1,35 @@
+@Ecuador
+MakroDigital Television	720p	http://iptv.makrodigitaltv.makrodigital.com:8081/makrodigitaltelevision/iptv/playlist.m3u8
+@Argentina
+Canal 13 La Rioja	480p	http://arcast.net:1935/mp/mp/playlist.m3u8
+Canal 3 Tacural		http://vivo.canal3tacural.com.ar:8081/hls/stream.m3u8
+Canal 9 Resistencia	720p	http://coninfo.net:1935/9linklivert/smil:9linkmultibr.smil/playlist.m3u8
+NG Federal	720p	http://www.coninfo.net:1935/tvlink/live/playlist.m3u8
+@Brasil
+Nova Era TV	1080p	http://wz3.dnip.com.br:1935/novaeratv/novaeratv.sdp/live.m3u8
+TV GRANDE NATAL HDTV BRASIL	1080p	http://tvgrandenatalhd.duckdns.org:8080/hls/live.m3u8
+TVE Bahia	1080p	http://streaming.procergs.com.br:1935/tve/stve/playlist.m3u8
+@Chile
+El Canal Feliz	720p	http://streaming.multicontenidos.cl:8081/live/canalfeliz/playlist.m3u8
+Mega	1080p	http://tr.live.clarovtrcdn.vtrplay.com/megahdchi/vxfmt=dp/playlist.m3u8?device_profile=STB_HLS_VCAS_LIVE_HD
+U Los Lagos TV	1080p	http://tv.ulagos.cl/web/live.m3u8
+@Costa Rica
+88 Stereo	720p	http://k3.usastreams.com/CableLatino/88stereo/playlist.m3u8
+Limon TV	1080p	http://k4.usastreams.com/limontv1/limontv1/playlist.m3u8
+Sarapiqui TV	720p	http://tiquiciatv.com:1935/stv/web/playlist.m3u8
+Tele Uno	720p	http://tv.teleunotv.cr:1935/TVUNO/TVUNO/playlist.m3u8
+TV Sur Canal 9	620p	http://tv.ticosmedia.com:1935/TVSUR/TVSUR/playlist.m3u8
+TVN 14	720p	http://tvn.obix.tv:1935/TVN/CH14.stream_720p/playlist.m3u8
+@España
+Cetelmon TV	404p	http://player.cetelmon.tv/protecteddfd43c2f3a8b41f3f28582bf8993aca6/992_high.m3u8
+Nortevision	1080p	http://amaru.dyndns.org:8870/1.m3u8
+@Guatemala
+Iglesia Del Camino	480p	http://streamingcontrol.com:1935/ectv/ectv/playlist.m3u8
+@México
+Radiotele	352p	http://linkrt.ddns.net:8080/hls/rtmorelia_MID.m3u8
+@Perú
+Ovacion TV	720p	http://cdn2.ujjina.com:1935/iptvovacion1/liveovacion1tv/playlist.m3u8
+@República Dominicana
+Teleunion	480p	http://server3.prostudionetwork.com:1945/teleunion/TU/playlist.m3u8
+@Venezuela
+PromarTV	1080p	http://vcp1.myplaytv.com:1935/promar/promar/playlist.m3u8
