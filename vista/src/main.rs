@@ -324,22 +324,34 @@ fn main() {
     // la lista propia se junta con la de la TV
     {
         let t = ui::junta(
-            "@Todo el mundo\nA\tPerú\thttp://a/@x\n@Anime\nB\tPerú\thttp://b\n@Perú\nA\t720p\thttp://a/@x\n",
+            "@#TEMAS\n@Todo el mundo\nA\tPerú\t720p\thttp://a/@x\nB\tPerú\t\thttp://b\n@Anime\n=1\n@#PAÍSES\n@Perú\n=0 1\n",
             "Perú\tM\thttp://m\nCuba\tC\thttp://c\n",
         );
         let (mut e, mut v) = (Vivo::default(), Vec::new());
         ui::apunta(&t, &mut e);
         let n: Vec<_> = e.grupos.iter().map(|a| (a.0.as_str(), a.1)).collect();
-        assert_eq!(n, [("Todo el mundo", 1), ("Anime", 1), ("Mis canales", 2), ("Añadir un canal", 0), ("Perú", 2), ("Cuba", 1)]);
-        ui::canales(&t, &mut e, &mut v, 4);
-        assert_eq!(v, ["http://m", "http://a/@x"]);
-        assert_eq!((ui::otro_grupo(&t, 2, true), ui::otro_grupo(&t, 4, false), ui::otro_grupo(&t, 5, true)), (4, 2, 0));
+        assert_eq!(n, [("#TEMAS", 0), ("Todo el mundo", 2), ("Anime", 1), ("Mis canales", 2), ("Añadir un canal", 0), ("#PAÍSES", 0), ("Perú", 3), ("Cuba", 1)]);
+        ui::canales(&t, &mut e, &mut v, 6);
+        assert_eq!(v, ["http://m", "http://a/@x", "http://b"]);
+        assert_eq!(e.arch[1].n, "A\t720p");
+        ui::canales(&t, &mut e, &mut v, 2);
+        assert_eq!((v[0].as_str(), e.arch[0].n.as_str()), ("http://b", "B\tPerú"));
+        assert_eq!((ui::otro_grupo(&t, 3, true), ui::otro_grupo(&t, 6, false), ui::otro_grupo(&t, 7, true)), (6, 3, 1));
+        // favoritos: se ponen, van los primeros y se quitan
+        let (fa, si) = ui::marca_favorito("", "A\tPerú", "http://a/@x");
+        let t = ui::con_favoritos(t, &fa);
+        ui::apunta(&t, &mut e);
+        assert_eq!((si, e.grupos[1].0.as_str(), e.grupos[1].1, e.grupos[2].0.as_str()), (true, "Favoritos", 1, "Todo el mundo"));
+        ui::canales(&t, &mut e, &mut v, 1);
+        assert_eq!((v[0].as_str(), e.arch[0].n.as_str()), ("http://a/@x", "A\tPerú"));
+        assert_eq!(ui::marca_favorito(&fa, "A\tPerú", "http://a/@x"), (String::new(), false));
         ui::apunta(&ui::junta("", ""), &mut e);
         assert_eq!(e.grupos.len(), 1)
     }
     // lista de canales: tomas, y teclas al azar con el menú de fondo y encima de un canal
     {
         let t = ui::junta(&std::fs::read_to_string("../tv/canales").unwrap(), "Ecuador\tMi canal\thttp://m\n");
+        let t = ui::con_favoritos(t, "Ecuavisa\tEcuador\thttp://e\nDragon Ball\tPluto TV\thttp://d\n");
         let f = fo(4);
         let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
         let (mut u, mut v) = (Ui::new(), Vec::new());
@@ -357,7 +369,8 @@ fn main() {
         };
         u.p = P::Usb;
         ui::apunta(&t, &mut e);
-        ui::canales(&t, &mut e, &mut v, 0);
+        u.gf = 1;
+        ui::canales(&t, &mut e, &mut v, 1);
         e.viendo = usize::MAX;
         let mut z = 4242u32;
         let guion = [Abajo, Abajo, Abajo, Der, Abajo, Ok, Menu, Izq, Abajo];
@@ -389,7 +402,8 @@ fn main() {
                 u = Ui::new();
                 u.nfondos = 17;
                 u.p = P::Usb;
-                ui::canales(&t, &mut e, &mut v, 0)
+                u.gf = 1;
+                ui::canales(&t, &mut e, &mut v, 1)
             }
             if u.p == P::Toca && !u.lado {
                 assert!(e.viendo < v.len(), "se perdió el canal en {i}")
@@ -398,6 +412,14 @@ fn main() {
             u.pintar(&mut l, &f, &e);
             match i {
                 4 => guarda("e1", &l),
+                2 => {
+                    u.aviso = "Guardado en Favoritos";
+                    u.todo();
+                    u.pintar(&mut l, &f, &e);
+                    guarda("e7", &l);
+                    u.aviso = "";
+                    u.todo()
+                }
                 5 => guarda("e6", &l),
                 8 => guarda("e4", &l),
                 _ => {}

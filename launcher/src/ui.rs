@@ -55,6 +55,8 @@ pub enum Pide {
     /// Del asistente para añadir un canal, y quitar uno propio.
     Prueba,
     Guarda,
+/// Añade o quita de favoritos el canal de esa fila.
+    Favorito(usize),
     Borra(usize),
     Ver(usize),
     Anade,
@@ -254,12 +256,12 @@ pub struct Ui {
 }
 pub const TODO_MUNDO: &str = "Todo el mundo";
 pub const MIOS: &str = "Mis canales";
+pub const FAVORITOS: &str = "Favoritos";
 pub const ANADIR: &str = "Añadir un canal";
-/// Los grupos que no son países.
-const TEMAS: [&str; 9] = [
-    TODO_MUNDO, "Fútbol", "Deportes", "Películas y series", "Anime", "Infantil", "Documentales", "Música", "Noticias",
-];
-/// Lista de canales: una línea «@Grupo» (un filtro o un país) y debajo, uno por línea, «nombre TAB detalle TAB dirección».
+/// Un grupo que empieza así no tiene canales: es el título de una sección de la lista.
+pub const TITULO: char = '#';
+/// Lista de canales: una línea «@Grupo» (un filtro o un país) y debajo, uno por línea, «nombre TAB lugar TAB calidad TAB dirección»;
+/// la calidad puede faltar. Cada canal se escribe una vez, en «Todo el mundo»: los demás grupos llevan «=» y sus números, desde 0.
 fn grupos(t: &str) -> impl Iterator<Item = &str> {
     t.strip_prefix('@').unwrap_or("").split("\n@").filter(|g| !g.is_empty())
 }
@@ -283,13 +285,16 @@ pub fn junta(t: &str, mios: &str) -> String {
         }
         o.push_str(&format!("@{ANADIR}\n"))
     };
-    let mut primero = true;
+    let (mut primero, mut secciones) = (true, 0);
     for g in grupos(t) {
         let (n, r) = g.split_once('\n').unwrap_or((g, ""));
-        // lo propio va detrás de los temas y delante de los países
-        if primero && !TEMAS.contains(&n) {
-            medio(&mut o);
-            primero = false
+        // lo propio va detrás de los temas, que son la primera sección
+        if n.starts_with(TITULO) {
+            secciones += 1;
+            if secciones == 2 {
+                medio(&mut o);
+                primero = false
+            }
         }
         o.push_str(&format!("@{n}\n"));
         for (p, m, u) in v.iter().filter(|x| x.0 == n) {
@@ -316,6 +321,36 @@ pub fn junta(t: &str, mios: &str) -> String {
     }
     o
 }
+/// Pone los favoritos, «nombre TAB detalle TAB dirección» por línea, como primer grupo de la lista.
+pub fn con_favoritos(t: String, fav: &str) -> String {
+    if fav.trim().is_empty() {
+        return t;
+    }
+    // detrás del título de la primera sección, si la hay
+    let i = if t.starts_with("@#") { t.find('\n').map_or(t.len(), |i| i + 1) } else { 0 };
+    let mut o = String::with_capacity(t.len() + fav.len() + 16);
+    o.push_str(&t[..i]);
+    o.push_str(&format!("@{FAVORITOS}\n{}\n", fav.trim_end_matches('\n')));
+    o.push_str(&t[i..]);
+    o
+}
+/// Añade el canal a los favoritos, o lo quita si ya estaba. Dice cómo quedan y si se añadió.
+pub fn marca_favorito(fav: &str, canal: &str, dir: &str) -> (String, bool) {
+    let mut o = String::new();
+    let mut estaba = false;
+    for l in fav.lines().filter(|l| !l.is_empty()) {
+        if l.rsplit('\t').next() == Some(dir) {
+            estaba = true
+        } else {
+            o.push_str(l);
+            o.push('\n')
+        }
+    }
+    if !estaba {
+        o.push_str(&format!("{canal}\t{dir}\n"))
+    }
+    (o, !estaba)
+}
 /// El grupo que sigue a `j`, o el anterior, saltando los que no tienen canales.
 pub fn otro_grupo(t: &str, j: usize, mas: bool) -> usize {
     let hay: Vec<bool> = grupos(t).map(|g| g.lines().nth(1).is_some()).collect();
@@ -336,7 +371,8 @@ pub fn apunta(t: &str, d: &mut Vivo) {
     d.grupos = grupos(t)
         .map(|g| {
             let mut l = g.lines();
-            (l.next().unwrap_or("").into(), l.filter(|x| !x.is_empty()).count())
+            let n = l.next().unwrap_or("").into();
+            (n, l.map(|x| x.strip_prefix('=').map_or(!x.is_empty() as usize, |v| v.split(' ').count())).sum())
         })
         .collect()
 }
@@ -348,10 +384,29 @@ pub fn canales(t: &str, d: &mut Vivo, dires: &mut Vec<String>, j: usize) {
     if let Some(g) = grupos(t).nth(j) {
         let mut l = g.lines();
         d.pais = l.next().unwrap_or("").into();
+        let pais = d.pais.clone();
+        let mut pon = |x: &str| {
+            let Some((n, u)) = x.rsplit_once('\t') else { return };
+            let mut c = n.splitn(3, '\t');
+            let (n, lugar, q) = (c.next().unwrap_or(""), c.next().unwrap_or(""), c.next());
+            // dentro de un país sobra repetirlo: se dice la calidad
+            let r = if lugar == pais { q.unwrap_or("") } else { lugar };
+            d.arch.push(Arch { n: format!("{n}\t{r}"), t: 2 });
+            dires.push(u.into())
+        };
+        let mut todos: Vec<&str> = Vec::new();
         for x in l {
-            if let Some((n, u)) = x.rsplit_once('\t') {
-                d.arch.push(Arch { n: n.into(), t: 2 });
-                dires.push(u.into())
+            let Some(v) = x.strip_prefix('=') else {
+                pon(x);
+                continue;
+            };
+            if todos.is_empty() {
+                todos = grupos(t).find(|g| g.lines().next() == Some(TODO_MUNDO)).map_or(Vec::new(), |g| g.lines().skip(1).collect())
+            }
+            for i in v.split(' ').filter_map(|i| i.parse::<usize>().ok()) {
+                if let Some(x) = todos.get(i) {
+                    pon(x)
+                }
             }
         }
     }
@@ -370,7 +425,7 @@ pub fn anota(d: &mut Vivo) {
 }
 /// Parte de la pantalla que ocupa la barra del reproductor o el aviso del canal.
 pub fn zona(d: &Vivo) -> R {
-    if d.cat == CANALES { (0, 28, 1280, 180) } else { (100, 500, 1180, 700) }
+    if d.cat == CANALES { (0, 24, 1280, 88) } else { (100, 500, 1180, 700) }
 }
 fn modos(v: V) -> &'static [&'static str] {
     match v {
@@ -890,7 +945,12 @@ impl Ui {
         let anadir = d.grupos.get(self.gf).map_or(false, |x| x.0 == ANADIR);
         match (k, self.col) {
             (K::Arriba | K::Abajo, 0) if g > 0 => {
-                self.gf = (self.gf + if k == K::Abajo { 1 } else { g - 1 }) % g;
+                for _ in 0..g {
+                    self.gf = (self.gf + if k == K::Abajo { 1 } else { g - 1 }) % g;
+                    if !d.grupos[self.gf].0.starts_with(TITULO) {
+                        break;
+                    }
+                }
                 self.lf = 0;
                 self.sucio.push(self.marco().0);
                 return Pide::Ver(self.gf);
@@ -907,7 +967,8 @@ impl Ui {
             (K::CanalMas, _) if n > 0 => self.lf = (self.lf + 10).min(n - 1),
             (K::CanalMenos, _) => self.lf = self.lf.saturating_sub(10),
             (K::Largo, 1) if d.pais == MIOS && !self.lado => return Pide::Borra(self.lf),
-            (K::Ok | K::Largo, 1) if self.lf < n => {
+            (K::Largo, 1) if self.lf < n => return Pide::Favorito(self.lf),
+            (K::Ok, 1) if self.lf < n => {
                 self.gs = self.gf;
                 return if self.lado { Pide::Salta(self.lf) } else { Pide::Abre(self.lf) };
             }
@@ -1402,34 +1463,21 @@ impl Ui {
             return;
         }
         let raya = mezcla(t.caja, t.sub, 50) & 0xffffff;
-        // izquierda: los títulos ocupan su propio renglón
-        let corte = d.grupos.iter().position(|g| g.0 == ANADIR).map_or(0, |i| i + 1);
-        let mut v: Vec<(Option<usize>, &str)> = Vec::with_capacity(d.grupos.len() + 2);
-        for (i, g) in d.grupos.iter().enumerate() {
-            if i == 0 {
-                v.push((None, "TEMAS"))
-            }
-            if i == corte {
-                v.push((None, "PAÍSES"))
-            }
-            v.push((Some(i), &g.0))
-        }
         let caben = ((y1 - y - 28) / AL) as usize;
-        let aqui = v.iter().position(|r| r.0 == Some(self.gf)).unwrap_or(0);
+        let (aqui, v) = (self.gf, &d.grupos);
         let ini = if aqui + 1 < caben { 0 } else { (aqui - caben / 2).min(v.len().saturating_sub(caben)) };
-        for (k, (i, n)) in v.iter().enumerate().skip(ini).take(caben) {
-            let ry = y + 14 + (k - ini) as i32 * AL;
-            let Some(i) = *i else {
+        for (i, (n, q)) in v.iter().enumerate().skip(ini).take(caben) {
+            let ry = y + 14 + (i - ini) as i32 * AL;
+            if let Some(n) = n.strip_prefix(TITULO) {
                 l.texto(F26, x + 30, ry + 36, n, ac);
                 continue;
-            };
+            }
             let (s, foco) = (i == self.gf, self.col == 0 && !self.riel);
             if s {
                 l.redondo(x + 14, ry, wi - 14, AL - 4, 16, if foco { ac } else { raya }, true)
             }
             let c = if s && foco { SOBRE } else { t.tinta };
-            let q = d.grupos[i].1;
-            let cu = if q > 0 { format!("{q}") } else { "+".into() };
+            let cu = if *q > 0 { format!("{q}") } else { "+".into() };
             l.texto_en(F30, x + 30, ry + 34, wi - 110, n, c);
             l.derecha(F26, x + wi - 16, ry + 33, &cu, if s && foco { SOBRE } else { t.sub });
         }
@@ -1437,12 +1485,22 @@ impl Ui {
         l.rect(dx - 7, y + 24, 2, y1 - y - 48, raya);
         // derecha
         let q = d.arch.len();
-        l.texto_en(F40, dx + 16, y + 54, wd - 200, d.grupos.get(self.gf).map_or("", |g| &g.0), t.tinta);
+        let titulo = d.grupos.get(self.gf).map_or("", |g| g.0.as_str());
+        // un aviso ocupa por unos segundos el renglón del título
+        if !self.aviso.is_empty() {
+            l.texto_en(F30, dx + 16, y + 52, wd - 40, self.aviso, ac);
+        } else {
+            l.texto_en(F40, dx + 16, y + 54, wd - if self.lado { 200 } else { 420 }, titulo, t.tinta);
+        }
         if q == 0 {
             l.texto(F30, dx + 16, y + 118, "Pulsa OK: dirección, nombre y país", t.sub);
             return;
         }
-        l.derecha(F26, x1 - 28, y + 52, &format!("{} de {q}", self.lf.min(q - 1) + 1), t.sub);
+        if self.aviso.is_empty() {
+            let n = format!("{} de {q}", self.lf.min(q - 1) + 1);
+            let ayuda = if self.lado || self.col == 0 { "" } else { "Mantén OK: favorito  ·  " };
+            l.derecha(F26, x1 - 28, y + 52, &format!("{ayuda}{n}"), t.sub);
+        }
         let ry0 = y + 76;
         let caben = ((y1 - ry0 - 12) / AL) as usize;
         let ini = self.lf.saturating_sub(caben / 2).min(q.saturating_sub(caben));
@@ -1462,41 +1520,23 @@ impl Ui {
             l.texto_en(F26, dx + wd - 24 - ar, ry + 33, 230, r, u);
         }
     }
-    /// Qué canal es, al cambiar: número, nombre y país, y los vecinos de CH+ y CH-. Arriba a la izquierda, y se va solo.
-    /// Si se pasó a otro país o filtro, ese nombre va en color.
-    fn dib_aviso(&self, l: &mut Lienzo, d: &Vivo, ac: u32) {
-        const F: (u32, u32, u32) = (0x14121a, 0x26222f, 0xa7a1b5);
-        let n = d.arch.len();
+    /// Qué canal es, al cambiar: una franja delgada con los colores del menú, que se va sola.
+    /// Si se pasó a otro país o tema, ese nombre va en color.
+    fn dib_aviso(&self, l: &mut Lienzo, d: &Vivo, ac: u32, t: &Tono) {
+        const AL: i32 = 48;
         let num = format!("{}", d.num);
-        let cifra = if num.len() > 3 { F40 } else { F64 };
-        let caja = (ancho(cifra, &num) + 44).max(112);
-        let resto = if d.pos == 0 { "Abriendo…" } else { d.resto.as_str() };
-        let chapa = ancho(F26, &d.lugar) + 32;
-        let medio = ancho(F40, &d.canal).min(480).max(chapa + 16 + ancho(F26, resto));
-        let vecino = |k: usize| d.arch.get(k).map_or("", |a| a.n.split('\t').next().unwrap_or(""));
-        let hay = n > 2 && d.viendo < n;
-        let (mas, menos) = (vecino((d.viendo.min(n) + 1) % n.max(1)), vecino((d.viendo.min(n) + n.max(1) - 1) % n.max(1)));
-        let lado = if hay { ancho(F26, mas).max(ancho(F26, menos)).min(260) + 118 } else { 0 };
-        let (x, y) = (48, 40);
-        l.redondo(x, y, caja + medio + 60 + lado, 128, 30, F.0, true);
-        // el número, en el color del menú
-        l.redondo(x + 8, y + 8, caja, 112, 24, ac, true);
-        let base = y + 64 + alto(cifra) / 2;
-        l.texto(cifra, x + 8 + (caja - ancho(cifra, &num)) / 2, base, &num, SOBRE);
-        let tx = x + caja + 32;
-        l.texto_en(F40, tx, y + 56, 480, &d.canal, 0xffffff);
-        l.redondo(tx, y + 74, chapa, 38, 19, if d.salto { ac } else { F.1 }, true);
-        l.texto(F26, tx + 16, y + 102, &d.lugar, if d.salto { SOBRE } else { 0xffffff });
-        l.texto(F26, tx + chapa + 16, y + 102, resto, F.2);
-        if hay {
-            let vx = tx + medio + 28;
-            l.rect(vx, y + 24, 2, 80, F.1);
-            for (k, (t, v)) in [("CH+", mas), ("CH-", menos)].iter().enumerate() {
-                let by = y + 54 + k as i32 * 44;
-                l.texto(F26, vx + 22, by, t, ac);
-                l.texto_en(F26, vx + 82, by, 260, v, F.2);
-            }
-        }
+        let caja = (ancho(F30, &num) + 28).max(AL);
+        let resto = if !self.aviso.is_empty() { self.aviso } else if d.pos == 0 { "Abriendo…" } else { "" };
+        let (a, b) = (ancho(F30, &d.canal).min(460), ancho(F26, &d.lugar));
+        let c = if resto.is_empty() { 0 } else { ancho(F26, resto) + 20 };
+        let (x, y) = (40, 32);
+        l.redondo(x, y, caja + a + b + c + 60, AL, 24, t.caja, true);
+        l.redondo(x, y, caja, AL, 24, ac, true);
+        l.texto(F30, x + (caja - ancho(F30, &num)) / 2, y + 35, &num, SOBRE);
+        l.texto_en(F30, x + caja + 16, y + 35, 460, &d.canal, t.tinta);
+        let q = x + caja + a + 38;
+        l.texto(F26, q, y + 34, &d.lugar, if d.salto { ac } else { t.sub });
+        l.texto(F26, q + b + 20, y + 34, resto, t.sub);
     }
     /// Barra del reproductor. En los videos aparece al tocar el control y se va sola.
     fn dib_toca(&self, l: &mut Lienzo, d: &Vivo, ac: u32, musica: bool) {
@@ -1511,7 +1551,7 @@ impl Ui {
             return;
         }
         if canal {
-            return self.dib_aviso(l, d, ac);
+            return self.dib_aviso(l, d, ac, if self.claro { &CLA } else { &OSC });
         }
         l.redondo(120, 520, 1040, 152, 30, 0x14121a, true);
         let tx = |s: i32| {

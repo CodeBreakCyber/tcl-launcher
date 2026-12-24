@@ -140,8 +140,8 @@ pub extern "C" fn tecla(k: u32) -> u32 {
         Pide::Canales => {
             let t = ui::junta(LISTA, "");
             ui::apunta(&t, &mut e.d);
-            ui::canales(&t, &mut e.d, &mut Vec::new(), 0);
-            e.u.gf = 0;
+            ui::canales(&t, &mut e.d, &mut Vec::new(), 1);
+            e.u.gf = 1;
             e.u.col = 0;
             e.u.todo();
             0

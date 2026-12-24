@@ -299,9 +299,11 @@ fn abre_arch(base: &str, d: &mut Vivo, dires: &[String]) {
 /// Lista de canales que trae la TV; ver `ui::paises`.
 fn lista() -> String {
     let (t, m) = (tv::leer(c"/OAD/indice/canales").unwrap_or_default(), tv::leer(PROPIOS).unwrap_or_default());
-    junta(&String::from_utf8_lossy(&t), &String::from_utf8_lossy(&m))
+    let f = tv::leer(FAVS).unwrap_or_default();
+    con_favoritos(junta(&String::from_utf8_lossy(&t), &String::from_utf8_lossy(&m)), &String::from_utf8_lossy(&f))
 }
 /// Canales que añadió quien usa la TV; aparte, para que una lista nueva no los borre.
+const FAVS: &CStr = c"/OAD/indice/favoritos";
 const PROPIOS: &CStr = c"/OAD/indice/mios";
 /// Último canal que se vio de verdad: «grupo» y «dirección», una por línea.
 const ULTIMO: &CStr = c"/OAD/indice/canal";
@@ -646,6 +648,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
     let mut todo_usb: Vec<Arch> = Vec::new();
     let mut dires: Vec<String> = Vec::new();
     let mut lis = String::new();
+    let (mut caidas, mut pasa) = (0, false);
     let mut sigue: Option<usize> = None;
     let mut prueba = 0;
     let mut quita: Option<usize> = None;
@@ -1152,6 +1155,12 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                 ks.push(q)
             }
         }
+        if pasa && !u.lado {
+            pasa = false;
+            if toco && d.cat == CANALES {
+                ks.push(K::CanalMas)
+            }
+        }
         if ok > 0 && ms() - ok > 650 {
             ok = -1;
             ks.push(K::Largo)
@@ -1270,7 +1279,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                     d.suena.clear();
                     u.col = 0;
                     u.lf = 0;
-                    u.gf = d.grupos.iter().position(|g| g.0 == g0).unwrap_or(0);
+                    u.gf = d.grupos.iter().position(|g| g.0 == g0).unwrap_or_else(|| otro_grupo(&lis, 0, true));
                     canales(&lis, &mut d, &mut dires, u.gf);
                     if let Some(j) = dires.iter().position(|x| x == dir) {
                         sigue = Some(j)
@@ -1317,6 +1326,31 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                         sigue = Some(dires.len() - 1)
                     }
                 }
+                Pide::Favorito(j) if j < dires.len() => {
+                    let f = tv::leer(FAVS).unwrap_or_default();
+                    // el lugar acompaña al nombre: en un grupo de país es el país, no la calidad
+                    let a = &d.arch[j].n;
+                    let (n, q) = a.split_once('\t').unwrap_or((a, ""));
+                    let tema = matches!(q, "" | "Tuyo") || q.starts_with(|c: char| c.is_ascii_digit());
+                    let canal = format!("{n}\t{}", if tema { &d.pais } else { q });
+                    let (f, puesto) = marca_favorito(&String::from_utf8_lossy(&f), &canal, &dires[j]);
+                    tv::guardar(FAVS, c"/OAD/indice/favoritos.n", f.as_bytes());
+                    hito(c"favoritos", f.lines().count() as c_int);
+                    // los grupos se corren si aparece o desaparece «Favoritos»: se buscan por nombre
+                    let nombre = |i: usize| d.grupos.get(i).map(|g| g.0.clone()).unwrap_or_default();
+                    let (gf, gs) = (nombre(u.gf), nombre(u.gs));
+                    lis = lista();
+                    apunta(&lis, &mut d);
+                    let sitio = |g: &str| d.grupos.iter().position(|x| x.0 == g).unwrap_or_else(|| otro_grupo(&lis, 0, true));
+                    (u.gf, u.gs) = (sitio(&gf), sitio(&gs));
+                    canales(&lis, &mut d, &mut dires, u.gf);
+                    d.viendo = dires.iter().position(|x| *x == d.suena).unwrap_or(usize::MAX);
+                    u.lf = u.lf.min(dires.len().saturating_sub(1));
+                    aviso = ms().max(1);
+                    u.aviso = if puesto { "Guardado en Favoritos" } else { "Quitado de Favoritos" };
+                    u.todo()
+                }
+                Pide::Favorito(_) => {}
                 // se pide dos veces, para no quitarlo sin querer
                 Pide::Borra(j) => {
                     aviso = ms().max(1);
@@ -1694,6 +1728,7 @@ hito(c"reproductor: sin entrada", t.entrada(34));
         // se recuerda solo un canal que de verdad se vio 10 s
         if toco && !u.lado && d.cat == CANALES && d.pos >= 10 && visto != d.viendo.wrapping_add(1) {
             visto = d.viendo.wrapping_add(1);
+            caidas = 0;
             if let Some(x) = dires.get(d.viendo) {
                 tv::guardar(ULTIMO, c"/OAD/indice/canal.n", format!("{}\n{x}\n", d.pais).as_bytes());
             }
@@ -1734,7 +1769,21 @@ hito(c"reproductor: sin entrada", t.entrada(34));
                     d.dur = 0;
                     abre_arch(&ruta_usb, &mut d, &dires);
                     u.todo()
+                } else if d.cat == CANALES && caidas < 4 && !dires.is_empty() {
+                    // un canal que se cae no saca a nadie de aquí: si se estaba viendo se reabre, y si no abre se pasa al siguiente
+                    caidas += 1;
+                    if d.pos >= 10 && d.viendo < dires.len() {
+                        d.pos = 0;
+                        abre_arch(&ruta_usb, &mut d, &dires)
+                    } else {
+                        pasa = true
+                    }
+                    aviso = ms().max(1);
+                    u.aviso = if pasa { "No responde, paso al siguiente" } else { "Se cortó, lo abro de nuevo" };
+                    barra = ms().max(1);
+                    u.sucio.push(zona(&d))
                 } else {
+                    caidas = 0;
                     toco = false;
                     suelta = cierra_toca();
                     quieta = false;
@@ -1742,7 +1791,7 @@ hito(c"reproductor: sin entrada", t.entrada(34));
                     if mal {
                         aviso = ms().max(1);
                         u.aviso = if d.cat == CANALES {
-                            "Ese canal no responde ahora. Prueba otro"
+                            "Varios canales seguidos no responden. Revisa el Wi-Fi o prueba otro"
                         } else {
                             "La TV no puede reproducir ese archivo"
                         };
