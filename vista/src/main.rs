@@ -486,6 +486,26 @@ fn main() {
         let mut z = 12345u32;
         d.viendo = 0;
         u.pintar(&mut l, f, &d);
+        // mover cosas a mano: nada se sale ni pinta distinto, y lo movido se guarda
+        if est[6] == 0 {
+            u.p = P::Mover;
+            u.f = 0;
+            for i in 0..60 {
+                z = z.wrapping_mul(1664525).wrapping_add(1013904223);
+                let k = [Arriba, Abajo, Izq, Der, Der, Abajo, Ok, Arriba, Izq, Arriba][(z >> 16) as usize % 10];
+                u.tecla(k, &d);
+                u.pintar(&mut l, f, &d);
+                assert!(u.p == P::Mover, "se sale de mover en {i}");
+            }
+            u.tecla(Atras, &d);
+            let mut w = clasico();
+            w.nfondos = 8;
+            w.pon_extras(extras.clone());
+            w.cargar(&u.conf());
+            assert!(w.mov == u.mov && w.est == u.est);
+            u.al_inicio();
+            u.pintar(&mut l, f, &d);
+        }
         for i in 0..700 {
             z = z.wrapping_mul(1664525).wrapping_add(1013904223);
             let k = [Arriba, Abajo, Abajo, Izq, Der, Der, Ok, Ok, Largo, Atras, Inicio, Menu][(z >> 16) as usize % 12];
@@ -569,12 +589,26 @@ fn main() {
         ("i3b", [3, 0, 1, 2, 0, 1, 0], 3, 0, P::Imagen, 1),
         ("i3c", [3, 0, 1, 2, 0, 1, 0], 3, 0, P::Reloj, 0),
         ("i3d", [3, 0, 1, 2, 0, 1, 0], 3, 0, P::Red, 1),
+        ("i0a", [0, 0, 1, 0, 0, 0, 0], 3, 0, P::Aspecto, 1),
+        ("m1", [1, 0, 1, 1, 0, 0, 0], 5, 0, P::Mover, 0),
+        ("m2", [2, 1, 1, 0, 3, 2, 0], 6, 1, P::Mover, 2),
+        ("m3", [3, 0, 1, 2, 0, 1, 0], 3, 0, P::Mover, 1),
     ] {
         let mut u = clasico();
         u.nfondos = 17;
         u.pon_extras(extras.clone());
         u.apps = vec![0, 7, 8, 3, 9, 5, 4, 1];
         (u.est, u.fondo, u.acento, u.p, u.f) = (est, bg, ac, p, f0);
+        if n == "m1" {
+            for k in [Izq; 14].iter().chain(&[Arriba, Arriba, Ok, Der, Der, Der, Ok, Ok]) {
+                u.tecla(*k, &d);
+            }
+        }
+        if n == "m2" {
+            for k in [Arriba; 3] {
+                u.tecla(k, &d);
+            }
+        }
         let mut l = gfx::Lienzo::new(1280, 720);
         u.pintar(&mut l, &fo(bg), &d);
         let mut o = std::fs::File::create(format!("{n}.ppm")).unwrap();

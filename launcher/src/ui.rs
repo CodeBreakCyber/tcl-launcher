@@ -25,6 +25,7 @@ pub enum P {
     Reloj,
     Nuevo,
     Posicion,
+    Mover,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum K {
@@ -305,6 +306,8 @@ pub struct Ui {
     pub usos: Vec<u32>,
     /// Estilo, iconos, tamaño y sitio de cada cosa; ver `estilo`.
     pub est: [usize; 7],
+    /// Lo que se movió a mano en cada estilo: hora, clima y apps.
+    pub mov: [[(i32, i32); 3]; 4],
     borroso: Vec<u32>,
     de_quien: u64,
     pub extra: Vec<Extra>,
@@ -565,6 +568,7 @@ impl Ui {
             apps: alloc::vec![0, 7, 6, 3, 2, 5, 4],
             usos: alloc::vec![0; NA],
             est: [1, 0, 1, 1, 0, 0, 0],
+            mov: [[(0, 0); 3]; 4],
             borroso: Vec::new(),
             de_quien: 0,
             extra: Vec::new(),
@@ -620,6 +624,10 @@ impl Ui {
         for u in &self.est {
             s.push_str(&format!(" {u}"))
         }
+        s.push_str("\nmover");
+        for (x, y) in self.mov.iter().flatten() {
+            s.push_str(&format!(" {x} {y}"))
+        }
         s.push_str(&format!("\nreloj {} {} {} {}\n", self.reloj[0], self.reloj[1], self.reloj[2], self.reloj[3]));
         s
     }
@@ -654,6 +662,12 @@ impl Ui {
                 }
                 "reloj" if n.len() == 4 => {
                     self.reloj = [n[0].min(DISENO.len() - 1), n[1].min(1), n[2].min(1), n[3].min(1)]
+                }
+                "mover" => {
+                    let v: Vec<i32> = l.split(' ').skip(1).filter_map(|x| x.parse().ok()).filter(|x: &i32| x.abs() < 1280).collect();
+                    if v.len() == 24 {
+                        self.mov = core::array::from_fn(|e| core::array::from_fn(|q| (v[e * 6 + q * 2], v[e * 6 + q * 2 + 1])))
+                    }
                 }
                 "estilo" if n.len() == 7 => {
                     let t = [ESTILO.len(), 3, 3, 3, 5, 3, 3];
@@ -794,10 +808,10 @@ impl Ui {
                 },
                 ir(ic::RELOJ, "Reloj", DISENO[self.reloj[0]], P::Reloj)
             ],
-            P::Posicion => [(TAMA, ic::TIENDA), (HOR, ic::RELOJ), (CLI, ic::NUBESOL), (BAR, ic::DER), (WIF, ic::WIFI4)]
+            P::Posicion => core::iter::once(ir(ic::ESTRELLA, "Mover a mi gusto", "Con las flechas", P::Mover)).chain([(TAMA, ic::TIENDA), (HOR, ic::RELOJ), (CLI, ic::NUBESOL), (BAR, ic::DER), (WIF, ic::WIFI4)]
                 .iter()
                 .filter(|q| !self.opciones(q.0).is_empty())
-                .map(|q| es(q.1, q.0))
+                .map(|q| es(q.1, q.0)))
                 .collect(),
             P::Reloj => [
                 ("Diseño", ic::RELOJ, DISENO[self.reloj[0]]),
@@ -986,20 +1000,21 @@ impl Ui {
         self.sucio.push(TODO)
     }
     fn caja_de(&self, i: usize) -> R {
-        let (x, y, w, h) = if self.p == P::Inicio {
+        let (x, y, w, h) = if self.casa() {
             let q = T[(i - self.desde()).min(T.len() - 1)];
-            (q.0 + self.dx(), q.1, q.2, q.3)
+            let (ox, oy) = self.corre(2);
+            (q.0 + self.dx() + ox, q.1 + oy - 4, q.2, q.3 + 12)
         } else if self.p == P::Panel {
             (PX, PY + i as i32 * PH, PW, PH - 6)
         } else {
             let (v, q) = (i - self.desde(), self.dentro(false));
             (q.x, q.y + v as i32 * q.paso, q.w, q.alto)
         };
-        (x - 10, y - 10, x + w + 10, y + h + 10)
+        (x - 32, y - 32, x + w + 32, y + h + 32)
     }
     fn desde(&self) -> usize {
         // el inicio enseña dos filas; baja cuando hay más
-        if self.p == P::Inicio {
+        if self.casa() {
             return (self.f / 4).saturating_sub(1) * 4;
         }
         if self.p == P::Panel {
@@ -1046,7 +1061,7 @@ impl Ui {
                     }
                 }
                 self.lf = 0;
-                self.sucio.push(self.marco().0);
+                self.sucio.push(self.zona_lista());
                 return Pide::Ver(self.gf);
             }
             (K::Der | K::Ok, 0) if n > 0 => self.col = 1,
@@ -1080,8 +1095,13 @@ impl Ui {
             (K::Atras, _) => return Pide::Sube,
             _ => return Pide::Nada,
         }
-        self.sucio.push(self.marco().0);
+        self.sucio.push(self.zona_lista());
         Pide::Nada
+    }
+    /// La lista con la sombra de lo elegido, que sobresale un poco.
+    fn zona_lista(&self) -> R {
+        let (r, m) = (self.marco().0, if self.lado { 0 } else { 26 });
+        (r.0 - m, r.1 - m, r.2 + m, r.3 + m)
     }
     /// Sitio de la lista de canales, y el ancho de sus dos columnas.
     fn marco(&self) -> (R, i32, i32) {
@@ -1111,7 +1131,8 @@ impl Ui {
         let v = self.caja_de(self.f);
         if self.p == P::Inicio && self.f / 4 != n / 4 {
             // las marcas de fila
-            self.sucio.push((1238 + self.dx(), 360, 1264 + self.dx(), 672))
+            let (ox, oy) = self.corre(2);
+            self.sucio.push((1238 + self.dx() + ox, 360 + oy, 1264 + self.dx() + ox, 672 + oy))
         }
         self.f = n;
         if self.desde() != a {
@@ -1124,7 +1145,11 @@ impl Ui {
     }
     /// Tras cambiar los datos, el foco no puede quedar fuera de la lista.
     pub fn ajustar(&mut self, d: &Vivo) {
-        let n = if self.p == P::Inicio { self.apps.len() + 1 } else { self.filas(d).len() };
+        let n = if self.p == P::Mover {
+            3
+        } else if self.p == P::Inicio {
+            self.apps.len() + 1
+        } else { self.filas(d).len() };
         if self.f >= n.max(1) {
             self.f = n.max(1) - 1;
             self.todo()
@@ -1162,7 +1187,23 @@ impl Ui {
                     _ => Pide::Nada,
                 }
             }
-            // en un canal las flechas no cambian nada: para eso están CH+ y CH−
+            P::Mover => {
+                match k {
+                    K::Izq => self.arrastra((-1, 0), d),
+                    K::Der => self.arrastra((1, 0), d),
+                    K::Arriba => self.arrastra((0, -1), d),
+                    K::Abajo => self.arrastra((0, 1), d),
+                    K::Ok => self.otra(d),
+                    K::Menu => {
+                        self.mov[self.est[EST]] = [(0, 0); 3];
+                        self.cambio = true;
+                        self.todo()
+                    }
+                    K::Atras => self.atras(),
+                    _ => {}
+                }
+                return Pide::Nada;
+            }
             P::Nuevo => {
                 return match self.nuevo.tecla(k, &mut self.sucio) {
                     Hace::Nada => Pide::Nada,
@@ -1484,13 +1525,18 @@ impl Ui {
         if l.w < 1280 || l.b.len() < 1280 * 720 {
             return Vec::new();
         }
-        let v = core::mem::take(&mut self.sucio);
+        let mut v = core::mem::take(&mut self.sucio);
+        // nunca fuera de la pantalla
+        for r in &mut v {
+            *r = (r.0.max(0), r.1.max(0), r.2.min(1280), r.3.min(720))
+        }
+        v.retain(|r| r.0 < r.2 && r.1 < r.3);
         if v.is_empty() {
             return v;
         }
         // otra foto: se prepara su vidrio
         let k = foto.iter().step_by(9973).fold(foto.len() as u64, |s, p| s.wrapping_mul(31).wrapping_add(*p as u64));
-        if k != self.de_quien && self.est[EST] != 0 {
+        if k != self.de_quien {
             self.de_quien = k;
             self.borroso = borroso(foto)
         }
@@ -1518,6 +1564,9 @@ impl Ui {
         }
         if self.abre.is_some() {
             return;
+        }
+        if self.p == P::Mover || self.p == P::Inicio && self.mov[self.est[EST]] != [(0, 0); 3] {
+            return self.todo();
         }
         if self.est[EST] != 0 && !matches!(self.p, P::Reposo | P::Foto | P::Toca | P::Panel | P::Nuevo) {
             // solo cambia lo de arriba; las apps y las filas se quedan como están
@@ -1615,7 +1664,12 @@ impl Ui {
     fn dib_vivo(&self, l: &mut Lienzo, d: &Vivo, ac: u32, t: &Tono) {
         const AL: i32 = 50;
         let ((x, y, x1, y1), wi, wd) = self.marco();
-        l.redondo(x, y, x1 - x, y1 - y, 28, t.caja, true);
+        // encima de un canal no hay fondo que esmerilar
+        if self.lado {
+            l.redondo(x, y, x1 - x, y1 - y, 28, t.caja, true)
+        } else {
+            self.vidrio(l, (x, y, x1 - x, y1 - y), 28)
+        }
         if d.grupos.len() < 2 {
             l.texto(F30, x + 32, y + 60, "Falta la lista de canales", t.tinta);
             return;
@@ -1632,7 +1686,13 @@ impl Ui {
             }
             let (s, foco) = (i == self.gf, self.col == 0 && !self.riel);
             if s {
-                l.redondo(x + 14, ry, wi - 14, AL - 4, 16, if foco { ac } else { raya }, true)
+                if foco && !self.lado {
+                    self.alza(l, (x + 12, ry - 2, wi - 10, AL), 18)
+                } else {
+                    l.alfa = if foco || self.lado { 255 } else { 60 };
+                    l.redondo(x + 14, ry, wi - 14, AL - 4, 16, if foco { ac } else if self.lado { raya } else { t.tinta }, true);
+                    l.alfa = 255
+                }
             }
             let c = if s && foco { SOBRE } else { t.tinta };
             let cu = if *q > 0 { format!("{q}") } else { "+".into() };
@@ -1640,7 +1700,9 @@ impl Ui {
             l.derecha(F26, x + wi - 16, ry + 33, &cu, if s && foco { SOBRE } else { t.sub });
         }
         let dx = x + wi + 14;
-        l.rect(dx - 7, y + 24, 2, y1 - y - 48, raya);
+        l.alfa = if self.lado { 255 } else { 50 };
+        l.rect(dx - 7, y + 24, 2, y1 - y - 48, if self.lado { raya } else { t.tinta });
+        l.alfa = 255;
         // derecha
         let q = d.arch.len();
         let titulo = d.grupos.get(self.gf).map_or("", |g| g.0.as_str());
@@ -1666,7 +1728,11 @@ impl Ui {
             let ry = ry0 + (i - ini) as i32 * AL;
             let s = i == self.lf && self.col == 1 && !self.riel;
             if s {
-                l.redondo(dx, ry, wd - 14 + 6, AL - 4, 16, ac, true)
+                if self.lado {
+                    l.redondo(dx, ry, wd - 14 + 6, AL - 4, 16, ac, true)
+                } else {
+                    self.alza(l, (dx - 2, ry - 2, wd - 4, AL), 18)
+                }
             }
             let suena = self.lado && i == d.viendo;
             let (n, r) = a.n.split_once('\t').unwrap_or((&a.n, ""));
@@ -1784,39 +1850,46 @@ impl Ui {
             l.alfa = 190;
             l.rect(0, 0, 1280, 720, 0x08070c);
             l.alfa = 255;
-            self.tarjeta(l, (490, 245, 300, 180), Some(a));
+            self.tarjeta(l, (490, 245, 300, 180), Some(a), false);
             let q = format!("Abriendo {}…", self.nombre(a));
             l.texto(F40, (1280 - ancho(F40, &q)) / 2, 500, &q, 0xffffff);
             return;
         }
-        if self.p == P::Inicio {
+        if self.casa() {
             self.dib_arriba(l, d, ac);
             if self.est[EST] != 0 {
                 self.dib_apps(l, ac);
                 self.dib_barra(l, ac);
+                if self.p == P::Mover {
+                    return self.dib_mover(l, d);
+                }
                 return self.dib_nota(l);
             }
             self.dib_nota(l);
-            let dx = self.dx();
+            let (ox, oy) = self.corre(2);
+            let dx = self.dx() + ox;
             let vi = self.visibles();
-            let (n, de) = (vi.len() + 1, if self.p == P::Inicio { self.desde() } else { 0 });
+            let (n, de) = (vi.len() + 1, self.desde());
             // más filas que las que caben: una marca por fila a la derecha
             let filas = (n as i32 + 3) / 4;
             for q in (0..filas).filter(|_| filas > 2) {
                 let aqui = q as usize == self.f / 4;
-                l.redondo(1246 + dx, 516 - filas * 12 + q * 24, 8, if aqui { 20 } else { 8 }, 4, if aqui { ac } else { 0xffffff }, true)
+                l.redondo(1246 + dx, 516 + oy - filas * 12 + q * 24, 8, if aqui { 20 } else { 8 }, 4, if aqui { ac } else { 0xffffff }, true)
             }
             for i in de..n.min(de + T.len()) {
                 let (x, y, w, h) = T[i - de];
-                let x = x + dx;
+                let (x, y) = (x + dx, y + oy);
                 let s = !self.riel && i == self.f;
-                let g = if s { 1 } else { 0 };
-                if s {
-                    l.redondo(x - 10, y - 10, w + 20, h + 20, 32, 0xffffff, true);
-                    l.redondo(x - 5, y - 5, w + 10, h + 10, 27, 0x0e0c14, true)
+                if !s {
+                    self.tarjeta(l, (x, y, w, h), vi.get(i).copied(), false)
                 }
-                let r = (x - g, y - g, w + 2 * g, h + 2 * g);
-                self.tarjeta(l, r, vi.get(i).copied())
+            }
+            // la elegida al final, para que su sombra caiga sobre las vecinas
+            if !self.riel && self.f >= de && self.f < n.min(de + T.len()) {
+                let (x, y, w, h) = T[self.f - de];
+                let r = (x + dx - 7, y + oy - 12, w + 14, h + 14);
+                self.alza(l, r, 28);
+                self.tarjeta(l, r, vi.get(self.f).copied(), true)
             }
         } else {
             l.alfa = if self.est[EST] == 0 { 110 } else { 64 };
@@ -1931,14 +2004,16 @@ impl Ui {
             }
         }
         if self.est[EST] != 0 || self.barra() != 0 {
-            return self.dib_barra(l, ac);
+            self.dib_barra(l, ac);
+            if self.p == P::Mover {
+                self.dib_mover(l, d)
+            }
+            return;
         }
         // riel: con foco se abre y muestra los nombres
         let w = if self.riel { 324 } else { 120 };
-        l.alfa = if self.riel { 255 } else { 188 };
-        l.rect(0, 0, w, 720, t.caja);
-        l.alfa = 255;
-        let act = self.pila.get(1).map_or(self.p, |x| x.0);
+        self.vidrio(l, (0, 0, w, 720), 0);
+        let act = if self.casa() { P::Inicio } else { self.pila.get(1).map_or(self.p, |x| x.0) };
         for (i, (n, ico, p)) in RIEL.iter().enumerate() {
             let y = 84 + i as i32 * 94;
             let s = if self.riel { i == self.rf } else { *p == act };
@@ -1950,6 +2025,9 @@ impl Ui {
             if self.riel {
                 l.texto(F30, 100, y + 48, n, c);
             }
+        }
+        if self.p == P::Mover {
+            self.dib_mover(l, d)
         }
     }
 }

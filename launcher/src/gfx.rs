@@ -246,7 +246,7 @@ impl Lienzo {
         }
     }
     /// Vidrio esmerilado: el fondo borroso `b` (160x90) teñido, en un rectángulo redondeado.
-    pub fn esmerila(&mut self, b: &[u32], x: i32, y: i32, w: i32, h: i32, r: i32, c: u32, op: u32) {
+    pub fn esmerila(&mut self, b: &[u32], x: i32, y: i32, w: i32, h: i32, r: i32, c: u32, (o0, o1): (u32, u32)) {
         if b.len() < 160 * 90 {
             let k = self.alfa;
             self.alfa = 200;
@@ -270,6 +270,8 @@ impl Lienzo {
         };
         let mut fila = [0u32; 161];
         for j in y.max(v.1)..(y + h).min(v.3) {
+            // más cuerpo abajo que arriba, o al revés: así no queda plano
+            let op = (o0 * (y + h - j) as u32 + o1 * (j - y) as u32) / h as u32;
             let (q, f) = casilla(j, 90);
             let (u, s) = (&b[q * 160..q * 160 + 160], (q + 1).min(89) * 160);
             for (i, d) in fila[..160].iter_mut().enumerate() {

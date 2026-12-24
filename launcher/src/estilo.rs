@@ -33,6 +33,16 @@ pub struct Dentro {
     pub tit: (i32, i32, i32),
     pub marca: i32,
 }
+/// Sitio de cada cosa del inicio; `x0` y `x1` son los bordes que siguen la fecha y el saludo.
+struct Sitios {
+    reloj: (i32, i32, Est),
+    x0: i32,
+    x1: i32,
+    y: i32,
+    wifi: R,
+    clima: Option<(i32, i32, i32)>,
+    hora: R,
+}
 /// La x de algo de ancho `w` puesto a la izquierda, al centro o a la derecha.
 fn anclado(a: usize, x0: i32, x1: i32, w: i32) -> i32 {
     match a {
@@ -113,6 +123,14 @@ impl Ui {
             let r = RECOMIENDA[self.est[EST]];
             (self.est[HOR], self.est[CLI], self.est[BAR]) = (r[0], r[1], r[2])
         }
+        // si cambia el sitio o el tamaño de algo, lo movido a mano de ese algo vuelve a su lugar
+        let m = &mut self.mov[self.est[EST]];
+        match k {
+            HOR => (m[0], m[2]) = ((0, 0), (0, 0)),
+            CLI => m[1] = (0, 0),
+            TAMA | BAR => *m = [(0, 0); 3],
+            _ => {}
+        }
         self.cambio = true;
         self.todo()
     }
@@ -139,6 +157,11 @@ impl Ui {
     }
     /// Panel de apps: rectángulo, lado de cada casilla y filas a la vista.
     fn cuadro(&self) -> (R, i32, usize) {
+        let ((x, y, w, h), g, f) = self.cuadro_fijo();
+        let (ox, oy) = self.corre(2);
+        ((x + ox, y + oy, w, h), g, f)
+    }
+    fn cuadro_fijo(&self) -> (R, i32, usize) {
         let k = self.val(TAMA);
         let (g, c) = ([116, 150, 168][k], self.columnas());
         let n = (self.apps.len() + c) / c;
@@ -183,7 +206,7 @@ impl Ui {
             2 => {
                 let w = [112, 128, 150][k];
                 let (x0, x1) = self.area();
-                let x = anclado(self.val(HOR), x0, x1, w * m as i32 + 24) + 12;
+                let x = anclado(self.val(HOR), x0, x1, w * m as i32 + 24) + 12 + self.corre(2).0;
                 (x + w * (a - de) as i32 - 34, z.1, x + w * (b - de + 1) as i32 + 34, z.3)
             }
             3 => {
@@ -207,7 +230,8 @@ impl Ui {
             let (x, y, w, h) = self.cuadro().0;
             (x - 44, y - 50, x + w + 44, y + h + 50)
         } else {
-            (0, 440, 1280, 720)
+            let y = self.corre(2).1;
+            (0, (440 + y).max(0), 1280, (720 + y).min(720))
         }
     }
     /// Lo que hay que repintar al moverse por la barra.
@@ -217,6 +241,7 @@ impl Ui {
             (_, 0) => (0, 130, 380, 600),
             (_, 1) => (900, 130, 1280, 600),
             (_, 2) => (30, 10, 700, 150),
+            _ if self.casa() => self.zona_apps(),
             _ => (0, 440, 1280, 720),
         }
     }
@@ -275,15 +300,23 @@ impl Ui {
     }
     /// Dónde va el reloj en esta pantalla, y cómo: si no cabe entero se queda sin segundos o más pequeño.
     pub fn reloj_en(&self, h: (u32, u32)) -> (i32, i32, Est) {
+        let (x, y, e) = self.reloj_fijo(h);
+        if !self.casa() {
+            return (x, y, e);
+        }
+        let (ox, oy) = self.corre(0);
+        ((x + ox).min(1268 - medida(h, e).1).max(12), y + oy, e)
+    }
+    fn reloj_fijo(&self, h: (u32, u32)) -> (i32, i32, Est) {
         let e = self.reloj;
         let (a, b, y, ancla) = match self.p {
-            P::Inicio => {
+            P::Inicio | P::Mover => {
                 let (a, b) = self.area();
                 let s = self.est[EST];
                 let (a, b) = if s != 3 {
                     (a, b)
                 } else {
-                    let (x, _, w, _) = self.cuadro().0;
+                    let (x, _, w, _) = self.cuadro_fijo().0;
                     if self.val(HOR) == 0 { (a, x - 30) } else { (x + w + 30, b) }
                 };
                 let baja = match s {
@@ -308,7 +341,7 @@ impl Ui {
             }
         };
         // en tarjetas a la izquierda queda como siempre
-        if self.est[EST] == 0 && self.p == P::Inicio && ancla == 0 {
+        if self.est[EST] == 0 && self.casa() && ancla == 0 {
             let (x, y) = sitio(P::Inicio, h, e);
             return (x + self.dx(), y, e);
         }
@@ -319,12 +352,17 @@ impl Ui {
         if medida(h, e).1 > b - a {
             e[1] = 1
         }
-        let y = if self.p == P::Inicio { y - base(self.reloj) + base(e) } else { y };
+        let y = if self.casa() { y - base(self.reloj) + base(e) } else { y };
         (anclado(ancla, a, b, medida(h, e).1), y, e)
     }
-    fn vidrio(&self, l: &mut Lienzo, (x, y, w, h): R, r: i32) {
-        let (c, op) = if self.claro { (0xf7f3ec, 176) } else { (0x0e1018, 112) };
+    pub fn vidrio(&self, l: &mut Lienzo, (x, y, w, h): R, r: i32) {
+        let (c, op) = if self.claro { (0xf7f3ec, (196, 164)) } else { (0x0e1018, (92, 140)) };
         l.esmerila(&self.borroso, x, y, w, h, r, c, op)
+    }
+    /// Lo elegido, igual en todo el menú: levantado, con sombra, y del color del menú mezclado con el fondo.
+    pub fn alza(&self, l: &mut Lienzo, r: R, radio: i32) {
+        elevado(l, r, radio);
+        l.esmerila(&self.borroso, r.0, r.1, r.2, r.3, radio, ac_de(self), (236, 196))
     }
     fn tono(&self) -> &'static Tono {
         if self.claro { &CLA } else { &OSC }
@@ -399,13 +437,16 @@ impl Ui {
         }
     }
     /// Tarjeta suelta: vidrio, icono y nombre al lado.
-    pub fn tarjeta(&self, l: &mut Lienzo, r: R, a: Option<usize>) {
+    pub fn tarjeta(&self, l: &mut Lienzo, r: R, a: Option<usize>, alta: bool) {
         let (x, y, w, h) = r;
-        vidrio(l, r);
+        if !alta {
+            vidrio(l, r)
+        }
         let cy = y + h / 2;
         let x0 = x + w / 2 - 103; // mismo punto en todas: la columna de emblemas queda alineada
-        self.app(l, a, x0 + 32, cy, 64);
-        l.texto_en(F30, x0 + 80, cy + 11, x + w - x0 - 92, self.corto(a), 0xffffff);
+        let q = if alta { 72 } else { 64 };
+        self.app(l, a, x0 + 32, cy, q);
+        l.texto_en(F30, x0 + 80, cy + 11, x + w - x0 - 92, self.corto(a), if alta { SOBRE } else { 0xffffff });
     }
     /// Apps del inicio en los tres estilos nuevos.
     pub fn dib_apps(&self, l: &mut Lienzo, ac: u32) {
@@ -415,6 +456,7 @@ impl Ui {
         let (de, m) = self.ventana();
         let sel = if self.riel { usize::MAX } else { self.f.min(n - 1) };
         let quien = |i: usize| vi.get(i).copied();
+        let (ox, oy) = self.corre(2);
         match self.est[EST] {
             1 => {
                 let (b, sep) = ([52, 66, 80][k], [12, 16, 18][k]);
@@ -429,19 +471,19 @@ impl Ui {
                 };
                 let apps: i32 = (de..de + m).map(|i| lado(i) + sep).sum();
                 let w = 48 + apps + 34 + 5 * 52 - 8;
-                let (x0, y0) = (640 - w / 2, 652 - b);
+                let (x0, y0) = (640 - w / 2 + ox, 652 - b + oy);
                 elevado(l, (x0, y0, w, b + 32), 32);
                 self.vidrio(l, (x0, y0, w, b + 32), 32);
                 let mut x = x0 + 24;
                 // hay más hacia ese lado
                 if de > 0 {
-                    l.redondo(x0 + 9, 662 - b / 2, 6, 12, 3, t.sub, true)
+                    l.redondo(x0 + 9, 662 - b / 2 + oy, 6, 12, 3, t.sub, true)
                 }
                 for i in de..de + m {
                     let q = lado(i);
                     let cx = x + q / 2;
                     if i == sel {
-                        let cy = 650 - q / 2;
+                        let cy = 650 - q / 2 + oy;
                         elevado(l, (cx - q / 2, cy - q / 2, q, q), q * 28 / 100);
                         self.app(l, quien(i), cx, cy, q);
                         let s = self.corto(quien(i));
@@ -449,9 +491,9 @@ impl Ui {
                         let xx = (cx - a / 2).clamp(12, 1268 - a);
                         self.vidrio(l, (xx, cy - q / 2 - 60, a, 46), 23);
                         l.texto_en(F30, xx + 20, cy - q / 2 - 27, 360, s, t.tinta);
-                        l.redondo(cx - 7, 672, 14, 6, 3, ac, true)
+                        l.redondo(cx - 7, 672 + oy, 14, 6, 3, ac, true)
                     } else {
-                        self.app(l, quien(i), cx, 668 - q / 2, q)
+                        self.app(l, quien(i), cx, 668 - q / 2 + oy, q)
                     }
                     x += q + sep
                 }
@@ -459,20 +501,20 @@ impl Ui {
                 l.redondo(x + 6, y0 + 20, 2, b - 8, 1, t.sub, true);
                 l.alfa = 255;
                 if de + m < n {
-                    l.redondo(x - 6, 662 - b / 2, 6, 12, 3, t.sub, true)
+                    l.redondo(x - 6, 662 - b / 2 + oy, 6, 12, 3, t.sub, true)
                 }
                 for (i, (s, ico, _)) in RIEL.iter().enumerate().skip(1) {
                     let cx = x + 48 + (i as i32 - 1) * 52;
-                    let cy = 668 - b / 2;
+                    let cy = 668 - b / 2 + oy;
                     self.boton(l, *ico, s, (cx, cy), self.riel && i == self.rf, self.riel && i == self.rf, ac)
                 }
             }
             2 => {
-                let (w, y0) = ([112, 128, 150][k], [548, 528, 506][k]);
+                let (w, y0, y1) = ([112, 128, 150][k], [548, 528, 506][k] + oy, 672 + oy);
                 let (a, b) = self.area();
                 let an = w * m as i32 + 24;
-                let x0 = anclado(self.val(HOR), a, b, an);
-                let r = (x0, y0, an, 672 - y0);
+                let x0 = anclado(self.val(HOR), a, b, an) + ox;
+                let r = (x0, y0, an, y1 - y0);
                 elevado(l, r, 30);
                 self.vidrio(l, r, 30);
                 for (j, i) in (de..de + m).enumerate() {
@@ -482,26 +524,25 @@ impl Ui {
                     }
                     let q = w * 47 / 100;
                     self.app(l, quien(i), cx, y0 + 18 + q / 2, q);
-                    centrado(l, F26, cx, 672 - 20, w - 8, self.corto(quien(i)), t.tinta);
+                    centrado(l, F26, cx, y1 - 20, w - 8, self.corto(quien(i)), t.tinta);
                     if j + 1 < m && i + 1 != sel {
                         l.alfa = 60;
-                        l.rect(cx + w / 2, y0 + 30, 1, 612 - y0, t.sub);
+                        l.rect(cx + w / 2, y0 + 30, 1, y1 - 60 - y0, t.sub);
                         l.alfa = 255
                     }
                 }
                 for (x, hay) in [(x0 + 5, de > 0), (x0 + an - 10, de + m < n)] {
                     if hay {
-                        l.redondo(x, (y0 + 672) / 2 - 8, 5, 16, 2, t.tinta, true)
+                        l.redondo(x, (y0 + y1) / 2 - 8, 5, 16, 2, t.tinta, true)
                     }
                 }
                 if sel != usize::MAX {
                     let cx = x0 + 12 + w * (sel - de) as i32 + w / 2;
                     let (q, an) = (w * 70 / 100, w * 116 / 100);
-                    let r = (cx - an / 2, y0 - 42, an, 702 - y0);
-                    elevado(l, r, 30);
-                    l.redondo(r.0, r.1, r.2, r.3, 30, ac, true);
+                    let r = (cx - an / 2, y0 - 42, an, y1 + 30 - y0);
+                    self.alza(l, r, 30);
                     self.app(l, quien(sel), cx, y0 - 22 + q / 2, q);
-                    elegido(l, cx, 636, an - 14, self.corto(quien(sel)))
+                    elegido(l, cx, y1 - 36, an - 14, self.corto(quien(sel)))
                 }
             }
             _ => {
@@ -525,8 +566,7 @@ impl Ui {
                     let (cx, cy) = sitio(sel - de);
                     let (an, q) = (g * 106 / 100, g * 60 / 100);
                     let k = (cx - an / 2, cy - an / 2 - 5, an, an);
-                    elevado(l, k, 30);
-                    l.redondo(k.0, k.1, an, an, 30, ac, true);
+                    self.alza(l, k, 30);
                     self.app(l, quien(sel), cx, k.1 + 14 + q / 2, q);
                     elegido(l, cx, k.1 + an - 16, an - 14, self.corto(quien(sel)))
                 }
@@ -555,7 +595,7 @@ impl Ui {
     /// Barra de los estilos nuevos. En el muelle, solo por dentro: en el inicio va con las apps.
     pub fn dib_barra(&self, l: &mut Lienzo, ac: u32) {
         let b = self.barra();
-        if b == MUELLE && self.p == P::Inicio {
+        if b == MUELLE && self.casa() {
             return;
         }
         let (r, x, y, px, py) = match b {
@@ -565,42 +605,182 @@ impl Ui {
             _ => ((448, 620, 384, 64), 485, 652, 62, 0),
         };
         self.vidrio(l, r, 29);
-        let act = self.pila.get(1).map_or(self.p, |x| x.0);
+        let act = if self.casa() { P::Inicio } else { self.pila.get(1).map_or(self.p, |x| x.0) };
         for (i, (n, ico, p)) in RIEL.iter().enumerate() {
             let s = if self.riel { i == self.rf } else { *p == act };
             let i = i as i32;
             self.boton(l, *ico, n, (x + px * i, y + py * i), s, s && self.riel, ac)
         }
     }
-    /// Hora, fecha, clima, Wi-Fi y avisos del inicio.
-    pub fn dib_arriba(&self, l: &mut Lienzo, d: &Vivo, ac: u32) {
+    /// El inicio, o el inicio mientras se mueven sus cosas.
+    pub fn casa(&self) -> bool {
+        matches!(self.p, P::Inicio | P::Mover)
+    }
+    /// Lo que se movió a mano, en este estilo: 0 hora, 1 clima, 2 apps.
+    pub fn corre(&self, q: usize) -> (i32, i32) {
+        self.mov[self.est[EST]][q]
+    }
+    /// Dónde va cada cosa del inicio. La fecha y el clima siguen al reloj.
+    fn coloca(&self, d: &Vivo) -> Sitios {
         let s = self.est[EST];
         let (a, b) = self.area();
         let h = d.hora.unwrap_or((20, 45));
+        let (fx, fy, _) = self.reloj_fijo(h);
         let (rx, ry, e) = self.reloj_en(h);
+        let (ox, oy) = (rx - fx, ry - fy);
         let an = medida(h, e).1;
-        // la fecha y el clima siguen el borde del reloj
         let anc = self.val(HOR);
         let (x0, x1) = match (anc, s) {
-            (0, 0) => (166 + self.dx(), b),
+            (0, 0) => (166 + self.dx() + ox, b + ox),
             (0, _) => (rx + 4, b),
             (1, _) => (rx + an / 2 - 600, rx + an / 2 + 600),
+            (_, 0) => (a, b + ox),
             _ => (a, rx + an - 4),
         };
-        let pon = |l: &mut Lienzo, f: usize, y: i32, t: &str| {
-            l.sombra(f, anclado(anc, x0, x1, ancho(f, t)), y, t, 0xffffff);
+        let y = if s == 0 { 292 + oy } else { ry - base(e) + base(self.reloj).max(232) + 58 };
+        // Wi-Fi, y lo que ocupa
+        let mut libre = b;
+        let mut wifi = (0, 0, 0, 0);
+        if self.val(WIF) != 2 {
+            let t = if d.wifi <= 0 { "Sin internet" } else if self.val(WIF) == 1 { &d.red } else { "" };
+            let w = ancho(F26, t).min(300);
+            libre = b - 39 - if w > 0 { 40 + w } else { 22 };
+            wifi = (b - 44 - if w > 0 { 14 + w } else { 0 }, if s == 0 { 36 } else { 24 }, b, if s == 0 { 92 } else { 78 })
+        }
+        let clima = d.clima.as_ref().filter(|_| self.val(CLI) < 4).map(|k| {
+            let w = 52 + ancho(F40, &format!("{}°", k.ahora)) + 16 + ancho(F30, &k.ciudad);
+            let (x, y) = match self.val(CLI) {
+                // en tarjetas va encima de la hora; en los demás, debajo de la fecha
+                0 if s == 0 => (anclado(anc, x0 - 2, if anc == 2 { libre.min(x1) } else { x1 }, w), 57 + oy),
+                0 => (anclado(anc, x0 - 2, x1, w), y + 56),
+                1 => (a + 4, 62),
+                2 => (640 - w / 2, 62),
+                _ => (libre - w, 62),
+            };
+            let (ox, oy) = self.corre(1);
+            ((x + ox).min(1268 - w).max(12), (y + oy).clamp(44, 700), w)
+        });
+        // lo que ocupa la hora con su fecha
+        let f = ancho(F30, &d.fecha).max(200);
+        let fx = anclado(anc, x0, x1, f);
+        let cae = if s == 0 { 56 } else { 14 };
+        let hora = (rx.min(fx) - 6, y - 214, (rx + an).max(fx + f) + 6, y + cae);
+        Sitios { reloj: (rx, ry, e), x0, x1, y, wifi, clima, hora }
+    }
+    /// Lo que ocupan las apps, con la elegida levantada.
+    fn ocupa(&self) -> R {
+        let k = self.val(TAMA);
+        let (ox, oy) = self.corre(2);
+        match self.est[EST] {
+            0 => (150 + self.dx() + ox, 354 + oy, 1254 + self.dx() + ox, 704 + oy),
+            1 => {
+                let b = [52, 66, 80][k];
+                let (n, m) = (self.ventana().1 as i32, b * 112 / 100);
+                let w = 48 + n * (b + [12, 16, 18][k]) + m + 34 + 5 * 52 - 8;
+                (640 - w / 2 + ox, 650 - b * 164 / 100 - 62 + oy, 640 + w / 2 + ox, 686 + oy)
+            }
+            2 => {
+                let (a, b) = self.area();
+                let w = [112, 128, 150][k] * self.ventana().1 as i32 + 24;
+                let x = anclado(self.val(HOR), a, b, w) + ox;
+                (x - 10, [548, 528, 506][k] - 46 + oy, x + w + 10, 686 + oy)
+            }
+            _ => {
+                let (x, y, w, h) = self.cuadro().0;
+                (x - 6, y - 6, x + w + 6, y + h + 6)
+            }
+        }
+    }
+    fn hueco_barra(&self) -> R {
+        match (self.est[EST], self.barra()) {
+            (0, 0) => (0, 0, 122, 720),
+            (_, 0) => (24, 150, 86, 570),
+            (_, 1) => (1194, 150, 1256, 570),
+            (_, 2) => (52, 24, 436, 82),
+            _ => (0, 0, 0, 0),
+        }
+    }
+    /// Mueve una cosa del inicio con las flechas. Si en medio hay otra, salta al otro lado; si no cabe, se queda.
+    pub fn arrastra(&mut self, (dx, dy): (i32, i32), d: &Vivo) {
+        const PASO: i32 = 16;
+        let (e, q) = (self.est[EST], self.f.min(2));
+        let antes = self.mov[e][q];
+        let mide = |u: &Ui| {
+            let s = u.coloca(d);
+            let c = s.clima.map_or((0, 0, 0, 0), |(x, y, w)| (x - 6, y - 38, x + w + 6, y + 14));
+            let v = [s.hora, c, u.ocupa(), s.wifi, u.hueco_barra()];
+            let pisa = |a: R, b: R| (a.2.min(b.2) - a.0.max(b.0)).max(0) * (a.3.min(b.3) - a.1.max(b.1)).max(0);
+            let choque: i32 = (0..5).flat_map(|i| (0..i).map(move |j| (i, j))).map(|(i, j)| pisa(v[i], v[j])).sum();
+            // lo que se salga de la pantalla cuenta igual que pisar algo
+            let fuera: i32 = v[..3].iter().map(|r| ((8 - r.0).max(0) + (r.2 - 1272).max(0) + (6 - r.1).max(0) + (r.3 - 714).max(0)) * 1000).sum();
+            (choque + fuera, [s.hora, c, v[2]][q])
         };
-        let y = if s == 0 { 292 } else { ry - base(e) + base(self.reloj).max(232) + 58 };
-        if let Some((q, _)) = d.hora {
+        let (hay, r0) = mide(self);
+        for n in 1..80 {
+            self.mov[e][q] = (antes.0 + dx * PASO * n, antes.1 + dy * PASO * n);
+            let (c, r) = mide(self);
+            if c <= hay && r != r0 {
+                self.cambio = true;
+                return self.todo();
+            }
+        }
+        self.mov[e][q] = antes
+    }
+    /// Cuántas cosas se pueden mover ahora, y la siguiente a la elegida.
+    pub fn otra(&mut self, d: &Vivo) {
+        self.f = (self.f + 1) % 3;
+        if self.f == 1 && self.coloca(d).clima.is_none() {
+            self.f = 2
+        }
+        self.todo()
+    }
+    /// Encima del inicio: qué se está moviendo y con qué teclas.
+    pub fn dib_mover(&self, l: &mut Lienzo, d: &Vivo) {
+        let s = self.coloca(d);
+        let r = match self.f {
+            0 => s.hora,
+            1 => s.clima.map_or(s.hora, |(x, y, w)| (x - 6, y - 38, x + w + 6, y + 14)),
+            _ => self.ocupa(),
+        };
+        // se atenúa lo demás
+        l.alfa = 120;
+        let (a, b, c, e) = ((r.0 - 8).max(0), (r.1 - 8).max(0), (r.2 + 8).min(1280), (r.3 + 8).min(720));
+        l.rect(0, 0, 1280, b, 0x06060a);
+        l.rect(0, e, 1280, 720 - e, 0x06060a);
+        l.rect(0, b, a, e - b, 0x06060a);
+        l.rect(c, b, 1280 - c, e - b, 0x06060a);
+        l.alfa = 255;
+        let n = format!("Moviendo {}", ["la hora", "el clima", "las apps"][self.f.min(2)]);
+        let m = "Flechas: mover   ·   OK: otra cosa   ·   Menú: como venía   ·   Atrás: guardar";
+        let w = ancho(F40, &n).max(ancho(F26, m)) + 72;
+        // el letrero, donde no tape lo que se mueve
+        let y = [312, 24, 588, 160, 450].into_iter().find(|y| y + 116 < b || *y > e).unwrap_or(24);
+        let t = self.tono();
+        elevado(l, (640 - w / 2, y, w, 108), 30);
+        self.vidrio(l, (640 - w / 2, y, w, 108), 30);
+        centrado(l, F40, 640, y + 48, w, &n, t.tinta);
+        centrado(l, F26, 640, y + 86, w, m, t.sub)
+    }
+    /// Hora, fecha, clima, Wi-Fi y avisos del inicio.
+    pub fn dib_arriba(&self, l: &mut Lienzo, d: &Vivo, ac: u32) {
+        let s = self.est[EST];
+        let q = self.coloca(d);
+        let ((rx, ry, e), b) = (q.reloj, self.area().1);
+        let anc = self.val(HOR);
+        let pon = |l: &mut Lienzo, f: usize, y: i32, t: &str| {
+            l.sombra(f, anclado(anc, q.x0, q.x1, ancho(f, t)), y, t, 0xffffff);
+        };
+        let y = q.y;
+        if let Some(h) = d.hora {
             dibuja(l, rx, ry, h, d.seg, e, ac);
             if s == 0 {
                 pon(
                     l,
                     F40,
                     y,
-                    if q < 5 || q >= 19 {
+                    if h.0 < 5 || h.0 >= 19 {
                         "Buenas noches"
-                    } else if q < 12 {
+                    } else if h.0 < 12 {
                         "Buenos días"
                     } else {
                         "Buenas tardes"
@@ -614,30 +794,15 @@ impl Ui {
             pon(l, F64, y - 100, "Bienvenido");
             pon(l, F30, y - 50, if d.wifi > 0 { "Conectado. Trayendo hora y clima" } else { "Conectando el Wi-Fi" })
         }
-        // Wi-Fi, y lo que ocupa
-        let mut libre = b;
         if self.val(WIF) != 2 {
             let i = [ic::WIFI0, ic::WIFI2, ic::WIFI3, ic::WIFI4][barras(d.wifi)];
             l.icono(i, 0, b - 39, if s == 0 { 44 } else { 33 }, 0xffffff);
-            libre = b - 39 - 22;
             let t = if d.wifi <= 0 { "Sin internet" } else if self.val(WIF) == 1 { &d.red } else { "" };
-            if !t.is_empty() {
-                let w = ancho(F26, t).min(300);
-                l.sombra(F26, b - 53 - w, if s == 0 { 72 } else { 61 }, t, 0xffffff);
-                libre = b - 53 - w - 26
-            }
+            let w = ancho(F26, t).min(300);
+            l.sombra(F26, b - 53 - w, if s == 0 { 72 } else { 61 }, t, 0xffffff);
         }
-        if let (Some(k), v @ 0..=3) = (&d.clima, self.val(CLI)) {
+        if let (Some(k), Some((x, y, _))) = (&d.clima, q.clima) {
             let g = format!("{}°", k.ahora);
-            let w = 52 + ancho(F40, &g) + 16 + ancho(F30, &k.ciudad);
-            let (x, y) = match v {
-                // en tarjetas va encima de la hora; en los demás, debajo de la fecha
-                0 if s == 0 => (anclado(anc, x0 - 2, if anc == 2 { libre.min(x1) } else { x1 }, w), 57),
-                0 => (anclado(anc, x0 - 2, x1, w), y + 56),
-                1 => (a + 4, 62),
-                2 => (640 - w / 2, 62),
-                _ => (libre - w, 62),
-            };
             l.icono(k.icono, 0, x, y - 35, 0xffffff);
             l.sombra(F40, x + 52, y, &g, 0xffffff);
             l.sombra(F30, x + 52 + ancho(F40, &g) + 16, y - 2, &k.ciudad, 0xffffff);
@@ -686,12 +851,7 @@ impl Ui {
     pub fn dib_fila(&self, l: &mut Lienzo, q: &Dentro, y: i32, s: bool) {
         let (x, w, h) = (q.x, q.w, q.alto);
         if s {
-            if self.est[EST] == 0 {
-                l.redondo(x - 6, y - 6, w + 12, h + 12, 28, 0xffffff, true);
-                l.redondo(x, y, w, h, 22, ac_de(self), true)
-            } else {
-                l.redondo(x - 6, y - 3, w + 12, h + 6, 24, ac_de(self), true)
-            }
+            self.alza(l, (x - 6, y - 4, w + 12, h + 8), 24)
         } else if self.est[EST] == 0 {
             let t = self.tono();
             l.alfa = t.op;
