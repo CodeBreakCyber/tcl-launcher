@@ -139,6 +139,15 @@ pub extern "C" fn pon_reloj(i: u32) {
     e.u.reloj[0] = i as usize % reloj::DISENO.len();
     e.u.todo()
 }
+/// Como recién instalado: las apps en su orden y sin nada movido.
+#[no_mangle]
+pub extern "C" fn de_cero() {
+    let e = s();
+    e.u = Ui::new();
+    e.u.nfondos = 17;
+    e.d.cat = 0;
+    e.d.arch.clear()
+}
 #[no_mangle]
 pub extern "C" fn todo() {
     s().u.todo()

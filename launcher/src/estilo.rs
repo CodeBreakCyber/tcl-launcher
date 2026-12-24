@@ -613,10 +613,14 @@ impl Ui {
         let k = l.alfa;
         let tinta = match juego {
             1 => {
-                // sobre la tarjeta de color necesita más cuerpo
-                l.alfa = k * if t >= 72 && self.est[EST] > 1 { 225 } else { 130 } / 255;
-                l.redondo(x, y, t, t, r, 0x0a0c13, true);
-                l.alfa = k;
+                // sobre una tarjeta llena necesita más cuerpo
+                if t >= 72 && self.est[EST] > 1 && !self.solo() && self.lleno() {
+                    l.alfa = k * 225 / 255;
+                    l.redondo(x, y, t, t, r, 0x0a0c13, true);
+                    l.alfa = k
+                } else {
+                    l.esmerila(&self.borroso, x, y, t, t, r, 0x0a0c13, (118, 142))
+                }
                 if orden == "caja_netflix" { 0xf0303a } else { mezcla(c, 0xffffff, 105) & 0xffffff }
             }
             2 => {
@@ -662,7 +666,7 @@ impl Ui {
     pub fn tarjeta(&self, l: &mut Lienzo, r: R, a: Option<usize>, alta: bool) {
         let (x, y, w, h) = r;
         if !alta {
-            vidrio(l, r)
+            self.vidrio(l, r, 22)
         }
         let cy = y + h / 2;
         // lado del emblema, dónde empieza, dónde va el nombre y su letra

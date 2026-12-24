@@ -529,13 +529,6 @@ fn sitio(p: P, h: (u32, u32), e: Est) -> (i32, i32) {
         _ => (if matches!(e[0], 0 | 1 | 2 | 6 | 10) && e[1] == 0 { 156 } else { 164 }, base(e)),
     }
 }
-/// Fondo de tarjeta: vidrio ahumado que deja ver la foto nítida. Sin líneas ni bordes (elegido el 24-12 frente al esmerilado).
-fn vidrio(l: &mut Lienzo, (x, y, w, h): R) {
-    let k = l.alfa;
-    l.alfa = 118;
-    l.tarjeta(x, y, w, h, 22, 0x1c202c, 0x080a10);
-    l.alfa = k;
-}
 impl Ui {
     pub fn new() -> Self {
         Ui {
