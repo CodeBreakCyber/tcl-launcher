@@ -1,0 +1,9 @@
+#!/bin/sh
+# Entrada del launcher. Cada arranque suma una marca y un cierre normal las borra: con 3 fallos seguidos se abre el menu original.
+D=/OAD/indice
+if [ ! -e /tmp/indice.ajuste ]; then : >/tmp/indice.ajuste; $D/vigia >/dev/null 2>&1 &
+  echo 4096 >/proc/sys/vm/min_free_kbytes; (rdate -s rdate.cpanel.net >/dev/null 2>&1 &); fi
+N=`cat $D/intento 2>/dev/null | wc -l`
+if [ -x $D/indice ] && [ $N -lt 3 ]; then echo x >>$D/intento; exec $D/indice A >>/tmp/indice.log 2>&1; fi
+rm -f $D/intento
+exec /applications/GO_UI/GO_UI

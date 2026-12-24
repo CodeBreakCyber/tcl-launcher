@@ -1,0 +1,7 @@
+[build]
+target="mipsel-unknown-linux-gnu"
+[unstable]
+build-std=["core","alloc"]
+[target.mipsel-unknown-linux-gnu]
+linker="rust-lld"
+rustflags=["-Ctarget-cpu=mips32r2","-Crelocation-model=pic","-Clinker-flavor=ld.lld","-Clink-self-contained=no","-Clink-arg=--dynamic-linker=/lib/ld.so.1","-Clink-arg=--hash-style=sysv","-Clink-arg=--allow-shlib-undefined","-Clink-arg=-estart","-Clink-arg=-L../libs"]

@@ -1,0 +1,1408 @@
+//! Diseño «Riel»: menú lateral, reloj grande y tablero. Sin nada específico de la TV: se prueba igual en la laptop.
+use crate::{gfx::*, iconos as ic, reloj::*};
+use alloc::{format, string::String, vec::Vec};
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum P {
+    Inicio,
+    Fuentes,
+    Ajustes,
+    Imagen,
+    Sonido,
+    Aspecto,
+    Sistema,
+    Apagar,
+    Reposo,
+    Red,
+    Apps,
+    Editar,
+    Usb,
+    Foto,
+    Toca,
+    Panel,
+    Reloj,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum K {
+    Arriba,
+    Abajo,
+    Izq,
+    Der,
+    Ok,
+    Largo,
+    Atras,
+    Inicio,
+    Menu,
+}
+/// Lo que la pantalla le pide a la TV.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Pide {
+    Nada,
+    Orden(&'static str),
+    Pon(V, i32),
+    Apagar,
+    Fondo,
+    Redes,
+    Usb,
+    Archivos,
+    Abre(usize),
+    Sube,
+    Toca(u8),
+    Cierra,
+}
+/// Un elemento del USB. Tipo: 0 carpeta, 1 foto, 2 video, 3 canción.
+#[derive(Clone, Default)]
+pub struct Arch {
+    pub n: String,
+    pub t: u8,
+}
+/// Valores vivos de la TV; `i32::MIN` = la TV no respondió.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum V {
+    Volumen,
+    Mudo,
+    ModoImagen,
+    Brillo,
+    Contraste,
+    Color,
+    Nitidez,
+    Luz,
+    ModoSonido,
+    Graves,
+    Agudos,
+    Dormir,
+    Formato,
+}
+pub const NV: usize = 13;
+#[derive(Default)]
+pub struct Vivo {
+    pub v: [i32; NV],
+    pub hora: Option<(u32, u32)>,
+    pub seg: u32,
+    pub base: Option<i64>,
+    pub fecha: String,
+    pub wifi: i32,
+    pub red: String,
+    pub ip: String,
+    pub mem: String,
+    pub disco: String,
+    pub encendida: String,
+    pub clima: Option<Clima>,
+    pub usb: i32,
+    pub fuente: i32,
+    pub senal: i32,
+    pub redes: Vec<(String, i32, bool)>,
+    pub buscando: bool,
+    pub dir: String,
+    pub arch: Vec<Arch>,
+    pub viendo: usize,
+    pub foto: Vec<u16>,
+    pub pos: i32,
+    pub dur: i32,
+    pub pausa: bool,
+    pub barra: bool,
+    pub cat: u8,
+    pub cuenta: [usize; 3],
+    pub parcial: bool,
+}
+pub struct Clima {
+    pub icono: u8,
+    pub ahora: i32,
+    pub ciudad: String,
+    pub dias: Vec<(String, u8, i32)>,
+}
+pub struct Pal {
+    pub ac: u32,
+    pub nombre: &'static str,
+}
+pub const PAL: [Pal; 4] = [
+    Pal { ac: 0xffc46b, nombre: "Ámbar" },
+    Pal { ac: 0xf59a86, nombre: "Coral" },
+    Pal { ac: 0x9fd8b4, nombre: "Menta" },
+    Pal { ac: 0xf2ede4, nombre: "Marfil" },
+];
+struct Tono {
+    caja: u32,
+    op: u32,
+    tinta: u32,
+    sub: u32,
+}
+const OSC: Tono = Tono { caja: 0x14121a, op: 188, tinta: 0xffffff, sub: 0xd3cfda };
+const CLA: Tono = Tono { caja: 0xf7f3ec, op: 226, tinta: 0x1d1922, sub: 0x4d4756 };
+const SOBRE: u32 = 0x1b1410;
+pub struct App {
+    pub nombre: &'static str,
+    pub icono: u8,
+    pub orden: &'static str,
+    pub tono: u32,
+}
+pub const APPS: [App; 8] = [
+    App { nombre: "YouTube", icono: ic::VIDEO, orden: "caja_youtube", tono: 0x2a2a30 },
+    App { nombre: "Netflix", icono: ic::CINE, orden: "caja_netflix", tono: 0x1c1c20 },
+    App { nombre: "Internet", icono: ic::WEB, orden: "caja_internet", tono: 0x1b8a78 },
+    App { nombre: "Mi USB", icono: ic::USB, orden: "goui_setting_USB", tono: 0xc27a1a },
+    App { nombre: "Archivos", icono: ic::DISCO, orden: "goui_app_fileshare", tono: 0x2f9a5a },
+    App { nombre: "Ver mi celular", icono: ic::ESPEJO, orden: "goui_app_widi", tono: 0x7a4bd0 },
+    App { nombre: "TV", icono: ic::TV, orden: "goui_setting_Air", tono: 0x2f74d0 },
+    App { nombre: "TV Box", icono: ic::HDMI, orden: "goui_setting_HDMI2", tono: 0xd8472b },
+];
+pub const NA: usize = APPS.len();
+const RIEL: [(&str, u8, P); 6] = [
+    ("Inicio", ic::CASA, P::Inicio),
+    ("Fuentes", ic::HDMI, P::Fuentes),
+    ("Ajustes", ic::AJUSTES, P::Ajustes),
+    ("Aspecto", ic::FOTO, P::Aspecto),
+    ("Reposo", ic::LUNA, P::Reposo),
+    ("Apagar", ic::ENERGIA, P::Apagar),
+];
+const T: [R; 8] = [
+    (160, 366, 250, 150),
+    (431, 366, 250, 150),
+    (702, 366, 250, 150),
+    (973, 366, 250, 150),
+    (160, 538, 250, 150),
+    (431, 538, 250, 150),
+    (702, 538, 250, 150),
+    (973, 538, 250, 150),
+];
+enum Ac {
+    Nada,
+    Ir(P),
+    Orden(&'static str),
+    Aj(V),
+    Fondo,
+    Acento,
+    Tema,
+    Reloj(usize),
+    Apaga,
+    Vuelve,
+    Edita(usize),
+    Criterio,
+    Antes,
+    Despues,
+    Pone,
+    Busca,
+    Abre(usize),
+    AFuentes,
+}
+struct Fila {
+    i: u8,
+    n: String,
+    d: String,
+    niv: Option<i32>,
+    ac: Ac,
+}
+pub struct Ui {
+    pub p: P,
+    pub f: usize,
+    pub riel: bool,
+    pub rf: usize,
+    pub acento: usize,
+    pub fondo: usize,
+    pub claro: bool,
+    pub reloj: Est,
+    pub nfondos: usize,
+    pila: Vec<(P, usize)>,
+    pub sucio: Vec<R>,
+    pub apps: Vec<usize>,
+    pub usos: [u32; NA],
+    pub por_uso: bool,
+    ed: usize,
+    pub cambio: bool,
+    pub abre: Option<usize>,
+    pub aviso: &'static str,
+}
+fn modos(v: V) -> &'static [&'static str] {
+    match v {
+        V::ModoImagen => &["Vívida", "Estándar", "Suave", "Usuario", "Cine"],
+        V::ModoSonido => &["Estándar", "Música", "Cine", "Deporte", "Usuario"],
+        V::Mudo => &["No", "Sí"],
+        V::Dormir => &["Nunca", "10 minutos", "20 minutos", "30 minutos", "60 minutos", "90 minutos", "2 horas"],
+        V::Formato => &["De fábrica", "16:9", "4:3", "Automático", "Panorámico", "Sin recorte", "Zoom 1", "Zoom 2"],
+        _ => &[],
+    }
+}
+pub fn barras(w: i32) -> usize {
+    if w >= 60 {
+        3
+    } else if w >= 30 {
+        2
+    } else if w > 0 {
+        1
+    } else {
+        0
+    }
+}
+const TODO: R = (0, 0, 1280, 720);
+const PX: i32 = 44;
+const PY: i32 = 112;
+const PH: i32 = 58;
+const PW: i32 = 472;
+fn mz(a: u32, b: u32, k: u32) -> u32 {
+    crate::gfx::mezcla(a, b, k) & 0xffffff
+}
+/// Dónde va el reloj: inicio, reposo o la muestra de Aspecto → Reloj.
+fn sitio(p: P, h: (u32, u32), e: Est) -> (i32, i32) {
+    let w = medida(h, e).1;
+    match p {
+        P::Reposo => ((1280 - w) / 2, 412),
+        P::Reloj => (628 - w / 2, 694),
+        _ => (if matches!(e[0], 0 | 1 | 2 | 6 | 10) && e[1] == 0 { 156 } else { 164 }, base(e)),
+    }
+}
+/// Fondo de tarjeta: vidrio ahumado que deja ver la foto nítida. Sin líneas ni bordes (elegido el 24-12 frente al esmerilado).
+fn vidrio(l: &mut Lienzo, (x, y, w, h): R) {
+    let k = l.alfa;
+    l.alfa = 118;
+    l.tarjeta(x, y, w, h, 22, 0x1c202c, 0x080a10);
+    l.alfa = k;
+}
+/// Todas las tarjetas usan el mismo molde: vidrio, emblema de 64x64 con su color y símbolo, y el nombre al lado.
+fn molde(l: &mut Lienzo, r: R, n: &str, c: u32, simbolo: &dyn Fn(&mut Lienzo, i32, i32)) {
+    let (x, y, w, h) = r;
+    vidrio(l, r);
+    let cy = y + h / 2;
+    let x0 = x + w / 2 - 103; // mismo punto en todas: la columna de emblemas queda alineada
+    l.redondo(x0, cy - 32, 64, 64, 18, c, true);
+    simbolo(l, x0 + 32, cy);
+    l.texto(F30, x0 + 80, cy + 11, n, 0xffffff);
+}
+fn tarjeta(l: &mut Lienzo, r: R, a: usize) {
+    let ap = &APPS[a];
+    let (n, c) = match ap.orden {
+        "caja_youtube" => ("YouTube", 0xf0002f),
+        "caja_netflix" => ("Netflix", 0x0b0a0c),
+        "caja_internet" => ("Internet", 0x0a8fb0),
+        "goui_setting_Air" => ("TV", 0x2f74d0),
+        "goui_setting_HDMI2" => ("TV Box", 0xea6a25),
+        "goui_setting_USB" => ("USB", 0xc98a10),
+        "goui_app_widi" => ("Celular", 0x8b4df0),
+        "goui_app_fileshare" => ("Archivos", 0x2a9a58),
+        _ => (ap.nombre, ap.tono),
+    };
+    molde(l, r, n, c, &|l, m, cy| match ap.orden {
+        "caja_youtube" => {
+            for j in 0..28 {
+                let q = if j < 14 { j } else { 27 - j };
+                l.rect(m - 9, cy - 14 + j, 2 + q * 22 / 13, 1, 0xffffff)
+            }
+        }
+        "caja_netflix" => {
+            l.rect(m - 14, cy - 20, 9, 40, 0xb1060f);
+            l.rect(m + 5, cy - 20, 9, 40, 0xb1060f);
+            for j in 0..40 {
+                l.rect(m - 14 + j * 19 / 39, cy - 20 + j, 9, 1, 0xe50914)
+            }
+        }
+        _ => l.icono(ap.icono, 0, m - 20, cy - 20, 0xffffff),
+    });
+}
+impl Ui {
+    pub fn new() -> Self {
+        Ui {
+            p: P::Inicio,
+            f: 0,
+            riel: false,
+            rf: 0,
+            acento: 0,
+            fondo: 0,
+            claro: false,
+            reloj: [0; 4],
+            nfondos: 1,
+            pila: Vec::new(),
+            sucio: alloc::vec![TODO],
+            apps: alloc::vec![0, 7, 6, 3, 2, 5, 4],
+            usos: [0; NA],
+            por_uso: false,
+            ed: 0,
+            cambio: false,
+            abre: None,
+            aviso: "",
+        }
+    }
+    /// Apps del inicio, en el orden elegido o por veces abiertas de verdad.
+    pub fn visibles(&self) -> Vec<usize> {
+        let mut v = self.apps.clone();
+        if self.por_uso {
+            v.sort_by_key(|&i| core::cmp::Reverse(self.usos[i]))
+        }
+        v
+    }
+    pub fn conf(&self) -> String {
+        let mut s = format!("v1 {} {} {} {}\napps", self.acento, self.fondo, self.claro as u8, self.por_uso as u8);
+        for a in &self.apps {
+            s.push_str(&format!(" {a}"))
+        }
+        s.push_str("\nusos");
+        for u in &self.usos {
+            s.push_str(&format!(" {u}"))
+        }
+        s.push_str(&format!("\nreloj {} {} {} {}\n", self.reloj[0], self.reloj[1], self.reloj[2], self.reloj[3]));
+        s
+    }
+    /// Lee lo guardado; cualquier cosa rara se ignora y queda el valor de fábrica.
+    pub fn cargar(&mut self, t: &str) {
+        for l in t.lines() {
+            let mut q = l.split(' ');
+            let k = q.next().unwrap_or("");
+            let n: Vec<usize> = q.filter_map(|x| x.parse().ok()).collect();
+            match k {
+                "v1" if n.len() == 4 => {
+                    self.acento = n[0].min(PAL.len() - 1);
+                    self.fondo = n[1].min(self.nfondos.max(1) - 1);
+                    self.claro = n[2] == 1;
+                    self.por_uso = n[3] == 1
+                }
+                "apps" => {
+                    let mut v: Vec<usize> = Vec::new();
+                    for i in n {
+                        if i < NA && !v.contains(&i) {
+                            v.push(i)
+                        }
+                    }
+                    self.apps = v
+                }
+                "reloj" if n.len() == 4 => {
+                    self.reloj = [n[0].min(DISENO.len() - 1), n[1].min(1), n[2].min(1), n[3].min(1)]
+                }
+                "usos" => {
+                    for (i, u) in n.iter().take(NA).enumerate() {
+                        self.usos[i] = *u as u32
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    fn filas(&self, d: &Vivo) -> Vec<Fila> {
+        let ir = |i, n: &str, s: &str, p| Fila { i, n: n.into(), d: s.into(), niv: None, ac: Ac::Ir(p) };
+        let dato = |i, n: &str, s: &str| Fila {
+            i,
+            n: n.into(),
+            d: if s.is_empty() { "Sin respuesta".into() } else { s.into() },
+            niv: None,
+            ac: Ac::Nada,
+        };
+        let or = |i, n: &str, s: &str, o| Fila { i, n: n.into(), d: s.into(), niv: None, ac: Ac::Orden(o) };
+        let aj = |i, n: &str, v: V| {
+            let x = d.v[v as usize];
+            let m = modos(v);
+            if x == i32::MIN {
+                return dato(i, n, "");
+            }
+            if m.is_empty() {
+                Fila { i, n: n.into(), d: format!("{x}"), niv: Some(x), ac: Ac::Aj(v) }
+            } else {
+                Fila {
+                    i,
+                    n: n.into(),
+                    d: m.get(x as usize).map_or(format!("{x}"), |s| (*s).into()),
+                    niv: None,
+                    ac: Ac::Aj(v),
+                }
+            }
+        };
+        let fu = |i, n: &str, s: &str, o, id: &[i32]| {
+            let mut f = or(i, n, s, o);
+            if d.fuente != 24 && id.contains(&d.fuente) {
+                f.d = if d.senal == 1 { "Viendo ahora, con señal" } else { "Viendo ahora, sin señal" }.into()
+            }
+            f
+        };
+        let us = match d.usb {
+            1 => "Memoria conectada",
+            0 => "Nada conectado",
+            _ => "",
+        };
+        match self.p {
+            P::Fuentes => alloc::vec![
+                fu(ic::HDMI, "HDMI 1", "Puerto 1", "goui_setting_HDMI1", &[25]),
+                fu(ic::HDMI, "HDMI 2", "Puerto 2", "goui_setting_HDMI2", &[23]),
+                fu(ic::HDMI, "HDMI 3", "Puerto 3", "goui_setting_HDMI3", &[24]),
+                ir(ic::USB, "USB", us, P::Usb),
+                fu(ic::ANTENA, "Antena", "Canales de aire", "goui_setting_Air", &[1, 28]),
+                or(ic::CABLE, "Cable", "Canales por cable", "goui_setting_Cable"),
+                fu(ic::AV, "AV", "Amarillo, blanco y rojo", "goui_setting_AV", &[2])
+            ],
+            P::Ajustes => alloc::vec![
+                ir(ic::SOL, "Imagen", "Modo, brillo y color", P::Imagen),
+                ir(ic::SONIDO, "Sonido", "Volumen, graves y agudos", P::Sonido),
+                ir(ic::FOTO, "Aspecto", "Fondo, color y modo claro", P::Aspecto),
+                ir(ic::TIENDA, "Apps", "Ordenar, agregar y quitar", P::Apps),
+                ir(ic::WIFI4, "Red", if d.wifi > 0 { &d.red } else { "Sin conexión" }, P::Red),
+                aj(ic::RELOJ, "Apagar en", V::Dormir),
+                ir(ic::INFO, "Sistema", "Memoria, espacio y tiempo", P::Sistema),
+                or(ic::TV, "Menú de la TV", "Canales y opciones de fábrica", "goui_setting_Menu")
+            ],
+            P::Imagen => alloc::vec![
+                aj(ic::TV, "Modo", V::ModoImagen),
+                aj(ic::SOL, "Luz de pantalla", V::Luz),
+                aj(ic::SOL, "Brillo", V::Brillo),
+                aj(ic::LUNA, "Contraste", V::Contraste),
+                aj(ic::NUBESOL, "Color", V::Color),
+                aj(ic::ESTRELLA, "Nitidez", V::Nitidez)
+            ],
+            P::Sonido => alloc::vec![
+                aj(ic::SONIDO, "Volumen", V::Volumen),
+                aj(ic::MUDO, "Silencio", V::Mudo),
+                aj(ic::ESTRELLA, "Modo", V::ModoSonido),
+                aj(ic::SONIDO, "Graves", V::Graves),
+                aj(ic::SONIDO, "Agudos", V::Agudos)
+            ],
+            P::Aspecto => alloc::vec![
+                Fila {
+                    i: ic::FOTO,
+                    n: "Fondo".into(),
+                    d: format!("{} de {}", self.fondo + 1, self.nfondos),
+                    niv: None,
+                    ac: Ac::Fondo
+                },
+                Fila {
+                    i: ic::ESTRELLA,
+                    n: "Color".into(),
+                    d: PAL[self.acento].nombre.into(),
+                    niv: None,
+                    ac: Ac::Acento
+                },
+                Fila {
+                    i: if self.claro { ic::SOL } else { ic::LUNA },
+                    n: "Tarjetas".into(),
+                    d: if self.claro { "Claras" } else { "Oscuras" }.into(),
+                    niv: None,
+                    ac: Ac::Tema
+                },
+                ir(ic::RELOJ, "Reloj", DISENO[self.reloj[0]], P::Reloj)
+            ],
+            P::Reloj => [
+                ("Diseño", ic::RELOJ, DISENO[self.reloj[0]]),
+                ("Tamaño", ic::AJUSTES, ["Grande", "Mediano"][self.reloj[1]]),
+                ("Segundos", ic::ESTRELLA, ["Sí", "No"][self.reloj[2]]),
+                ("Horas", ic::SOL, ["24 horas", "12 horas"][self.reloj[3]]),
+            ]
+            .iter()
+            .enumerate()
+            .map(|(k, q)| Fila { i: q.1, n: q.0.into(), d: q.2.into(), niv: None, ac: Ac::Reloj(k) })
+            .collect(),
+            P::Sistema => alloc::vec![
+                dato(ic::INFO, "Memoria", &d.mem),
+                dato(ic::DISCO, "Espacio", &d.disco),
+                dato(ic::RELOJ, "Encendida", &d.encendida)
+            ],
+            P::Red => {
+                let mut v = alloc::vec![
+                    dato(ic::WIFI4, "Conectada a", if d.wifi > 0 { &d.red } else { "Ninguna red" }),
+                    dato(ic::ESTRELLA, "Señal", &format!("{} de 100", d.wifi.max(0))),
+                    dato(ic::WEB, "Dirección", &d.ip),
+                    Fila {
+                        i: ic::BUSCAR,
+                        n: "Buscar redes".into(),
+                        d: if d.buscando {
+                            "Buscando…".into()
+                        } else if d.redes.is_empty() {
+                            String::new()
+                        } else {
+                            format!("{} encontradas", d.redes.len())
+                        },
+                        niv: None,
+                        ac: Ac::Busca
+                    }
+                ];
+                for (n, q, c) in &d.redes {
+                    v.push(Fila {
+                        i: if *q >= 60 {
+                            ic::WIFI4
+                        } else if *q >= 30 {
+                            ic::WIFI3
+                        } else {
+                            ic::WIFI2
+                        },
+                        n: n.clone(),
+                        d: if *c { "Con clave" } else { "Abierta" }.into(),
+                        niv: None,
+                        ac: Ac::Nada,
+                    })
+                }
+                v
+            }
+            P::Apps => {
+                let mut v = alloc::vec![Fila {
+                    i: ic::AJUSTES,
+                    n: "Orden".into(),
+                    d: if self.por_uso { "Más usadas primero" } else { "A mi manera" }.into(),
+                    niv: None,
+                    ac: Ac::Criterio
+                }];
+                let vi = self.visibles();
+                for i in vi.iter().copied().chain((0..NA).filter(|i| !vi.contains(i))) {
+                    let u = self.usos[i];
+                    v.push(Fila {
+                        i: APPS[i].icono,
+                        n: APPS[i].nombre.into(),
+                        d: if !vi.contains(&i) {
+                            "Quitada del inicio".into()
+                        } else if u == 0 {
+                            "Sin abrir aún".into()
+                        } else if u == 1 {
+                            "Abierta 1 vez".into()
+                        } else {
+                            format!("Abierta {u} veces")
+                        },
+                        niv: None,
+                        ac: Ac::Edita(i),
+                    })
+                }
+                v
+            }
+            // Archivos: primero los tipos con su cuenta y luego todo lo de ese tipo, esté en la carpeta que esté
+            P::Usb if d.cat == 1 => d
+                .arch
+                .iter()
+                .enumerate()
+                .map(|(j, a)| {
+                    let c = d.cuenta[j.min(2)];
+                    Fila {
+                        i: [ic::FOTO, ic::CINE, ic::SONIDO][j.min(2)],
+                        n: a.n.clone(),
+                        d: if c == 0 {
+                            "Nada".into()
+                        } else if d.parcial {
+                            format!("Más de {c}")
+                        } else {
+                            format!("{c}")
+                        },
+                        niv: None,
+                        ac: Ac::Abre(j),
+                    }
+                })
+                .collect(),
+            P::Usb if d.cat > 1 => d
+                .arch
+                .iter()
+                .enumerate()
+                .map(|(j, a)| {
+                    let (c, n) = a.n.rsplit_once('/').unwrap_or(("", &a.n));
+                    Fila {
+                        i: [ic::FOTO, ic::CINE, ic::SONIDO][(d.cat - 2).min(2) as usize],
+                        n: n.into(),
+                        d: c.rsplit('/').next().unwrap_or("").into(),
+                        niv: None,
+                        ac: Ac::Abre(j),
+                    }
+                })
+                .collect(),
+            P::Usb => d
+                .arch
+                .iter()
+                .enumerate()
+                .map(|(j, a)| Fila {
+                    i: match a.t {
+                        0 => ic::DISCO,
+                        1 => ic::FOTO,
+                        2 => ic::CINE,
+                        _ => ic::SONIDO,
+                    },
+                    n: a.n.clone(),
+                    d: ["Carpeta", "Foto", "Video", "Canción"][a.t.min(3) as usize].into(),
+                    niv: None,
+                    ac: Ac::Abre(j),
+                })
+                .collect(),
+            P::Panel => alloc::vec![
+                Fila { i: ic::CASA, n: "Volver al menú".into(), d: String::new(), niv: None, ac: Ac::Ir(P::Inicio) },
+                Fila { i: ic::HDMI, n: "Fuentes".into(), d: String::new(), niv: None, ac: Ac::AFuentes },
+                aj(ic::SONIDO, "Volumen", V::Volumen),
+                aj(ic::FOTO, "Formato", V::Formato),
+                aj(ic::TV, "Imagen", V::ModoImagen),
+                aj(ic::SOL, "Brillo", V::Brillo),
+                aj(ic::SOL, "Luz", V::Luz),
+                aj(ic::ESTRELLA, "Sonido", V::ModoSonido),
+                aj(ic::RELOJ, "Apagar en", V::Dormir)
+            ],
+            P::Editar => {
+                let e = self.apps.contains(&self.ed);
+                let mut v = Vec::new();
+                let s = |i, n: &str, ac| Fila { i, n: n.into(), d: String::new(), niv: None, ac };
+                if e && !self.por_uso {
+                    v.push(s(ic::VOLVER, "Mover antes", Ac::Antes));
+                    v.push(s(ic::DER, "Mover después", Ac::Despues))
+                }
+                v.push(s(
+                    if e { ic::BORRAR } else { ic::ESTRELLA },
+                    if e { "Quitar del inicio" } else { "Poner en el inicio" },
+                    Ac::Pone,
+                ));
+                v.push(s(ic::OK, "Listo", Ac::Vuelve));
+                v
+            }
+            P::Apagar => alloc::vec![
+                Fila { i: ic::VOLVER, n: "Seguir viendo".into(), d: String::new(), niv: None, ac: Ac::Vuelve },
+                Fila { i: ic::ENERGIA, n: "Apagar la TV".into(), d: String::new(), niv: None, ac: Ac::Apaga }
+            ],
+            _ => Vec::new(),
+        }
+    }
+    fn ir(&mut self, p: P) {
+        if p == P::Inicio {
+            self.pila.clear();
+            self.f = 0
+        } else {
+            self.pila.push((self.p, self.f));
+            self.f = 0
+        }
+        self.p = p;
+        self.riel = false;
+        self.todo()
+    }
+    pub fn todo(&mut self) {
+        self.sucio.clear();
+        self.sucio.push(TODO)
+    }
+    fn caja_de(&self, i: usize) -> R {
+        let (x, y, w, h) = if self.p == P::Inicio {
+            T[i]
+        } else if self.p == P::Panel {
+            (PX, PY + i as i32 * PH, PW, PH - 6)
+        } else {
+            let v = i - self.desde();
+            (168, 124 + v as i32 * 96, 920, 84)
+        };
+        (x - 10, y - 10, x + w + 10, y + h + 10)
+    }
+    fn desde(&self) -> usize {
+        if self.p == P::Panel {
+            0
+        } else {
+            self.f.saturating_sub(5)
+        }
+    }
+    /// Menú encima de lo que se está viendo (HDMI, canales), sin quitarlo.
+    pub fn panel(&mut self) {
+        self.pila.clear();
+        self.p = P::Panel;
+        self.f = 0;
+        self.riel = false;
+        self.abre = None;
+        self.todo()
+    }
+    pub fn al_inicio(&mut self) {
+        self.ir(P::Inicio)
+    }
+    /// Vuelve a la lista después de una foto o un video.
+    pub fn vuelve_usb(&mut self, f: usize) {
+        if let Some((p, _)) = self.pila.pop() {
+            self.p = p;
+            self.f = f;
+            self.todo()
+        }
+    }
+    pub fn ve(&mut self, p: P) {
+        if self.p == P::Usb {
+            let f = self.f;
+            self.pila.push((P::Usb, f));
+            self.p = p;
+            self.todo()
+        }
+    }
+    fn mueve(&mut self, n: usize) {
+        let a = self.desde();
+        let v = self.caja_de(self.f);
+        self.f = n;
+        if self.desde() != a {
+            self.sucio.push((150, 104, 1280, 720))
+        } else {
+            let q = self.caja_de(n);
+            self.sucio.push(v);
+            self.sucio.push(q)
+        }
+    }
+    /// Tras cambiar los datos, el foco no puede quedar fuera de la lista.
+    pub fn ajustar(&mut self, d: &Vivo) {
+        let n = if self.p == P::Inicio { (self.apps.len() + 1).min(T.len()) } else { self.filas(d).len() };
+        if self.f >= n.max(1) {
+            self.f = n.max(1) - 1;
+            self.todo()
+        }
+    }
+    pub fn tecla(&mut self, k: K, d: &Vivo) -> Pide {
+        if self.p == P::Reposo {
+            let (p, f) = self.pila.pop().unwrap_or((P::Inicio, 0));
+            self.p = p;
+            self.f = f;
+            self.todo();
+            if k == K::Atras {
+                self.riel = true;
+                self.rf = RIEL.iter().position(|r| r.2 == P::Reposo).unwrap_or(0)
+            }
+            return Pide::Nada;
+        }
+        if self.abre.take().is_some() {
+            self.todo()
+        }
+        if k == K::Inicio {
+            self.ir(P::Inicio);
+            return Pide::Nada;
+        }
+        match self.p {
+            P::Panel if k == K::Menu || k == K::Atras => return Pide::Cierra,
+            P::Foto => {
+                return match k {
+                    K::Izq | K::Arriba => Pide::Toca(b'-'),
+                    K::Der | K::Abajo | K::Ok => Pide::Toca(b'+'),
+                    K::Atras => {
+                        self.vuelve_usb(d.viendo);
+                        Pide::Nada
+                    }
+                    _ => Pide::Nada,
+                }
+            }
+            P::Toca => {
+                return match k {
+                    K::Izq => Pide::Toca(b'-'),
+                    K::Der => Pide::Toca(b'+'),
+                    K::Ok => Pide::Toca(b'p'),
+                    K::Arriba => Pide::Toca(b'a'),
+                    K::Abajo => Pide::Toca(b'd'),
+                    K::Atras => {
+                        self.vuelve_usb(d.viendo);
+                        Pide::Nada
+                    }
+                    _ => Pide::Toca(0),
+                }
+            }
+            _ => {}
+        }
+        if k == K::Menu {
+            if self.riel {
+                self.riel = false;
+                self.todo()
+            } else {
+                self.a_riel()
+            }
+            return Pide::Nada;
+        }
+        if k == K::Atras && !self.riel && self.p == P::Usb && (!d.dir.is_empty() || d.cat > 1) {
+            return Pide::Sube;
+        }
+        if self.riel {
+            match k {
+                K::Arriba if self.rf > 0 => {
+                    self.rf -= 1;
+                    self.sucio.push((0, 0, 340, 720))
+                }
+                K::Abajo if self.rf + 1 < RIEL.len() => {
+                    self.rf += 1;
+                    self.sucio.push((0, 0, 340, 720))
+                }
+                K::Atras if self.p != P::Inicio => self.ir(P::Inicio),
+                K::Der | K::Atras => {
+                    self.riel = false;
+                    self.todo()
+                }
+                K::Ok => {
+                    let p = RIEL[self.rf].2;
+                    self.pila.clear();
+                    if p != P::Inicio {
+                        self.p = P::Inicio;
+                        self.f = 0
+                    }
+                    self.ir(p)
+                }
+                _ => {}
+            }
+            return Pide::Nada;
+        }
+        // Atrás deshace un paso: subpantalla -> sección -> menú lateral -> inicio
+        if k == K::Atras {
+            self.atras();
+            return Pide::Nada;
+        }
+        if self.p == P::Inicio {
+            let vi = self.visibles();
+            let n = (vi.len() + 1).min(T.len());
+            let f = self.f.min(n - 1);
+            self.f = f;
+            let app = vi.get(f).copied();
+            match k {
+                K::Izq => {
+                    if f % 4 == 0 {
+                        self.a_riel()
+                    } else {
+                        self.mueve(f - 1)
+                    }
+                }
+                K::Der => {
+                    if f % 4 < 3 && f + 1 < n {
+                        self.mueve(f + 1)
+                    }
+                }
+                K::Arriba => {
+                    if f > 3 {
+                        self.mueve(f - 4)
+                    }
+                }
+                K::Abajo => {
+                    if f < 4 && n > 4 {
+                        self.mueve((f + 4).min(n - 1))
+                    }
+                }
+                K::Ok => match app {
+                    Some(a) => {
+                        self.usos[a] = self.usos[a].saturating_add(1);
+                        self.cambio = true;
+                        if APPS[a].orden == "goui_setting_USB" {
+                            self.ir(P::Usb);
+                            return Pide::Usb;
+                        }
+                        if APPS[a].orden == "goui_app_fileshare" {
+                            self.ir(P::Usb);
+                            return Pide::Archivos;
+                        }
+                        self.abre = if APPS[a].orden.starts_with("caja_") { Some(a) } else { None };
+                        self.todo();
+                        return Pide::Orden(APPS[a].orden);
+                    }
+                    None => self.ir(P::Apps),
+                },
+                K::Largo => match app {
+                    Some(a) => {
+                        self.ed = a;
+                        self.ir(P::Editar)
+                    }
+                    None => self.ir(P::Apps),
+                },
+                _ => {}
+            }
+            return Pide::Nada;
+        }
+        let fs = self.filas(d);
+        let n = fs.len();
+        if n == 0 {
+            if k == K::Izq {
+                self.a_riel()
+            }
+            return Pide::Nada;
+        }
+        let k = if k == K::Largo { K::Ok } else { k };
+        match k {
+            K::Arriba if self.f > 0 => self.mueve(self.f - 1),
+            K::Abajo if self.f + 1 < n => self.mueve(self.f + 1),
+            K::Izq | K::Der | K::Ok | K::Largo => {
+                let s = if k == K::Izq { -1 } else { 1 };
+                let q = self.caja_de(self.f);
+                match &fs[self.f].ac {
+                    Ac::Ir(p) if k != K::Izq => {
+                        self.ir(*p);
+                        if *p == P::Usb {
+                            return Pide::Usb;
+                        }
+                    }
+                    Ac::Abre(j) if k != K::Izq => return Pide::Abre(*j),
+                    Ac::AFuentes if k == K::Ok => {
+                        self.ir(P::Inicio);
+                        self.ir(P::Fuentes)
+                    }
+                    Ac::Orden(o) if k == K::Ok => return Pide::Orden(o),
+                    Ac::Apaga if k == K::Ok => return Pide::Apagar,
+                    Ac::Vuelve if k == K::Ok => self.atras(),
+                    Ac::Aj(v) => {
+                        let x = d.v[*v as usize];
+                        let m = modos(*v).len() as i32;
+                        let y = if *v == V::Formato {
+                            // los mismos que ofrecía el menú de fábrica; dos solo valen para HDMI
+                            let l: &[i32] = if (23..=25).contains(&d.fuente) { &[1, 3, 5, 2] } else { &[1, 2] };
+                            let i =
+                                l.iter().position(|a| *a == x).map_or(0, |i| (i as i32 + s).rem_euclid(l.len() as i32));
+                            l[i as usize]
+                        } else if m > 0 {
+                            (x + s).rem_euclid(m)
+                        } else {
+                            (x + s * if *v == V::Volumen { 1 } else { 5 }).clamp(0, 100)
+                        };
+                        self.sucio.push(q);
+                        if y != x {
+                            return Pide::Pon(*v, y);
+                        }
+                    }
+                    Ac::Fondo => {
+                        self.fondo = (self.fondo as i32 + s).rem_euclid(self.nfondos as i32) as usize;
+                        self.cambio = true;
+                        self.todo();
+                        return Pide::Fondo;
+                    }
+                    Ac::Criterio => {
+                        self.por_uso = !self.por_uso;
+                        self.cambio = true;
+                        self.todo()
+                    }
+                    Ac::Edita(i) if k != K::Izq => {
+                        self.ed = *i;
+                        self.ir(P::Editar)
+                    }
+                    Ac::Busca if k == K::Ok => return Pide::Redes,
+                    Ac::Antes | Ac::Despues if k == K::Ok => {
+                        if let Some(i) = self.apps.iter().position(|x| *x == self.ed) {
+                            let j = if matches!(fs[self.f].ac, Ac::Antes) { i.wrapping_sub(1) } else { i + 1 };
+                            if j < self.apps.len() {
+                                self.apps.swap(i, j);
+                                self.cambio = true
+                            }
+                        }
+                        self.todo()
+                    }
+                    Ac::Pone if k == K::Ok => {
+                        if let Some(i) = self.apps.iter().position(|x| *x == self.ed) {
+                            self.apps.remove(i);
+                        } else {
+                            self.apps.push(self.ed)
+                        }
+                        self.f = 0;
+                        self.cambio = true;
+                        self.todo()
+                    }
+                    Ac::Acento => {
+                        self.acento = (self.acento as i32 + s).rem_euclid(PAL.len() as i32) as usize;
+                        self.cambio = true;
+                        self.todo()
+                    }
+                    Ac::Tema => {
+                        self.claro = !self.claro;
+                        self.cambio = true;
+                        self.todo()
+                    }
+                    Ac::Reloj(k) => {
+                        let n = if *k == 0 { DISENO.len() } else { 2 } as i32;
+                        self.reloj[*k] = (self.reloj[*k] as i32 + s).rem_euclid(n) as usize;
+                        self.cambio = true;
+                        self.todo()
+                    }
+                    _ if k == K::Izq && self.p != P::Panel => self.a_riel(),
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+        Pide::Nada
+    }
+    fn atras(&mut self) {
+        if self.p != P::Inicio && self.pila.len() <= 1 && RIEL.iter().any(|r| r.2 == self.p) {
+            self.a_riel()
+        } else if let Some((p, f)) = self.pila.pop() {
+            self.p = p;
+            self.f = f;
+            self.todo()
+        } else {
+            self.a_riel()
+        }
+    }
+    fn a_riel(&mut self) {
+        self.riel = true;
+        let p = self.pila.get(1).map_or(self.p, |x| x.0);
+        self.rf = RIEL.iter().position(|r| r.2 == p).unwrap_or(0);
+        self.todo()
+    }
+    /// Pinta sólo lo sucio y devuelve los rectángulos tocados.
+    pub fn pintar(&mut self, l: &mut Lienzo, foto: &[u16], d: &Vivo) -> Vec<R> {
+        if l.w < 1280 || l.b.len() < 1280 * 720 {
+            return Vec::new();
+        }
+        let v = core::mem::take(&mut self.sucio);
+        for r in &v {
+            l.clip = *r;
+            self.escena(l, foto, d)
+        }
+        l.clip = TODO;
+        v
+    }
+    /// Cambió la hora, el clima o el Wi-Fi: se repinta solo ese trozo, nunca la pantalla entera.
+    /// Solo cambian los segundos: se repinta nada más ese trocito.
+    pub fn segundo(&mut self, h: (u32, u32)) {
+        if self.abre.is_some() || !matches!(self.p, P::Inicio | P::Reposo | P::Reloj) {
+            return;
+        }
+        let (x, y) = sitio(self.p, h, self.reloj);
+        if let Some(r) = trozo(x, y, h, self.reloj) {
+            self.sucio.push(r)
+        }
+    }
+    pub fn vivo(&mut self, hora: bool, clima: bool, red: bool) {
+        if !(hora || clima || red) {
+            return;
+        }
+        if self.abre.is_some() {
+            return;
+        }
+        match self.p {
+            P::Inicio => {
+                if hora {
+                    self.sucio.push((140, 60, 900, 350))
+                }
+                if clima {
+                    self.sucio.push((140, 0, 900, 90))
+                }
+                if red {
+                    self.sucio.push((720, 10, 1280, 120));
+                    if !hora {
+                        self.sucio.push((140, 140, 900, 350))
+                    }
+                }
+            }
+            P::Reposo => {
+                if hora {
+                    self.sucio.push((0, 220, 1280, 520))
+                }
+            }
+            P::Reloj if hora => self.todo(),
+            P::Foto | P::Toca => {}
+            P::Panel => {
+                if hora {
+                    self.sucio.push((24, 24, 540, 110))
+                }
+            }
+            P::Red | P::Sistema => self.todo(),
+            _ => {
+                if hora {
+                    self.sucio.push((900, 20, 1280, 110))
+                }
+                if red {
+                    self.sucio.push((150, 104, 1280, 720))
+                }
+            }
+        }
+    }
+    /// Panel lateral sobre la imagen: todo lo demás queda transparente.
+    fn dib_panel(&self, l: &mut Lienzo, d: &Vivo, ac: u32, t: &Tono) {
+        l.borra();
+        l.redondo(24, 24, PW + 40, 672, 28, t.caja, true);
+        let n = match d.fuente {
+            25 => "HDMI 1",
+            23 => "HDMI 2",
+            24 => "HDMI 3",
+            1 | 28 => "TV",
+            2 => "AV",
+            _ => "Menú",
+        };
+        l.texto(F40, PX + 16, 84, n, t.tinta);
+        if let Some((h, m)) = d.hora {
+            l.derecha(F40, PX + PW - 16, 84, &format!("{h:02}:{m:02}"), t.sub);
+        }
+        for (i, f) in self.filas(d).iter().enumerate() {
+            let y = PY + i as i32 * PH;
+            let s = i == self.f;
+            if s {
+                l.redondo(PX, y, PW, PH - 6, 18, ac, true)
+            }
+            let (c, u) = if s { (SOBRE, 0x4a3a26) } else { (t.tinta, t.sub) };
+            l.icono(f.i, 0, PX + 14, y + 6, c);
+            l.texto_en(F30, PX + 70, y + 37, 230, &f.n, c);
+            let fin = PX + PW - 16;
+            if let Some(v) = f.niv {
+                l.derecha(F30, fin, y + 37, &f.d, c);
+                l.alfa = 70;
+                l.redondo(PX + 224, y + 21, 160, 10, 5, c, true);
+                l.alfa = 255;
+                let a = 160 * v.clamp(0, 100) / 100;
+                if a >= 10 {
+                    l.redondo(PX + 224, y + 21, a, 10, 5, c, true)
+                }
+            } else if !f.d.is_empty() {
+                l.derecha(F26, fin, y + 36, &f.d, u);
+            }
+        }
+        l.texto(F26, PX + 16, 668, "Menú o Atrás: seguir viendo", t.sub);
+    }
+    /// Barra del reproductor. En los videos aparece al tocar el control y se va sola.
+    fn dib_toca(&self, l: &mut Lienzo, d: &Vivo, ac: u32, musica: bool) {
+        let n = d.arch.get(d.viendo).map_or("", |a| a.n.rsplit('/').next().unwrap_or(""));
+        let n = n.rsplit_once('.').map_or(n, |x| x.0);
+        if musica {
+            l.redondo(520, 130, 240, 240, 48, ac, true);
+            l.marca_nota(640, 250, SOBRE);
+        }
+        if !(musica || d.barra || d.pausa || d.pos == 0) {
+            return;
+        }
+        l.redondo(120, 520, 1040, 152, 30, 0x14121a, true);
+        let tx = |s: i32| {
+            if s >= 3600 {
+                format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+            } else {
+                format!("{}:{:02}", s / 60, s % 60)
+            }
+        };
+        l.texto_en(F40, 156, 574, 720, n, 0xffffff);
+        let e = if d.pausa {
+            "En pausa"
+        } else if d.pos == 0 && d.dur == 0 {
+            "Abriendo…"
+        } else {
+            ""
+        };
+        l.derecha(F30, 1124, 572, e, ac);
+        let a = l.texto(F26, 156, 640, &tx(d.pos), 0xd3cfda);
+        let b = l.derecha(F26, 1124, 640, &tx(d.dur), 0xd3cfda);
+        let (x, w) = (a.max(250) + 16, b.min(1030) - 16 - a.max(250) - 16);
+        l.alfa = 70;
+        l.redondo(x, 626, w, 12, 6, 0xffffff, true);
+        l.alfa = 255;
+        if d.dur > 0 {
+            let q = (w as i64 * d.pos.min(d.dur) as i64 / d.dur as i64) as i32;
+            if q >= 12 {
+                l.redondo(x, 626, q, 12, 6, ac, true)
+            }
+            l.redondo(x + q.clamp(0, w - 24), 620, 24, 24, 12, 0xffffff, true);
+        }
+    }
+    fn escena(&self, l: &mut Lienzo, foto: &[u16], d: &Vivo) {
+        let ac = PAL[self.acento].ac;
+        let t = if self.claro { &CLA } else { &OSC };
+        l.alfa = 255;
+        if self.p == P::Foto {
+            l.foto(&d.foto);
+            return;
+        }
+        if self.p == P::Panel {
+            return self.dib_panel(l, d, ac, t);
+        }
+        let musica = d.arch.get(d.viendo).map_or(true, |a| a.t == 3);
+        if self.p == P::Toca && !musica {
+            l.borra()
+        } else {
+            l.foto(foto)
+        }
+        if self.p == P::Toca {
+            return self.dib_toca(l, d, ac, musica);
+        }
+        let hora = d.hora.map(|(h, m)| format!("{h:02}:{m:02}")).unwrap_or_default();
+        if self.p == P::Reposo {
+            l.alfa = 150;
+            l.rect(0, 0, 1280, 720, 0);
+            l.alfa = 255;
+            if let Some(h) = d.hora {
+                let (x, y) = sitio(P::Reposo, h, self.reloj);
+                dibuja(l, x, y, h, d.seg, self.reloj, ac);
+            }
+            l.sombra(F40, (1280 - ancho(F40, &d.fecha)) / 2, 500, &d.fecha, 0xffffff);
+            return;
+        }
+        if let Some(a) = self.abre {
+            l.alfa = 190;
+            l.rect(0, 0, 1280, 720, 0x08070c);
+            l.alfa = 255;
+            tarjeta(l, (490, 245, 300, 180), a);
+            let q = format!("Abriendo {}…", APPS[a].nombre);
+            l.texto(F40, (1280 - ancho(F40, &q)) / 2, 500, &q, 0xffffff);
+            return;
+        }
+        let caja = |l: &mut Lienzo, (x, y, w, h): R, r: i32, s: bool| {
+            if s {
+                l.redondo(x - 6, y - 6, w + 12, h + 12, r + 6, 0xffffff, true);
+                l.redondo(x, y, w, h, r, ac, true)
+            } else {
+                l.alfa = t.op;
+                l.redondo(x, y, w, h, r, t.caja, true);
+                l.alfa = 255
+            }
+        };
+        if self.p == P::Inicio {
+            if hora.is_empty() {
+                l.sombra(F64, 164, 190, "Bienvenido", 0xffffff);
+                l.sombra(
+                    F30,
+                    166,
+                    240,
+                    if d.wifi > 0 { "Conectado. Trayendo hora y clima" } else { "Conectando el Wi-Fi" },
+                    0xffffff,
+                );
+            } else {
+                let q = d.hora.unwrap_or((0, 0));
+                let (x, y) = sitio(P::Inicio, q, self.reloj);
+                dibuja(l, x, y, q, d.seg, self.reloj, ac);
+                let h = d.hora.unwrap().0;
+                l.sombra(
+                    F40,
+                    166,
+                    292,
+                    if h < 5 || h >= 19 {
+                        "Buenas noches"
+                    } else if h < 12 {
+                        "Buenos días"
+                    } else {
+                        "Buenas tardes"
+                    },
+                    0xffffff,
+                );
+                l.sombra(F30, 166, 334, &d.fecha, 0xffffff);
+            }
+            let w = [ic::WIFI0, ic::WIFI2, ic::WIFI3, ic::WIFI4][barras(d.wifi)];
+            let x = 1224 - 40;
+            l.icono(w, 0, x, 44, 0xffffff);
+            if d.wifi > 0 {
+                let y = 72;
+                let a = ancho(F26, &d.red).min(400);
+                l.sombra(F26, x - 14 - a, y, &d.red, 0xffffff);
+            } else {
+                l.sombra(F26, x - 14 - ancho(F26, "Sin internet"), 72, "Sin internet", 0xffffff);
+            }
+            if !self.aviso.is_empty() {
+                let an = ancho(F30, self.aviso) + 48;
+                l.redondo(1224 - an, 272, an, 60, 18, 0x24222c, true);
+                l.texto(F30, 1224 - an + 24, 312, self.aviso, 0xffffff);
+            }
+            let vi = self.visibles();
+            for i in 0..(vi.len() + 1).min(T.len()) {
+                let (x, y, w, h) = T[i];
+                let s = !self.riel && i == self.f;
+                let g = if s { 1 } else { 0 };
+                if s {
+                    l.redondo(x - 10, y - 10, w + 20, h + 20, 32, 0xffffff, true);
+                    l.redondo(x - 5, y - 5, w + 10, h + 10, 27, 0x0e0c14, true)
+                }
+                let r = (x - g, y - g, w + 2 * g, h + 2 * g);
+                match vi.get(i) {
+                    Some(&a) => tarjeta(l, r, a),
+                    None => molde(l, r, "Organizar", 0x5d6372, &|l, m, cy| {
+                        l.icono(ic::AJUSTES, 0, m - 20, cy - 20, 0xffffff)
+                    }),
+                }
+            }
+            // clima de hoy: un renglón encima de la hora
+            if let Some(k) = &d.clima {
+                let g = format!("{}°", k.ahora);
+                l.icono(k.icono, 0, 164, 22, 0xffffff);
+                l.sombra(F40, 216, 57, &g, 0xffffff);
+                l.sombra(F30, 216 + ancho(F40, &g) + 16, 55, &k.ciudad, 0xffffff);
+            }
+        } else {
+            l.alfa = 110;
+            l.rect(120, 0, 1160, 720, 0x0a0810);
+            l.alfa = 255;
+            let ti = match self.p {
+                P::Fuentes => "Fuentes",
+                P::Ajustes => "Ajustes",
+                P::Imagen => "Imagen",
+                P::Sonido => "Sonido",
+                P::Aspecto => "Aspecto",
+                P::Reloj => "Reloj",
+                P::Sistema => "Sistema",
+                P::Red => "Red",
+                P::Apps => "Apps",
+                P::Usb => {
+                    if d.cat > 0 {
+                        "Archivos"
+                    } else {
+                        "USB"
+                    }
+                }
+                P::Editar => APPS[self.ed].nombre,
+                _ => "¿Apagar la TV?",
+            };
+            l.sombra(F64, 166, 86, ti, 0xffffff);
+            if !hora.is_empty() {
+                let x = 1224 - ancho(F40, &hora);
+                l.sombra(F40, x, 82, &hora, 0xffffff);
+            }
+            if self.p == P::Editar {
+                if let Some(i) = self.visibles().iter().position(|x| *x == self.ed) {
+                    l.sombra(
+                        F30,
+                        166 + ancho(F64, ti) + 28,
+                        82,
+                        &format!("puesto {} de {}", i + 1, self.apps.len()),
+                        0xffffff,
+                    );
+                }
+            }
+            if self.p == P::Usb && !d.dir.is_empty() {
+                l.texto_en(F30, 166 + ancho(F64, ti) + 28, 82, 620, d.dir.trim_start_matches('/'), 0xffffff);
+            }
+            if self.p == P::Usb && d.cat > 1 {
+                l.texto_en(
+                    F30,
+                    166 + ancho(F64, ti) + 28,
+                    82,
+                    620,
+                    ["Fotos", "Videos", "Música"][(d.cat - 2).min(2) as usize],
+                    0xffffff,
+                );
+            }
+            if self.p == P::Reloj {
+                let q = d.hora.unwrap_or((10, 9));
+                let (x, y) = sitio(P::Reloj, q, self.reloj);
+                dibuja(l, x, y, q, d.seg, self.reloj, ac);
+            }
+            let fs = self.filas(d);
+            if self.p == P::Usb && fs.is_empty() {
+                caja(l, (168, 124, 920, 84), 22, false);
+                l.texto(
+                    F30,
+                    196,
+                    176,
+                    if d.dir.is_empty() && d.cat < 2 {
+                        "Conecta una memoria USB a la TV"
+                    } else {
+                        "Aquí no hay fotos, videos ni música"
+                    },
+                    t.tinta,
+                );
+            }
+            let de = self.desde();
+            if fs.len() > 6 {
+                let (a, b) = (de as i32 * 572 / fs.len() as i32, 6 * 572 / fs.len() as i32);
+                l.alfa = 80;
+                l.redondo(1112, 124, 8, 564, 4, 0xffffff, true);
+                l.alfa = 255;
+                l.redondo(1112, 124 + a, 8, b, 4, 0xffffff, true);
+            }
+            for (i, f) in fs.iter().enumerate().skip(de).take(6) {
+                let y = 124 + (i - de) as i32 * 96;
+                let s = !self.riel && i == self.f;
+                caja(l, (168, y, 920, 84), 22, s);
+                let (c, u) = if s { (SOBRE, 0x4a3a26) } else { (t.tinta, t.sub) };
+                l.icono(f.i, 1, 190, y + 12, c);
+                l.texto_en(F40, 272, y + 56, if self.p == P::Usb { 620 } else { 300 }, &f.n, c);
+                let fin = 1060;
+                if let Some(n) = f.niv {
+                    l.derecha(F40, fin, y + 56, &f.d, c);
+                    let w = 360;
+                    l.alfa = 70;
+                    l.redondo(600, y + 35, w, 14, 7, c, true);
+                    l.alfa = 255;
+                    let a = w * n.clamp(0, 100) / 100;
+                    if a >= 14 {
+                        l.redondo(600, y + 35, a, 14, 7, c, true)
+                    }
+                } else {
+                    let camb =
+                        matches!(f.ac, Ac::Aj(_) | Ac::Fondo | Ac::Acento | Ac::Tema | Ac::Reloj(_) | Ac::Criterio)
+                            && s;
+                    let mut x = fin;
+                    if camb {
+                        x = l.derecha(F40, x, y + 54, "›", c) - 14
+                    }
+                    let a = ancho(F30, &f.d).min(420);
+                    l.texto_en(F30, x - a, y + 53, 420, &f.d, u);
+                    if camb {
+                        l.derecha(F40, x - a - 14, y + 54, "‹", c);
+                    }
+                }
+            }
+        }
+        // riel: con foco se abre y muestra los nombres
+        let w = if self.riel { 324 } else { 120 };
+        l.alfa = if self.riel { 255 } else { 188 };
+        l.rect(0, 0, w, 720, t.caja);
+        l.alfa = 255;
+        let act = self.pila.get(1).map_or(self.p, |x| x.0);
+        for (i, (n, ico, p)) in RIEL.iter().enumerate() {
+            let y = 84 + i as i32 * 94;
+            let s = if self.riel { i == self.rf } else { *p == act };
+            if s {
+                l.redondo(20, y, if self.riel { 284 } else { 80 }, 74, 22, ac, true)
+            }
+            let c = if s { SOBRE } else { t.tinta };
+            l.icono(*ico, 0, 40, y + 17, c);
+            if self.riel {
+                l.texto(F30, 100, y + 48, n, c);
+            }
+        }
+    }
+}

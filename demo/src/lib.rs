@@ -1,0 +1,147 @@
+//! El menú de la TV dentro del navegador: son los mismos archivos de dibujo y teclas que corren en la TV.
+//! Aquí los datos (volumen, red, hora) los pone la página; en la TV los da el aparato.
+
+extern crate alloc;
+#[path = "../../launcher/src/gfx.rs"]
+#[allow(dead_code)]
+mod gfx;
+#[path = "../../launcher/src/iconos.rs"]
+#[allow(dead_code)]
+mod iconos;
+#[path = "../../launcher/src/reloj.rs"]
+mod reloj;
+#[path = "../../launcher/src/ui.rs"]
+#[allow(dead_code)]
+mod ui;
+use alloc::{vec, vec::Vec};
+use core::ptr::addr_of_mut;
+use ui::*;
+struct S {
+    u: Ui,
+    l: gfx::Lienzo,
+    d: Vivo,
+    foto: Vec<u16>,
+    txt: Vec<u8>,
+}
+static mut E: Option<S> = None;
+fn s() -> &'static mut S {
+    unsafe {
+        (*addr_of_mut!(E)).get_or_insert_with(|| {
+            let mut u = Ui::new();
+            u.nfondos = 17;
+            let mut d = Vivo::default();
+            d.v = [15, 0, 1, 50, 100, 50, 50, 100, 0, 50, 50, 0, 1];
+            d.wifi = 90;
+            d.red = "Wi-Fi".into();
+            d.fuente = 24;
+            d.redes = vec![("Mi casa".into(), 95, true), ("Vecino".into(), 48, true)];
+            S { u, l: gfx::Lienzo::new(1280, 720), d, foto: vec![0; 1280 * 720], txt: vec![0; 256] }
+        })
+    }
+}
+#[no_mangle]
+pub extern "C" fn lienzo() -> *const u32 {
+    s().l.b.as_ptr()
+}
+#[no_mangle]
+pub extern "C" fn foto() -> *mut u16 {
+    s().foto.as_mut_ptr()
+}
+#[no_mangle]
+pub extern "C" fn texto() -> *mut u8 {
+    s().txt.as_mut_ptr()
+}
+/// Texto que la página dejó en `texto()`: 0 fecha, 1 ciudad, 2 encendida.
+#[no_mangle]
+pub extern "C" fn pon_texto(q: u32, n: usize) {
+    let e = s();
+    let t = alloc::string::String::from_utf8_lossy(&e.txt[..n.min(256)]).into_owned();
+    match q {
+        0 => e.d.fecha = t,
+        1 => {
+            if let Some(c) = &mut e.d.clima {
+                c.ciudad = t
+            }
+        }
+        _ => e.d.encendida = t,
+    }
+}
+#[no_mangle]
+pub extern "C" fn clima(icono: u32, grados: i32) {
+    s().d.clima =
+        Some(Clima { icono: icono as u8, ahora: grados, ciudad: alloc::string::String::new(), dias: Vec::new() });
+    s().u.todo()
+}
+#[no_mangle]
+pub extern "C" fn hora(h: u32, m: u32, g: u32) {
+    let e = s();
+    let n = Some((h, m));
+    e.d.seg = g;
+    if e.d.hora != n {
+        e.d.hora = n;
+        e.u.vivo(true, false, false)
+    } else {
+        e.u.segundo((h, m))
+    }
+}
+#[no_mangle]
+pub extern "C" fn fondo() -> u32 {
+    s().u.fondo as u32
+}
+#[no_mangle]
+pub extern "C" fn pon_fondo(i: u32) {
+    let e = s();
+    e.u.fondo = i as usize % 17;
+    e.u.todo()
+}
+#[no_mangle]
+pub extern "C" fn pon_reloj(i: u32) {
+    let e = s();
+    e.u.reloj[0] = i as usize % reloj::DISENO.len();
+    e.u.todo()
+}
+#[no_mangle]
+pub extern "C" fn todo() {
+    s().u.todo()
+}
+#[no_mangle]
+pub extern "C" fn inicio() {
+    let e = s();
+    e.u.abre = None;
+    e.u.al_inicio()
+}
+/// 0 nada, 1 cambió el fondo, 2 pidió abrir algo (cuál: `que()`), 3 apagar.
+#[no_mangle]
+pub extern "C" fn tecla(k: u32) -> u32 {
+    let e = s();
+    let k = [K::Arriba, K::Abajo, K::Izq, K::Der, K::Ok, K::Largo, K::Atras, K::Inicio, K::Menu][k as usize % 9];
+    let r = match e.u.tecla(k, &e.d) {
+        Pide::Fondo => 1,
+        Pide::Pon(v, x) => {
+            e.d.v[v as usize] = x;
+            0
+        }
+        Pide::Orden(o) => {
+            let n = o.len().min(256);
+            e.txt[..n].copy_from_slice(&o.as_bytes()[..n]);
+            e.txt[255] = n as u8;
+            2
+        }
+        Pide::Apagar => 3,
+        Pide::Redes => {
+            e.u.todo();
+            0
+        }
+        _ => 0,
+    };
+    e.u.ajustar(&e.d);
+    r
+}
+#[no_mangle]
+pub extern "C" fn pinta() -> u32 {
+    let e = s();
+    let f = core::mem::take(&mut e.foto);
+    let n = e.u.pintar(&mut e.l, &f, &e.d).len();
+    e.foto = f;
+    n as u32
+}

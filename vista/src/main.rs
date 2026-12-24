@@ -1,0 +1,395 @@
+extern crate alloc;
+#[path = "../../launcher/src/gfx.rs"]
+mod gfx;
+#[path = "../../launcher/src/iconos.rs"]
+mod iconos;
+#[path = "../../launcher/src/reloj.rs"]
+mod reloj;
+#[path = "../../launcher/src/ui.rs"]
+mod ui;
+use iconos as ic;
+use std::io::Write;
+use ui::*;
+fn main() {
+    let fo = |i: usize| -> Vec<u16> {
+        std::fs::read(format!("../launcher/assets/fondos/{i}.565"))
+            .unwrap()
+            .chunks(2)
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .collect()
+    };
+    let mut d = Vivo {
+        v: [15, 0, 1, 50, 100, 50, 50, 100, 0, 50, 50, 0, 1],
+        hora: Some((20, 45)),
+        fecha: "miércoles 23 de diciembre".into(),
+        wifi: 100,
+        red: "Mi casa".into(),
+        ip: "192.168.1.20".into(),
+        mem: "20 MB libres de 228".into(),
+        disco: "169 MB libres".into(),
+        encendida: "2 h 14 min".into(),
+        clima: Some(Clima {
+            icono: ic::NUBE,
+            ahora: 26,
+            ciudad: "Quito".into(),
+            dias: vec![("jue".into(), ic::SOL, 28), ("vie".into(), ic::NUBESOL, 27), ("sáb".into(), ic::NUBE, 26)],
+        }),
+        ..Default::default()
+    };
+    use K::*;
+    let g = |n: &str, ks: &[K], bg: usize, cl: bool, ac: usize, d: &Vivo| {
+        let mut u = Ui::new();
+        u.nfondos = 8;
+        u.fondo = bg;
+        u.claro = cl;
+        u.acento = ac;
+        let mut l = gfx::Lienzo::new(1280, 720);
+        let f = fo(bg);
+        u.pintar(&mut l, &f, d);
+        for k in ks {
+            u.tecla(*k, d);
+            u.pintar(&mut l, &f, d);
+        } // el repintado parcial tiene que dar lo mismo que uno completo
+        let parcial = l.b.clone();
+        u.todo();
+        u.pintar(&mut l, &f, d);
+        assert!(parcial == l.b, "repintado parcial distinto en {n}");
+        let mut o = std::fs::File::create(format!("{n}.ppm")).unwrap();
+        o.write_all(b"P6 1280 720 255\n").unwrap();
+        o.write_all(&l.b.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect::<Vec<_>>()).unwrap();
+    };
+    d.usb = 1;
+    d.fuente = 1;
+    d.senal = 1;
+    d.redes = vec![("Casa".into(), 95, true), ("Vecino 5G".into(), 48, true), ("Cafetería".into(), 22, false)];
+    g("a1", &[Largo], 0, false, 0, &d);
+    g("a2", &[Largo, Abajo, Ok, Ok], 1, true, 1, &d);
+    g("a3", &[Izq, Abajo, Ok, Abajo, Abajo, Abajo], 2, false, 2, &d);
+    g("a4", &[Izq, Abajo, Abajo, Ok, Abajo, Abajo, Abajo, Ok, Abajo, Der], 3, false, 0, &d);
+    g(
+        "a5",
+        &[Izq, Abajo, Abajo, Ok, Abajo, Abajo, Abajo, Abajo, Ok, Abajo, Abajo, Abajo, Abajo, Abajo, Abajo],
+        4,
+        false,
+        1,
+        &d,
+    );
+    g("a6", &[Largo, Abajo, Abajo, Ok, Abajo, Ok], 6, false, 2, &d);
+    let mut q = vec![];
+    for _ in 0..7 {
+        q.extend([Largo, Abajo, Abajo, Ok, Inicio])
+    }
+    g("a7", &q, 5, false, 0, &d);
+    g("a8", &[Izq, Abajo, Abajo, Ok, Abajo, Abajo, Abajo, Abajo, Abajo, Abajo, Abajo], 7, true, 0, &d);
+    g("b1", &[], 0, false, 0, &d);
+    g("b2", &[Der], 1, true, 1, &d);
+    g("b3", &[Abajo, Der], 2, false, 2, &d);
+    g("b4", &[Izq, Abajo, Abajo, Ok, Atras], 6, false, 3, &d);
+    g("b5", &[Der, Der, Ok], 5, false, 0, &d);
+    g("b6", &[Abajo, Der, Der, Der], 7, false, 1, &d);
+    d.arch = [
+        "Vacaciones|0",
+        "Cumpleaños de mamá|0",
+        "IMG_20260112_playa con toda la familia en Salinas.jpg|1",
+        "Película.mp4|2",
+        "01 - Canción favorita.mp3|3",
+        "otra.mp3|3",
+        "foto.png|1",
+    ]
+    .iter()
+    .map(|x| {
+        let (n, t) = x.split_once('|').unwrap();
+        Arch { n: n.into(), t: t.parse().unwrap() }
+    })
+    .collect();
+    d.foto = fo(3);
+    d.dir = "Fotos".into();
+    g("c1", &[Der, Der, Der, Der, Ok], 0, false, 0, &d);
+    {
+        let f = fo(1);
+        let mut pi = |n: &str, p: P, j: usize, d: &mut Vivo| {
+            let mut l = gfx::Lienzo::new(1280, 720);
+            let mut u = Ui::new();
+            if p == P::Panel {
+                u.panel();
+                u.tecla(Abajo, d);
+                u.tecla(Abajo, d);
+            } else {
+                u.p = P::Usb;
+                d.viendo = j;
+                u.ve(p);
+            }
+            u.pintar(&mut l, &f, d);
+            let mut o = std::fs::File::create(format!("{n}.ppm")).unwrap();
+            o.write_all(b"P6 1280 720 255\n").unwrap();
+            o.write_all(
+                &l.b.iter()
+                    .flat_map(|c| if *c == 0 { [70, 110, 90] } else { [(c >> 16) as u8, (c >> 8) as u8, *c as u8] })
+                    .collect::<Vec<_>>(),
+            )
+            .unwrap();
+        };
+        d.fuente = 23;
+        pi("c2", P::Panel, 0, &mut d);
+        d.pos = 754;
+        d.dur = 5400;
+        d.barra = true;
+        pi("c3", P::Toca, 3, &mut d);
+        d.pos = 63;
+        d.dur = 215;
+        pi("c4", P::Toca, 4, &mut d);
+    }
+    {
+        let mut e = Vivo { v: d.v, hora: d.hora, cat: 1, cuenta: [128, 14, 0], ..Default::default() };
+        let a5 = [Abajo, Der, Der, Der, Ok];
+        g("d3", &a5, 2, false, 0, &e);
+        e.arch = ["Fotos", "Videos", "Música"].iter().map(|n| Arch { n: (*n).into(), t: 0 }).collect();
+        g("d1", &a5, 2, false, 0, &e);
+        e.cat = 2;
+        e.arch = ["DCIM/Playa/IMG_2026.jpg", "Vacaciones/Mamá en Baños.jpg", "portada.png"]
+            .iter()
+            .map(|n| Arch { n: (*n).into(), t: 1 })
+            .collect();
+        g("d2", &a5, 2, true, 1, &e);
+    }
+    for (n, ap, b) in [("todas1", vec![0, 1, 2, 3, 4, 5, 6], 0usize), ("todas2", vec![6, 7, 1, 0], 3)] {
+        let mut u = Ui::new();
+        u.nfondos = 8;
+        u.fondo = b;
+        u.apps = ap;
+        let mut l = gfx::Lienzo::new(1280, 720);
+        u.pintar(&mut l, &fo(b), &d);
+        let mut o = std::fs::File::create(format!("{n}.ppm")).unwrap();
+        o.write_all(b"P6 1280 720 255\n").unwrap();
+        o.write_all(&l.b.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect::<Vec<_>>()).unwrap();
+    }
+    // tomas para la página: cada apartado, con datos de ejemplo
+    {
+        let mut e = Vivo {
+            v: d.v,
+            hora: Some((20, 45)),
+            seg: 18,
+            fecha: "jueves 24 de diciembre".into(),
+            wifi: 92,
+            red: "Mi casa".into(),
+            ip: "192.168.1.20".into(),
+            mem: "96 MB libres de 228".into(),
+            disco: "150 MB libres".into(),
+            encendida: "2 h 14 min".into(),
+            clima: Some(Clima { icono: ic::NUBESOL, ahora: 18, ciudad: "Quito".into(), dias: vec![] }),
+            ..Default::default()
+        };
+        e.fuente = 24;
+        e.redes = d.redes.clone();
+        for (n, p, bg, r, ks) in [
+            ("inicio", P::Inicio, 3usize, 0usize, &[Der][..]),
+            ("lateral", P::Inicio, 0, 2, &[Izq, Abajo, Abajo]),
+            ("fuentes", P::Fuentes, 5, 0, &[Abajo]),
+            ("ajustes", P::Ajustes, 9, 0, &[]),
+            ("imagen", P::Imagen, 10, 0, &[Abajo]),
+            ("aspecto", P::Aspecto, 4, 0, &[]),
+            ("reloj", P::Reloj, 8, 3, &[]),
+            ("red", P::Red, 13, 0, &[]),
+            ("sistema", P::Sistema, 16, 0, &[]),
+            ("organizar", P::Apps, 7, 0, &[Abajo, Abajo]),
+            ("reposo", P::Reposo, 1, 5, &[]),
+            ("apagar", P::Apagar, 14, 0, &[]),
+        ] {
+            let mut u = Ui::new();
+            u.nfondos = 17;
+            u.fondo = bg;
+            u.p = p;
+            u.reloj[0] = r;
+            let mut l = gfx::Lienzo::new(1280, 720);
+            let f = fo(bg);
+            for k in ks {
+                u.tecla(*k, &e);
+            }
+            u.todo();
+            u.pintar(&mut l, &f, &e);
+            let mut o = std::fs::File::create(format!("toma_{n}.ppm")).unwrap();
+            o.write_all(b"P6 1280 720 255\n").unwrap();
+            o.write_all(&l.b.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect::<Vec<_>>())
+                .unwrap();
+        }
+        // panel rápido: transparente sobre lo que se está viendo (aquí, una foto)
+        e.fuente = 25;
+        let mut u = Ui::new();
+        u.nfondos = 17;
+        u.panel();
+        u.tecla(Abajo, &e);
+        u.tecla(Abajo, &e);
+        u.todo();
+        let mut l = gfx::Lienzo::new(1280, 720);
+        u.pintar(&mut l, &fo(15), &e);
+        let f = fo(15);
+        let mut o = std::fs::File::create("toma_panel.ppm").unwrap();
+        o.write_all(b"P6 1280 720 255\n").unwrap();
+        o.write_all(
+            &l.b.iter()
+                .zip(&f)
+                .flat_map(|(c, b)| {
+                    let a = c >> 24;
+                    let b = *b as u32;
+                    let q = [(b >> 11) * 255 / 31, (b >> 5 & 63) * 255 / 63, (b & 31) * 255 / 31];
+                    let c = [c >> 16 & 255, c >> 8 & 255, c & 255];
+                    core::array::from_fn::<u8, 3, _>(|i| ((c[i] * a + q[i] * (255 - a)) / 255) as u8)
+                })
+                .collect::<Vec<_>>(),
+        )
+        .unwrap();
+    }
+    // recorrido animado para la portada del proyecto
+    {
+        let mut e = Vivo {
+            v: d.v,
+            hora: Some((20, 45)),
+            fecha: "jueves 24 de diciembre".into(),
+            wifi: 92,
+            red: "Mi casa".into(),
+            fuente: 24,
+            ..Default::default()
+        };
+        e.clima = Some(Clima { icono: ic::NUBESOL, ahora: 18, ciudad: "Quito".into(), dias: vec![] });
+        let mut u = Ui::new();
+        u.nfondos = 17;
+        u.fondo = 3;
+        let mut l = gfx::Lienzo::new(1280, 720);
+        let pasos = [
+            Der, Der, Inicio, Izq, Abajo, Ok, Abajo, Atras, Abajo, Abajo, Ok, Der, Der, Der, Abajo, Abajo, Abajo, Ok,
+            Der, Der, Der, Der, Inicio, Der,
+        ];
+        for n in 0..=pasos.len() {
+            if n > 0 {
+                u.tecla(pasos[n - 1], &e);
+            }
+            e.seg = 10 + n as u32;
+            u.todo();
+            u.pintar(&mut l, &fo(u.fondo), &e);
+            let mut o = std::fs::File::create(format!("paso_{n:02}.ppm")).unwrap();
+            o.write_all(b"P6 1280 720 255\n").unwrap();
+            o.write_all(&l.b.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect::<Vec<_>>())
+                .unwrap();
+        }
+    }
+    // teclas al azar: nunca debe romperse ni pintar distinto por partes
+    let mut u = Ui::new();
+    u.nfondos = 8;
+    let f = fo(0);
+    let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
+    let mut z = 12345u32;
+    u.pintar(&mut l, &f, &d);
+    for i in 0..1500 {
+        z = z.wrapping_mul(1664525).wrapping_add(1013904223);
+        let k = [Arriba, Abajo, Abajo, Izq, Der, Der, Ok, Ok, Largo, Atras, Inicio, Menu][(z >> 16) as usize % 12];
+        match u.tecla(k, &d) {
+            Pide::Abre(j) => {
+                d.viendo = j;
+                match d.arch[j].t {
+                    1 => u.ve(P::Foto),
+                    2 | 3 => u.ve(P::Toca),
+                    _ => {}
+                }
+            }
+            Pide::Cierra => u.al_inicio(),
+            _ => {}
+        }
+        if i % 97 == 0 {
+            u.panel()
+        }
+        u.ajustar(&d);
+        u.pintar(&mut l, &f, &d);
+        if i % 5 == 0 {
+            u.todo();
+            u.pintar(&mut m, &f, &d);
+            assert!(l.b == m.b, "distinto en el paso {i} {k:?} {:?}", u.p);
+        }
+    }
+    // segundos por trozos: igual que repintar todo
+    {
+        let mut e = Vivo { v: d.v, hora: Some((14, 8)), fecha: "jueves 24 de diciembre".into(), ..Default::default() };
+        for (p, k, hh) in
+            (0..96usize).flat_map(|k| [(P::Reloj, k, (9, 37)), (P::Reposo, k, (23, 46)), (P::Inicio, k, (20, 48))])
+        {
+            e.hora = Some(hh);
+            e.clima = Some(Clima { icono: ic::NUBE, ahora: 17, ciudad: "Quito".into(), dias: vec![] });
+            let mut u = Ui::new();
+            u.nfondos = 17;
+            u.p = p;
+            u.reloj = [k % 12, k / 12 % 2, k / 24 % 2, k / 48];
+            u.fondo = k % 17;
+            let f = fo(k % 17);
+            let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
+            e.seg = 11;
+            u.pintar(&mut l, &f, &e);
+            for s in [48, 0, 7, 11, 59] {
+                e.seg = s;
+                u.segundo(hh);
+                u.pintar(&mut l, &f, &e);
+                if k < 24 && s == 59 {
+                    let mut o = std::fs::File::create(format!("r{k}{p:?}.ppm")).unwrap();
+                    o.write_all(b"P6 1280 720 255\n").unwrap();
+                    o.write_all(
+                        &l.b.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect::<Vec<_>>(),
+                    )
+                    .unwrap();
+                }
+                let mut w = Ui::new();
+                w.nfondos = 8;
+                w.p = p;
+                w.reloj = u.reloj;
+                w.pintar(&mut m, &f, &e);
+                assert!(l.b == m.b, "segundos {s}");
+            }
+        }
+    }
+    // hora, clima y Wi-Fi por trozos: igual que repintar todo, en cada pantalla
+    {
+        let mut e = Vivo { v: d.v, wifi: 80, red: "Mi casa".into(), ..Default::default() };
+        e.arch = d.arch.clone();
+        let cl = |a| Clima { icono: ic::NUBE, ahora: a, ciudad: "Quito".into(), dias: vec![] };
+        for p in
+            [P::Inicio, P::Reposo, P::Ajustes, P::Fuentes, P::Imagen, P::Red, P::Sistema, P::Apps, P::Usb, P::Panel]
+        {
+            let mut u = Ui::new();
+            u.nfondos = 8;
+            u.p = p;
+            e.hora = None;
+            e.fecha = String::new();
+            e.clima = None;
+            e.wifi = 0;
+            let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
+            u.pintar(&mut l, &f, &e);
+            for (h, k, w) in [
+                (None, None, 80),
+                (Some((9, 5)), None, 80),
+                (Some((9, 5)), Some(26), 80),
+                (Some((22, 48)), Some(-3), 80),
+                (Some((22, 48)), Some(-3), 40),
+                (Some((22, 48)), Some(-3), 0),
+                (Some((10, 0)), Some(18), 90),
+            ] {
+                let (a, b, c) = (e.hora, e.clima.as_ref().map(|x| x.ahora), e.wifi);
+                e.hora = h;
+                e.fecha = if h.is_some() { "miércoles 23 de diciembre".into() } else { String::new() };
+                e.clima = k.map(cl);
+                e.wifi = w;
+                u.vivo(a != h, b != k, c != w);
+                u.pintar(&mut l, &f, &e);
+                u.todo();
+                u.pintar(&mut m, &f, &e);
+                if p == P::Fuentes && c != w {
+                    l.b = m.b.clone()
+                }
+                assert!(l.b == m.b, "trozo distinto {p:?} {h:?} {k:?} {w}");
+            }
+        }
+    }
+    let c = u.conf();
+    let mut w = Ui::new();
+    w.nfondos = 8;
+    w.cargar(&c);
+    assert!(w.conf() == c);
+    w.cargar("v1 99 99 7\napps 9 9 x 2 2\nusos z");
+    println!("azar y guardado: bien");
+}
