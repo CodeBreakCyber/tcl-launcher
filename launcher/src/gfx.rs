@@ -579,6 +579,28 @@ impl Lienzo {
             }
         }
     }
+    /// La foto con un velo del color `c` encima, en una sola pasada.
+    pub fn foto_velada(&mut self, f: &[u16], c: u32, a: u32) {
+        let v = self.clip;
+        if f.len() < (self.w * self.h) as usize {
+            self.foto(f);
+            self.alfa = a;
+            self.rect(0, 0, self.w, self.h, c);
+            self.alfa = 255;
+            return;
+        }
+        let tono = |x: u32, s: u32| ((x * (255 - a) + (c >> s & 255) * a) / 255) << s;
+        let r: [u32; 32] = core::array::from_fn(|i| 0xff000000 | tono((i << 3 | i >> 2) as u32, 16));
+        let g: [u32; 64] = core::array::from_fn(|i| tono((i << 2 | i >> 4) as u32, 8));
+        let z: [u32; 32] = core::array::from_fn(|i| tono((i << 3 | i >> 2) as u32, 0));
+        for y in v.1..v.3 {
+            let o = (y * self.w) as usize;
+            let (i, j) = (o + v.0 as usize, o + v.2 as usize);
+            for (p, &v) in self.b[i..j].iter_mut().zip(&f[i..j]) {
+                *p = r[(v >> 11) as usize] | g[(v >> 5 & 63) as usize] | z[(v & 31) as usize]
+            }
+        }
+    }
     /// Texto sobre foto: con sombra corta para que se lea en cualquier fondo.
     pub fn sombra(&mut self, f: usize, x: i32, y: i32, s: &str, c: u32) -> i32 {
         let k = self.alfa;

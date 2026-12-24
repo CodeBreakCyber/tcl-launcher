@@ -40,6 +40,9 @@ pub struct Paso {
     pub de: (i32, i32),
     pub t: i32,
     pub ini: Option<i32>,
+    /// Por dónde pasa entero, y lo que cambia en este cuadro.
+    pub zona: R,
+    pub cuadro: R,
 }
 /// Sitio de cada cosa del inicio; `x0` y `x1` son los bordes que siguen la fecha y el saludo.
 struct Sitios {
@@ -67,9 +70,20 @@ fn centrado(l: &mut Lienzo, f: usize, cx: i32, y: i32, max: i32, s: &str, c: u32
     let a = ancho(f, s).min(max);
     l.texto_en(f, cx - a / 2, y, max, s, c);
 }
+/// Cuánto crece, en centésimas de 256, la app `i` del muelle cuando lo elegido está en `p`.
+fn crece(i: i32, p: i32) -> i32 {
+    match (i * 256 - p).abs() {
+        d @ 0..=255 => 64 * 256 - 40 * d,
+        d @ 256..=511 => 24 * (512 - d),
+        _ => 0,
+    }
+}
+fn recorta(r: R) -> R {
+    (r.0.max(0), r.1.max(0), r.2.min(1280), r.3.min(720))
+}
 /// Nombre de la app levantada: si no cabe en grande va en pequeño.
-fn elegido(l: &mut Lienzo, cx: i32, y: i32, max: i32, s: &str) {
-    centrado(l, if ancho(F30, s) > max { F26 } else { F30 }, cx, y, max, s, SOBRE)
+fn elegido(l: &mut Lienzo, cx: i32, y: i32, max: i32, s: &str, c: u32) {
+    centrado(l, if ancho(F30, s) > max { F26 } else { F30 }, cx, y, max, s, c)
 }
 fn cara_de(a: usize) -> (&'static str, u32) {
     let ap = &APPS[a];
@@ -265,8 +279,8 @@ impl Ui {
     }
     /// Lo elegido echa a andar desde donde estaba.
     pub fn desliza(&mut self, de: (i32, i32)) {
-        self.paso = Some(Paso { de, t: 0, ini: None });
-        self.sucio.push(self.zona_paso())
+        let zona = recorta(self.zona_entre(de, self.punto(self.f)));
+        self.paso = Some(Paso { de, t: 0, ini: None, zona, cuadro: (0, 0, 0, 0) })
     }
     /// Un cuadro más de la animación; `ahora` en milisegundos. Falso cuando ya llegó.
     pub fn anima(&mut self, ahora: i32) -> bool {
@@ -277,29 +291,27 @@ impl Ui {
         let ini = *p.ini.get_or_insert(ahora - 30);
         p.t = (ahora.wrapping_sub(ini) * 256 / DURA).clamp(0, 256);
         let fin = p.t == 256;
-        let z = self.zona_entre(de);
+        let z = recorta(self.zona_entre(de, self.donde()));
         self.sucio.push(z);
         if fin {
             self.paso = None
+        } else if let Some(p) = &mut self.paso {
+            p.cuadro = z
         }
         !fin
     }
-    fn zona_paso(&self) -> R {
-        self.zona_entre(self.paso.as_ref().map_or((0, 0), |p| p.de))
-    }
-    /// Lo que cambia entre el punto `a` y el sitio al que va.
-    fn zona_entre(&self, a: (i32, i32)) -> R {
-        let b = self.punto(self.f);
+    /// Lo que cambia cuando lo elegido va de `a` a `b`, con su sombra.
+    fn zona_entre(&self, a: (i32, i32), b: (i32, i32)) -> R {
         let (x0, x1, y0, y1) = (a.0.min(b.0), a.0.max(b.0), a.1.min(b.1), a.1.max(b.1));
         if !self.casa() {
             let q = self.dentro(false);
-            return (q.x - 32, y0 - q.paso - 24, q.x + q.w + 32, y1 + 2 * q.paso + 28);
+            return (q.x - 30, y0 - 26, q.x + q.w + 30, y1 + q.alto + 32);
         }
         let (z, k) = (self.zona_apps(), self.val(TAMA));
         match self.est[EST] {
-            0 => (x0 - 170, y0 - 124, x1 + 250 + 170, y1 + 150 + 124),
+            0 => (x0 - 30, y0 - 34, x1 + 250 + 30, y1 + 150 + 28),
             1 => {
-                let (b, sep, m, n) = self.muelle();
+                let (b, sep, m, _) = self.muelle();
                 let de = self.ventana().0 as i32;
                 let (i, j) = (x0.div_euclid(256) - 1, (x1 + 255).div_euclid(256) + 2);
                 let c = self.ocupa();
@@ -310,16 +322,15 @@ impl Ui {
                 let lado = b + sep;
                 let (p, q) = (izq + (i - de) * lado, izq + (j - de) * lado + m);
                 let (g, h) = (izq + (i + 1 - de) * lado + b / 2, izq + (j - 2 - de) * lado + b + m);
-                let _ = n;
                 (p.min(g - a).max(0), c.1 - 8, q.max(h + a), 720.min(c.3 + 24))
             }
             2 => {
-                let w = [112, 128, 150][k];
-                (x0 - w - 16, z.1, x1 + w + 16, z.3)
+                let w = [112, 128, 150][k] * 58 / 100 + 26;
+                (x0 - w, z.1, x1 + w, z.3)
             }
             _ => {
-                let g = self.cuadro().1;
-                (x0 - g - 16, y0 - g - 16, x1 + g + 16, y1 + g + 16)
+                let g = self.cuadro().1 * 53 / 100;
+                (x0 - g - 26, y0 - g - 28, x1 + g + 26, y1 + g + 26)
             }
         }
     }
@@ -479,6 +490,13 @@ impl Ui {
         elevado(l, r, radio);
         l.esmerila(&self.borroso, r.0, r.1, r.2, r.3, radio, ac_de(self), if self.est[VID] == 0 { (244, 226) } else { (236, 196) })
     }
+    /// La app elegida: vidrio más claro, con un toque del color del menú, y levantado.
+    pub fn alza_app(&self, l: &mut Lienzo, r: R, radio: i32) {
+        elevado(l, r, radio);
+        let ac = ac_de(self);
+        let (c, op) = if self.claro { (mezcla(ac, 0xffffff, 150), (214, 236)) } else { (mezcla(ac, 0x0c0e16, 118), (128, 176)) };
+        l.esmerila(&self.borroso, r.0, r.1, r.2, r.3, radio, c & 0xffffff, op)
+    }
     fn tono(&self) -> &'static Tono {
         if self.claro { &CLA } else { &OSC }
     }
@@ -561,7 +579,7 @@ impl Ui {
         let x0 = x + w / 2 - 103; // mismo punto en todas: la columna de emblemas queda alineada
         let q = if alta { 72 } else { 64 };
         self.app(l, a, x0 + 32, cy, q);
-        l.texto_en(F30, x0 + 80, cy + 11, x + w - x0 - 92, self.corto(a), if alta { SOBRE } else { 0xffffff });
+        l.texto_en(F30, x0 + 80, cy + 11, x + w - x0 - 92, self.corto(a), if alta { self.tono().tinta } else { 0xffffff });
     }
     /// Apps del inicio en los tres estilos nuevos.
     pub fn dib_apps(&self, l: &mut Lienzo, ac: u32) {
@@ -569,8 +587,8 @@ impl Ui {
         let vi = self.visibles();
         let (n, k) = (vi.len() + 1, self.val(TAMA));
         let (de, m) = self.ventana();
-        let sel = if self.riel { usize::MAX } else { self.cual().min(n - 1) };
-        let pt = self.donde();
+        // mientras se desliza están todas: lo elegido las va tapando
+        let sel = if self.riel || self.paso.is_some() { usize::MAX } else { self.f.min(n - 1) };
         let quien = |i: usize| vi.get(i).copied();
         let (ox, oy) = self.corre(2);
         match self.est[EST] {
@@ -584,48 +602,17 @@ impl Ui {
                     l.redondo(x0 + 9, 662 - b / 2 + oy, 6, 12, 3, t.sub, true)
                 }
                 // cuánto crece cada app según lo lejos que está de la elegida: la suma no cambia, así que las lejanas no se mueven
-                let p = self.donde().0;
-                let crece = |i: i32| {
-                    let d = (i * 256 - p).abs();
-                    match d {
-                        _ if self.riel => 0,
-                        0..=255 => 64 * 256 - 40 * d,
-                        256..=511 => 24 * (512 - d),
-                        _ => 0,
-                    }
-                };
+                let p = if self.riel { i32::MIN / 2 } else { self.donde().0 };
+                let crece = |i: i32| crece(i, p);
                 let mut va = (1..3).map(|j| crece(de as i32 - j)).sum::<i32>() * b;
-                let mut altas = Vec::new();
-                let mut centro = 0;
+                let (lo, hi) = self.tramo();
                 for i in de..de + m {
                     let g = crece(i as i32);
                     let x = x0 + 24 + (i - de) as i32 * (b + sep) + va / 25600;
-                    let q = b + b * g / 25600;
                     va += b * g;
-                    let cerca = if self.riel { 0 } else { (256 - (i as i32 * 256 - p).abs()).max(0) };
-                    centro += (x + q / 2) * cerca;
-                    if cerca > 0 {
-                        altas.push((cerca, i, x + q / 2, q))
-                    } else {
-                        self.app(l, quien(i), x + q / 2, 668 - q / 2 + oy, q)
+                    if self.riel || i as i32 * 256 <= lo - 512 || i as i32 * 256 >= hi + 512 {
+                        self.app(l, quien(i), x + b / 2, 668 - b / 2 + oy, b)
                     }
-                }
-                altas.sort_unstable();
-                for (cerca, i, cx, q) in altas {
-                    let cy = 668 - q / 2 - 18 * cerca / 256 + oy;
-                    l.alfa = cerca as u32 * 255 / 256;
-                    elevado(l, (cx - q / 2, cy - q / 2, q, q), q * 28 / 100);
-                    l.alfa = 255;
-                    self.app(l, quien(i), cx, cy, q)
-                }
-                if !self.riel {
-                    let cx = centro / 256;
-                    let s = self.corto(quien(self.cual()));
-                    let a = ancho(F30, s).min(360) + 40;
-                    let (xx, y) = ((cx - a / 2).clamp(12, 1268 - a), 650 - b * 164 / 100 + oy);
-                    self.vidrio(l, (xx, y - 60, a, 46), 23);
-                    l.texto_en(F30, xx + 20, y - 27, 360, s, t.tinta);
-                    l.redondo(cx - 7, 672 + oy, 14, 6, 3, ac, true)
                 }
                 let x = x0 + w - 34 - 252 - 24;
                 l.alfa = 90;
@@ -667,14 +654,6 @@ impl Ui {
                         l.redondo(x, (y0 + y1) / 2 - 8, 5, 16, 2, t.tinta, true)
                     }
                 }
-                if sel != usize::MAX {
-                    let cx = pt.0;
-                    let (q, an) = (w * 70 / 100, w * 116 / 100);
-                    let r = (cx - an / 2, y0 - 42, an, y1 + 30 - y0);
-                    self.alza(l, r, 30);
-                    self.app(l, quien(sel), cx, y0 - 22 + q / 2, q);
-                    elegido(l, cx, y1 - 36, an - 14, self.corto(quien(sel)))
-                }
             }
             _ => {
                 let (r, g, _) = self.cuadro();
@@ -693,14 +672,78 @@ impl Ui {
                         l.redondo(r.0 + r.2 / 2 - 14, y, 28, 5, 2, t.tinta, true)
                     }
                 }
-                if sel != usize::MAX {
-                    let (cx, cy) = pt;
-                    let (an, q) = (g * 106 / 100, g * 60 / 100);
-                    let k = (cx - an / 2, cy - an / 2 - 5, an, an);
-                    self.alza(l, k, 30);
-                    self.app(l, quien(sel), cx, k.1 + 14 + q / 2, q);
-                    elegido(l, cx, k.1 + an - 16, an - 14, self.corto(quien(sel)))
+            }
+        }
+    }
+    /// Entre qué dos puntos del muelle se mueve lo elegido.
+    fn tramo(&self) -> (i32, i32) {
+        let b = self.punto(self.f).0;
+        let a = self.paso.as_ref().map_or(b, |p| p.de.0);
+        (a.min(b), a.max(b))
+    }
+    /// La app elegida, levantada; en el muelle, también las de al lado, que crecen con ella.
+    pub fn alta_app(&self, l: &mut Lienzo, ac: u32) {
+        let t = self.tono();
+        let vi = self.visibles();
+        let k = self.val(TAMA);
+        let (de, m) = self.ventana();
+        let (ox, oy) = self.corre(2);
+        let quien = |i: usize| vi.get(i).copied();
+        let (pt, sel) = (self.donde(), self.cual());
+        match self.est[EST] {
+            1 => {
+                let (b, sep, _, w) = self.muelle();
+                let x0 = 640 - w / 2 + ox;
+                let (lo, hi) = self.tramo();
+                let mut va = (1..3).map(|j| crece(de as i32 - j, pt.0)).sum::<i32>() * b;
+                let mut altas = Vec::new();
+                let mut centro = 0;
+                for i in de..de + m {
+                    let g = crece(i as i32, pt.0);
+                    let x = x0 + 24 + (i - de) as i32 * (b + sep) + va / 25600;
+                    let q = b + b * g / 25600;
+                    va += b * g;
+                    let cerca = (256 - (i as i32 * 256 - pt.0).abs()).max(0);
+                    centro += (x + q / 2) * cerca;
+                    if cerca > 0 {
+                        altas.push((cerca, i, x + q / 2, q))
+                    } else if i as i32 * 256 > lo - 512 && (i as i32 * 256) < hi + 512 {
+                        self.app(l, quien(i), x + q / 2, 668 - q / 2 + oy, q)
+                    }
                 }
+                altas.sort_unstable();
+                for (cerca, i, cx, q) in altas {
+                    let cy = 668 - q / 2 - 18 * cerca / 256 + oy;
+                    l.alfa = cerca as u32 * 255 / 256;
+                    elevado(l, (cx - q / 2, cy - q / 2, q, q), q * 28 / 100);
+                    l.alfa = 255;
+                    self.app(l, quien(i), cx, cy, q)
+                }
+                let cx = centro / 256;
+                let s = self.corto(quien(sel));
+                let a = ancho(F30, s).min(360) + 40;
+                let (xx, y) = ((cx - a / 2).clamp(12, 1268 - a), 650 - b * 164 / 100 + oy);
+                self.vidrio(l, (xx, y - 60, a, 46), 23);
+                l.texto_en(F30, xx + 20, y - 27, 360, s, t.tinta);
+                l.redondo(cx - 7, 672 + oy, 14, 6, 3, ac, true)
+            }
+            2 => {
+                let (w, y0, y1) = ([112, 128, 150][k], [548, 528, 506][k] + oy, 672 + oy);
+                let cx = pt.0;
+                let (q, an) = (w * 70 / 100, w * 116 / 100);
+                let r = (cx - an / 2, y0 - 42, an, y1 + 30 - y0);
+                self.alza_app(l, r, 30);
+                self.app(l, quien(sel), cx, y0 - 22 + q / 2, q);
+                elegido(l, cx, y1 - 36, an - 14, self.corto(quien(sel)), t.tinta)
+            }
+            _ => {
+                let g = self.cuadro().1;
+                let (cx, cy) = pt;
+                let (an, q) = (g * 106 / 100, g * 60 / 100);
+                let k = (cx - an / 2, cy - an / 2 - 5, an, an);
+                self.alza_app(l, k, 30);
+                self.app(l, quien(sel), cx, k.1 + 14 + q / 2, q);
+                elegido(l, cx, k.1 + an - 16, an - 14, self.corto(quien(sel)), t.tinta)
             }
         }
     }

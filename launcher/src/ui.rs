@@ -309,6 +309,8 @@ pub struct Ui {
     /// Lo que se movió a mano en cada estilo: hora, clima y apps.
     pub mov: [[(i32, i32); 3]; 4],
     pub paso: Option<Paso>,
+    /// Mientras algo se desliza: lo de detrás ya dibujado y dónde va.
+    capa: (R, Vec<u32>),
     borroso: Vec<u32>,
     de_quien: u64,
     pub extra: Vec<Extra>,
@@ -571,6 +573,7 @@ impl Ui {
             est: [1, 0, 1, 1, 0, 0, 0, 2],
             mov: [[(0, 0); 3]; 4],
             paso: None,
+            capa: ((0, 0, 0, 0), Vec::new()),
             borroso: Vec::new(),
             de_quien: 0,
             extra: Vec::new(),
@@ -1554,7 +1557,34 @@ impl Ui {
         }
         for r in &v {
             l.clip = *r;
-            self.escena(l, foto, d)
+            // un cuadro del deslizamiento: lo de detrás se pone tal cual y solo se dibuja lo que se mueve
+            let z = self.paso.as_ref().filter(|p| p.cuadro == *r && self.aviso.is_empty()).map(|p| p.zona);
+            let Some(z) = z.filter(|z| z.0 <= r.0 && z.1 <= r.1 && z.2 >= r.2 && z.3 >= r.3) else {
+                self.capa.0 = (0, 0, 0, 0);
+                self.escena(l, foto, d, false);
+                continue;
+            };
+            let an = (z.2 - z.0) as usize;
+            if self.capa.0 != z {
+                l.clip = z;
+                self.escena(l, foto, d, true);
+                self.capa.1.clear();
+                for y in z.1..z.3 {
+                    let o = (y * l.w + z.0) as usize;
+                    self.capa.1.extend_from_slice(&l.b[o..o + an])
+                }
+                self.capa.0 = z;
+                l.clip = *r
+            }
+            let n = (r.2 - r.0) as usize;
+            for y in r.1..r.3 {
+                let (o, q) = ((y * l.w + r.0) as usize, (y - z.1) as usize * an + (r.0 - z.0) as usize);
+                l.b[o..o + n].copy_from_slice(&self.capa.1[q..q + n])
+            }
+            self.alta(l, d)
+        }
+        if self.paso.is_none() && !self.capa.1.is_empty() {
+            self.capa = ((0, 0, 0, 0), Vec::new())
         }
         l.clip = TODO;
         v
@@ -1820,7 +1850,77 @@ impl Ui {
             l.redondo(x + q.clamp(0, w - 24), 620, 24, 24, 12, 0xffffff, true);
         }
     }
-    fn escena(&self, l: &mut Lienzo, foto: &[u16], d: &Vivo) {
+    /// Icono, nombre y valor de una fila. `c` es el color del nombre y `u` el del valor.
+    fn dib_texto(&self, l: &mut Lienzo, q: &Dentro, y: i32, f: &Fila, (c, u): (u32, u32), flechas: bool) {
+        let (t, m) = (if q.alto > 80 { 60 } else { 44 }, y + q.alto / 2);
+        l.icono_en(f.i, q.x + 52 - t / 2, m - t / 2, t, c);
+        let largo = if self.p == P::Usb { q.w - 300 } else { 300 };
+        l.texto_en(F40, q.x + 104, m + 14, largo, &f.n, c);
+        let fin = q.x + q.w - 28;
+        let y = m - 42;
+        let resto = (fin - q.x - 104 - ancho(F40, &f.n).min(largo) - 60).clamp(0, 420);
+        if let Some(n) = f.niv {
+            l.derecha(F40, fin, y + 56, &f.d, c);
+            let w = if q.w > 850 { 360 } else { 190 };
+            let x = fin - 100 - w;
+            l.alfa = 70;
+            l.redondo(x, y + 35, w, 14, 7, c, true);
+            l.alfa = 255;
+            let a = w * n.clamp(0, 100) / 100;
+            if a >= 14 {
+                l.redondo(x, y + 35, a, 14, 7, c, true)
+            }
+        } else {
+            let camb =
+                matches!(f.ac, Ac::Aj(_) | Ac::Est(_) | Ac::Fondo | Ac::Acento | Ac::Tema | Ac::Reloj(_) | Ac::Criterio)
+                    && flechas;
+            let mut x = fin;
+            if camb {
+                x = l.derecha(F40, x, y + 54, "›", c) - 14
+            }
+            let a = ancho(F30, &f.d).min(resto);
+            l.texto_en(F30, x - a, y + 53, resto, &f.d, u);
+            if camb {
+                l.derecha(F40, x - a - 14, y + 54, "‹", c);
+            }
+        }
+    }
+    /// Lo elegido, encima de todo lo demás.
+    fn alta(&self, l: &mut Lienzo, d: &Vivo) {
+        if self.riel {
+            return;
+        }
+        let (x, y) = self.donde();
+        let aqui = self.cual();
+        if self.casa() {
+            if self.est[EST] != 0 {
+                return self.alta_app(l, PAL[self.acento].ac);
+            }
+            let (_, _, w, h) = T[0];
+            let r = (x - 7, y - 12, w + 14, h + 14);
+            self.alza_app(l, r, 28);
+            return self.tarjeta(l, r, self.visibles().get(aqui).copied(), true);
+        }
+        let (fs, q, de) = (self.filas(d), self.dentro(false), self.desde());
+        if fs.is_empty() {
+            return;
+        }
+        self.dib_fila(l, &q, y, true);
+        // los textos cambian de color justo donde los cubre
+        let v = l.clip;
+        l.clip = (v.0.max(q.x - 6), v.1.max(y - 4), v.2.min(q.x + q.w + 6), v.3.min(y + q.alto + 4));
+        if l.clip.0 < l.clip.2 && l.clip.1 < l.clip.3 {
+            for (i, f) in fs.iter().enumerate().skip(de).take(6) {
+                let fy = q.y + (i - de) as i32 * q.paso;
+                if (fy - y).abs() < q.paso {
+                    self.dib_texto(l, &q, fy, f, (SOBRE, 0x4a3a26), i == aqui)
+                }
+            }
+        }
+        l.clip = v
+    }
+    /// La pantalla entera. Con `quieto`, sin lo elegido, que se dibuja aparte.
+    fn escena(&self, l: &mut Lienzo, foto: &[u16], d: &Vivo, quieto: bool) {
         let ac = PAL[self.acento].ac;
         let t = if self.claro { &CLA } else { &OSC };
         l.alfa = 255;
@@ -1835,7 +1935,15 @@ impl Ui {
         if self.p == P::Toca && !musica {
             l.borra()
         } else {
-            l.foto(foto)
+            let velo = match self.p {
+                P::Nuevo | P::Toca => 0,
+                P::Reposo => 150,
+                _ if self.abre.is_some() => 190,
+                _ if self.casa() => 0,
+                _ if self.est[EST] == 0 => 110,
+                _ => 64,
+            };
+            if velo == 0 { l.foto(foto) } else { l.foto_velada(foto, if self.p == P::Reposo { 0 } else { 0x0a0810 }, velo) }
         }
         if self.p == P::Nuevo {
             return self.nuevo.dibuja(l, ac, t.caja, t.tinta, t.sub);
@@ -1848,9 +1956,6 @@ impl Ui {
         }
         let hora = d.hora.map(|(h, m)| format!("{h:02}:{m:02}")).unwrap_or_default();
         if self.p == P::Reposo {
-            l.alfa = 150;
-            l.rect(0, 0, 1280, 720, 0);
-            l.alfa = 255;
             if let Some(h) = d.hora {
                 let (x, y) = sitio(P::Reposo, h, self.reloj);
                 dibuja(l, x, y, h, d.seg, self.reloj, ac);
@@ -1859,9 +1964,6 @@ impl Ui {
             return;
         }
         if let Some(a) = self.abre {
-            l.alfa = 190;
-            l.rect(0, 0, 1280, 720, 0x08070c);
-            l.alfa = 255;
             self.tarjeta(l, (490, 245, 300, 180), Some(a), false);
             let q = format!("Abriendo {}…", self.nombre(a));
             l.texto(F40, (1280 - ancho(F40, &q)) / 2, 500, &q, 0xffffff);
@@ -1871,6 +1973,9 @@ impl Ui {
             self.dib_arriba(l, d, ac);
             if self.est[EST] != 0 {
                 self.dib_apps(l, ac);
+                if !quieto {
+                    self.alta(l, d)
+                }
                 self.dib_barra(l, ac);
                 if self.p == P::Mover {
                     return self.dib_mover(l, d);
@@ -1892,23 +1997,15 @@ impl Ui {
             for i in de..n.min(de + T.len()) {
                 let (x, y, w, h) = T[i - de];
                 let (x, y) = (x + dx, y + oy);
-                if self.riel || i != aqui {
+                if self.riel || i != aqui || self.paso.is_some() {
                     self.tarjeta(l, (x, y, w, h), vi.get(i).copied(), false)
-                } else if self.paso.is_some() {
-                    vidrio(l, (x, y, w, h))
                 }
             }
             // la elegida al final, para que su sombra caiga sobre las vecinas
-            if !self.riel && self.f >= de && self.f < n.min(de + T.len()) {
-                let ((x, y), (_, _, w, h)) = (self.donde(), T[0]);
-                let r = (x - 7, y - 12, w + 14, h + 14);
-                self.alza(l, r, 28);
-                self.tarjeta(l, r, vi.get(aqui).copied(), true)
+            if !quieto {
+                self.alta(l, d)
             }
         } else {
-            l.alfa = if self.est[EST] == 0 { 110 } else { 64 };
-            l.rect(if self.est[EST] == 0 && self.barra() == 0 { 120 } else { 0 }, 0, 1280, 720, 0x0a0810);
-            l.alfa = 255;
             let ti = match self.p {
                 P::Fuentes => "Fuentes",
                 P::Ajustes => "Ajustes",
@@ -1978,51 +2075,17 @@ impl Ui {
                 l.alfa = 255;
                 l.redondo(q.marca, q.y + a, 8, b, 4, 0xffffff, true);
             }
-            // primero las filas, luego la elegida, que se desliza entre ellas, y encima los textos
+            // primero las filas y luego la elegida, que se desliza por encima
             let aqui = if self.riel { usize::MAX } else { self.cual() };
             if !vivo {
                 for i in (de..fs.len()).take(6).filter(|i| *i != aqui || self.paso.is_some()) {
                     self.dib_fila(l, &q, q.y + (i - de) as i32 * q.paso, false)
                 }
-                if !self.riel && !fs.is_empty() {
-                    self.dib_fila(l, &q, self.donde().1, true)
+                for (i, f) in fs.iter().enumerate().skip(de).take(6).filter(|x| x.0 != aqui || self.paso.is_some()) {
+                    self.dib_texto(l, &q, q.y + (i - de) as i32 * q.paso, f, (t.tinta, t.sub), false)
                 }
-            }
-            for (i, f) in fs.iter().enumerate().skip(de).take(6).filter(|x| !vivo || x.0 > usize::MAX - 1) {
-                let y = q.y + (i - de) as i32 * q.paso;
-                let s = i == aqui;
-                let (c, u) = if s { (SOBRE, 0x4a3a26) } else { (t.tinta, t.sub) };
-                let (t, m) = (if q.alto > 80 { 60 } else { 44 }, y + q.alto / 2);
-                l.icono_en(f.i, q.x + 52 - t / 2, m - t / 2, t, c);
-                let largo = if self.p == P::Usb { q.w - 300 } else { 300 };
-                l.texto_en(F40, q.x + 104, m + 14, largo, &f.n, c);
-                let fin = q.x + q.w - 28;
-                let y = m - 42;
-                let resto = (fin - q.x - 104 - ancho(F40, &f.n).min(largo) - 60).clamp(0, 420);
-                if let Some(n) = f.niv {
-                    l.derecha(F40, fin, y + 56, &f.d, c);
-                    let w = if q.w > 850 { 360 } else { 190 };
-                    let x = fin - 100 - w;
-                    l.alfa = 70;
-                    l.redondo(x, y + 35, w, 14, 7, c, true);
-                    l.alfa = 255;
-                    let a = w * n.clamp(0, 100) / 100;
-                    if a >= 14 {
-                        l.redondo(x, y + 35, a, 14, 7, c, true)
-                    }
-                } else {
-                    let camb =
-                        matches!(f.ac, Ac::Aj(_) | Ac::Est(_) | Ac::Fondo | Ac::Acento | Ac::Tema | Ac::Reloj(_) | Ac::Criterio)
-                            && s;
-                    let mut x = fin;
-                    if camb {
-                        x = l.derecha(F40, x, y + 54, "›", c) - 14
-                    }
-                    let a = ancho(F30, &f.d).min(resto);
-                    l.texto_en(F30, x - a, y + 53, resto, &f.d, u);
-                    if camb {
-                        l.derecha(F40, x - a - 14, y + 54, "‹", c);
-                    }
+                if !quieto {
+                    self.alta(l, d)
                 }
             }
         }
