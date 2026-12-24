@@ -103,11 +103,11 @@ pub extern "C" fn pon_fondo(i: u32) {
     e.u.fondo = i as usize % 17;
     e.u.todo()
 }
-/// Una opción de Aspecto: 1 iconos, 2 tamaño, 7 vidrio, 8 bandeja, 9 lo elegido, 10 animación.
+/// Una opción de Aspecto: 1 iconos, 2 tamaño, 7 vidrio, 8 bandeja, 9 lo elegido, 10 animación, 5 barra.
 #[no_mangle]
 pub extern "C" fn pon_opcion(k: u32, v: u32) {
     let e = s();
-    if (k, v) == (1, v.min(2)) || (k, v) == (2, v.min(2)) || (k, v) == (7, v.min(3)) || (k, v) == (8, v.min(1)) || (k, v) == (9, v.min(2)) || (k, v) == (10, v.min(4)) {
+    if (k, v) == (1, v.min(2)) || (k, v) == (2, v.min(2)) || (k, v) == (7, v.min(3)) || (k, v) == (8, v.min(1)) || (k, v) == (9, v.min(2)) || (k, v) == (10, v.min(4)) || (k, v) == (5, v.min(3)) {
         while e.u.val(k as usize) != v as usize && !e.u.opciones(k as usize).is_empty() {
             e.u.elige(k as usize, 1)
         }

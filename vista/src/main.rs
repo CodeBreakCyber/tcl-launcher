@@ -489,6 +489,10 @@ fn main() {
         [0, 1, 1, 1, 3, 1, 1],
         [0, 2, 2, 2, 0, 1, 0],
         [0, 2, 2, 2, 0, 1, 0],
+        [0, 0, 1, 0, 3, 2, 0],
+        [0, 1, 2, 2, 3, 2, 1],
+        [0, 0, 1, 0, 3, 3, 0],
+        [0, 1, 0, 1, 1, 3, 1],
         [1, 0, 1, 1, 0, 0, 0],
         [1, 0, 1, 1, 0, 0, 0],
         [1, 2, 0, 0, 2, 0, 2],
@@ -509,6 +513,25 @@ fn main() {
         [3, 2, 2, 2, 2, 2, 0],
     ];
     let extras = ui::extras(&std::fs::read_to_string("../vista/apps.txt").unwrap_or_default());
+    // de fábrica, ninguna combinación encima una cosa con otra
+    {
+        let clima = Some(Clima { icono: ic::NUBE, ahora: 18, ciudad: "Tu ciudad".into(), dias: vec![] });
+        let e = Vivo { v: d.v, wifi: 80, red: "Mi casa".into(), hora: Some((20, 48)), fecha: "jueves 24 de diciembre".into(), clima, ..Default::default() };
+        let mut n = 0;
+        for c in 0..4 * 4 * 3 * 3 * 5 * 3 * 12 * 3usize {
+            let mut q = c;
+            let mut de = |m: usize| (q % m, q /= m).0;
+            let mut u = clasico();
+            u.est = [de(4), 0, de(3), de(3), de(5), de(4), de(3), 2, 0, 0, 0];
+            u.reloj = [de(12), de(3), 0, 0];
+            if (2..7).any(|k| u.val(k) != u.est[k] && !(u.est[0] == 1 && k == 5 && u.est[5] == 0)) {
+                continue;
+            }
+            n += 1;
+            assert!(u.choque(&e, 0).0 == 0, "encimado {:?} reloj {:?}: {}", u.est, u.reloj, u.choque(&e, 0).0);
+        }
+        println!("sin choques: {n} combinaciones")
+    }
     std::thread::scope(|hilos| for (nv, est) in estilos.iter().enumerate() {
         let (mut d, extras, foto) = (d.clone(), extras.clone(), &foto0);
         hilos.spawn(move || {

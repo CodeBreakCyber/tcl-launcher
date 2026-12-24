@@ -6,7 +6,9 @@ const ICONOS: [&str; 3] = ["Color", "Vidrio", "Redondos"];
 const TAM: [&str; 3] = ["Pequeño", "Mediano", "Grande"];
 const HORA: [&str; 3] = ["Izquierda", "Centro", "Derecha"];
 const CLIMA: [&str; 5] = ["Con la hora", "Arriba, izquierda", "Arriba, centro", "Arriba, derecha", "Oculto"];
-const BARRA: [&str; 3] = ["Izquierda", "Derecha", "Arriba"];
+const BARRA: [&str; 4] = ["Izquierda", "Derecha", "Arriba", "Abajo"];
+/// Alto de la franja de las tarjetas cuando va arriba o abajo.
+const FRANJA: i32 = 70;
 const WIFI: [&str; 3] = ["Solo icono", "Con nombre", "Oculto"];
 /// Qué se puede elegir; es el sitio de cada cosa en `Ui::est`.
 pub const EST: usize = 0;
@@ -144,9 +146,12 @@ impl Ui {
             // en el panel las apps ocupan un lado y la hora va en el otro
             HOR if e == 3 => &[2, 0],
             // la barra de arriba empieza a la izquierda
+            // en las tarjetas, arriba queda un renglón: junto al Wi-Fi
+            CLI if e == 0 && self.barra() == 2 => &[3, 4],
+            CLI if e == 0 && self.barra() == 3 => &[3, 1, 2, 4],
             CLI if self.barra() == 2 => &[3, 0, 2, 4],
             CLI => &[0, 1, 2, 3, 4],
-            BAR => [&[0, 1][..], &[], &[2, 0, 1], &[1, 0, 2]][e],
+            BAR => [&[0, 1, 2, 3][..], &[], &[2, 0, 1], &[1, 0, 2]][e],
             _ => &[0, 1, 2],
         }
     }
@@ -201,7 +206,15 @@ impl Ui {
     }
     /// Lo que se corre el diseño de tarjetas cuando la barra va a la derecha.
     pub fn dx(&self) -> i32 {
-        if self.barra() == 1 { -108 } else { 0 }
+        match (self.est[EST], self.barra()) {
+            (_, 1) => -108,
+            (0, 2 | 3) => -51,
+            _ => 0,
+        }
+    }
+    /// Lo que suben la hora y las tarjetas para dejar sitio a la franja de abajo.
+    pub fn dy(&self) -> (i32, i32) {
+        if self.est[EST] == 0 && self.barra() == 3 { (-48, -54) } else { (0, 0) }
     }
     /// Lo que deja libre la barra, de izquierda a derecha.
     pub fn area(&self) -> (i32, i32) {
@@ -225,7 +238,7 @@ impl Ui {
         let (w, h, px, py) = [(196, 118, 213, 136), (250, 150, 271, 172), (340, 150, 361, 172)][self.val(TAMA)];
         let c = self.columnas();
         let j = j.min(2 * c - 1);
-        (160 + px * (j % c) as i32, 688 - h - py * (1 - (j / c) as i32), w, h)
+        (160 + px * (j % c) as i32, 688 + self.dy().1 - h - py * (1 - (j / c) as i32), w, h)
     }
     /// Panel de apps: rectángulo, lado de cada casilla y filas a la vista.
     fn cuadro(&self) -> (R, i32, usize) {
@@ -484,6 +497,9 @@ impl Ui {
     pub fn zona_barra(&self) -> R {
         match (self.est[EST], self.barra()) {
             (0, 0) => (0, 0, 340, 720),
+            (0, 1) => (940, 0, 1280, 720),
+            (0, 2) => (0, 0, 1280, FRANJA + 2),
+            (0, _) => (0, 718 - FRANJA, 1280, 720),
             (_, 0) => (0, 130, 380, 600),
             (_, 1) => (900, 130, 1280, 600),
             (_, 2) => (30, 10, 700, 150),
@@ -497,7 +513,8 @@ impl Ui {
         let mut q = match self.est[EST] {
             0 => {
                 let x = 168 + self.dx();
-                Dentro { x, w: 920, y: 124, paso: 96, alto: 84, hoja: None, tit: (x - 2, 86, 0), marca: x + 944 }
+                let (y, paso, alto, tit) = [(124, 96, 84, 86), (124, 96, 84, 86), (152, 90, 80, 130), (98, 90, 80, 72)][self.barra()];
+                Dentro { x, w: 920, y, paso, alto, hoja: None, tit: (x - 2, tit, 0), marca: x + 944 }
             }
             1 => Dentro {
                 x: 268,
@@ -530,7 +547,7 @@ impl Ui {
             }
         };
         // debajo de estas filas va la muestra del reloj
-        if self.p == P::Reloj && self.est[EST] != 0 {
+        if self.p == P::Reloj && (self.est[EST] != 0 || self.barra() > 1) {
             (q.paso, q.alto) = (62, 58)
         }
         q
@@ -539,7 +556,10 @@ impl Ui {
     pub fn marco_vivo(&self) -> R {
         let (a, b) = self.area();
         match self.est[EST] {
-            0 => (150 + self.dx(), 112, 1256 + self.dx(), 700),
+            0 => {
+                let (a, b) = [(112, 700), (112, 700), (142, 706), (86, 640)][self.barra()];
+                (150 + self.dx(), a, 1256 + self.dx(), b)
+            }
             1 => (60, 104, 1220, 598),
             _ => (a, if self.barra() == 2 { 172 } else { 112 }, b, 700),
         }
@@ -566,16 +586,16 @@ impl Ui {
                     if self.val(HOR) == 0 { (a, x - 30) } else { (x + w + 30, b) }
                 };
                 let baja = match s {
-                    0 => 0,
+                    0 => self.dy().0,
                     1 => 40,
-                    2 => 100,
+                    2 => 87,
                     _ => 160,
                 };
                 (a, b, base(e) + baja, self.val(HOR))
             }
-            P::Reloj if self.est[EST] != 0 => {
+            P::Reloj if self.est[EST] != 0 || self.barra() > 1 => {
                 let q = self.dentro(false);
-                (q.x, q.x + q.w, q.hoja.map_or(692, |r| r.1 + r.3 - 20), 1)
+                (q.x, q.x + q.w, q.hoja.map_or(if self.est[EST] == 0 && self.barra() == 3 { 636 } else { 692 }, |r| r.1 + r.3 - 20), 1)
             }
             P::Reloj => {
                 let (x, y) = sitio(P::Reloj, h, e);
@@ -586,12 +606,24 @@ impl Ui {
                 return (x, y, e);
             }
         };
+        let mut e = e;
+        if self.est[EST] == 0 && self.casa() {
+            // entre la fila de arriba y el saludo; el que es muy alto se achica
+            let techo = match self.barra() {
+                2 => FRANJA,
+                3 => 62,
+                _ if ancla == 2 && self.val(WIF) != 2 => 92,
+                _ => 76,
+            };
+            while e[1] < 2 && y - crate::reloj::alto_de(e) < techo {
+                e[1] += 1
+            }
+        }
         // en tarjetas a la izquierda queda como siempre
         if self.est[EST] == 0 && self.casa() && ancla == 0 {
             let (x, y) = sitio(P::Inicio, h, e);
-            return (x + self.dx(), y, e);
+            return (x + self.dx(), y + self.dy().0, e);
         }
-        let mut e = e;
         if medida(h, e).1 > b - a {
             e[2] = 1
         }
@@ -1035,6 +1067,46 @@ impl Ui {
             }
         }
     }
+    /// Barra de las tarjetas: una franja de lado a lado, por cualquiera de los cuatro bordes.
+    pub fn dib_franja(&self, l: &mut Lienzo) {
+        let (b, t) = (self.barra(), self.tono());
+        let act = if self.casa() { P::Inicio } else { self.pila.get(1).map_or(self.p, |x| x.0) };
+        let es = |i: usize| if self.riel { i == self.rf } else { RIEL[i].2 == act };
+        if b < 2 {
+            // con foco se abre y muestra los nombres
+            let w = if self.riel { 324 } else { 120 };
+            let x = if b == 0 { 0 } else { 1280 - w };
+            self.vidrio(l, (x, 0, w, 720), 0);
+            for (i, (n, ico, _)) in RIEL.iter().enumerate() {
+                let y = 84 + i as i32 * 94;
+                if es(i) {
+                    self.marca_barra(l, (x + 20, y, w - 40, 74), 22, self.riel)
+                }
+                let c = if es(i) { self.encima().0 } else { t.tinta };
+                l.icono(*ico, 0, x + 40, y + 17, c);
+                if self.riel {
+                    l.texto(F30, x + 100, y + 48, n, c);
+                }
+            }
+            return;
+        }
+        let y = if b == 2 { 0 } else { 720 - FRANJA };
+        self.vidrio(l, (0, y, 1280, FRANJA), 0);
+        // tumbada, solo la elegida lleva nombre
+        let mut x = 101;
+        for (i, (n, ico, _)) in RIEL.iter().enumerate() {
+            let w = if es(i) { 78 + ancho(F30, n) } else { 64 };
+            if es(i) {
+                self.marca_barra(l, (x, y + 9, w, FRANJA - 18), 18, self.riel)
+            }
+            let c = if es(i) { self.encima().0 } else { t.tinta };
+            l.icono_en(*ico, x + 16, y + FRANJA / 2 - 16, 32, c);
+            if es(i) {
+                l.texto(F30, x + 58, y + FRANJA / 2 + 10, n, c);
+            }
+            x += w + 4
+        }
+    }
     /// Un botón de la barra; con el foco enseña su nombre por el lado libre.
     fn boton(&self, l: &mut Lienzo, ico: u8, n: &str, (cx, cy): (i32, i32), s: bool, letrero: bool, ac: u32) {
         let t = self.tono();
@@ -1105,15 +1177,16 @@ impl Ui {
             (_, 0) => (a, b + ox),
             _ => (a, rx + an - 4),
         };
-        let y = if s == 0 { 292 + oy } else { ry - base(e) + base(self.reloj).max(232) + 58 };
+        let y = if s == 0 { 292 + self.dy().0 + oy } else { ry - base(e) + base(self.reloj).max(232) + 58 };
         // Wi-Fi, y lo que ocupa
+        let renglon = s == 0 && self.barra() > 1;
         let mut libre = b;
         let mut wifi = (0, 0, 0, 0);
         if self.val(WIF) != 2 {
             let t = if d.wifi <= 0 { "Sin internet" } else if self.val(WIF) == 1 { &d.red } else { "" };
             let w = ancho(F26, t).min(300);
             libre = b - 39 - if w > 0 { 40 + w } else { 22 };
-            wifi = (b - 44 - if w > 0 { 14 + w } else { 0 }, if s == 0 { 36 } else { 24 }, b, if s == 0 { 92 } else { 78 })
+            wifi = (b - 44 - if w > 0 { 14 + w } else { 0 }, if renglon { 12 } else if s == 0 { 36 } else { 24 }, b, if renglon { 62 } else if s == 0 { 92 } else { 78 })
         }
         let clima = d.clima.as_ref().filter(|_| self.val(CLI) < 4).map(|k| {
             let w = 52 + ancho(F40, &format!("{}°", k.ahora)) + 16 + ancho(F30, &k.ciudad);
@@ -1126,13 +1199,14 @@ impl Ui {
                 _ => (libre - w, 62),
             };
             let (ox, oy) = self.corre(1);
+            let y = if renglon { 47 } else { y };
             ((x + ox).min(1268 - w).max(12), (y + oy).clamp(44, 700), w)
         });
         // lo que ocupa la hora con su fecha
         let f = ancho(F30, &d.fecha).max(200);
         let fx = anclado(anc, x0, x1, f);
         let cae = if s == 0 { 56 } else { 14 };
-        let hora = (rx.min(fx) - 6, y - 214, (rx + an).max(fx + f) + 6, y + cae);
+        let hora = (rx.min(fx) - 6, ry - crate::reloj::alto_de(e), (rx + an).max(fx + f) + 6, y + cae);
         Sitios { reloj: (rx, ry, e), x0, x1, y, wifi, clima, hora }
     }
     /// Lo que ocupan las apps, con la elegida levantada.
@@ -1140,7 +1214,7 @@ impl Ui {
         let k = self.val(TAMA);
         let (ox, oy) = self.corre(2);
         match self.est[EST] {
-            0 => (150 + self.dx() + ox, self.casilla(0).1 - 12 + oy, 1254 + self.dx() + ox, 704 + oy),
+            0 => (150 + self.dx() + ox, self.casilla(0).1 - 12 + oy, 1254 + self.dx() + ox, 704 + self.dy().1 + oy),
             1 => {
                 let b = [52, 66, 80][k];
                 let (n, m) = (self.ventana().1 as i32, b * 112 / 100);
@@ -1162,6 +1236,10 @@ impl Ui {
     fn hueco_barra(&self) -> R {
         match (self.est[EST], self.barra()) {
             (0, 0) => (0, 0, 122, 720),
+            (0, 1) => (1158, 0, 1280, 720),
+            // el clima y el Wi-Fi van en la misma franja
+            (0, 2) => (0, 0, 640, FRANJA),
+            (0, 3) => (0, 720 - FRANJA, 1280, 720),
             (_, 0) => (24, 150, 86, 570),
             (_, 1) => (1194, 150, 1256, 570),
             (_, 2) => (52, 24, 436, 82),
@@ -1169,15 +1247,16 @@ impl Ui {
         }
     }
     /// Cuánto se pisan entre sí las cosas del inicio o se salen de la pantalla, y dónde está la `q`.
-    fn choque(&self, d: &Vivo, q: usize) -> (i32, R) {
+    pub fn choque(&self, d: &Vivo, q: usize) -> (i32, R) {
         let s = self.coloca(d);
         let c = s.clima.map_or((0, 0, 0, 0), |(x, y, w)| (x - 6, y - 38, x + w + 6, y + 14));
         let v = [s.hora, c, self.ocupa(), s.wifi, self.hueco_barra()];
         let pisa = |a: R, b: R| (a.2.min(b.2) - a.0.max(b.0)).max(0) * (a.3.min(b.3) - a.1.max(b.1)).max(0);
         let choque: i32 = (0..5).flat_map(|i| (0..i).map(move |j| (i, j))).map(|(i, j)| pisa(v[i], v[j])).sum();
         // lo que se salga de la pantalla cuenta igual que pisar algo
-        let fuera: i32 = v[..3].iter().map(|r| ((8 - r.0).max(0) + (r.2 - 1272).max(0) + (6 - r.1).max(0) + (r.3 - 714).max(0)) * 1000).sum();
-        (choque + fuera, v[q])
+        let fuera: i32 = v[..3].iter().filter(|r| r.2 > r.0).map(|r| ((8 - r.0).max(0) + (r.2 - 1272).max(0) + (6 - r.1).max(0) + (r.3 - 714).max(0)) * 1000).sum();
+        let franja = if self.est[EST] == 0 && self.barra() == 2 { (640, 0, 1280, FRANJA) } else { (0, 0, 0, 0) };
+        (choque + fuera + pisa(v[0], franja) + pisa(v[2], franja), v[q])
     }
     /// Agranda o achica lo que se está moviendo. Si así ya no cabe donde estaba, vuelve a su sitio de fábrica.
     pub fn agranda(&mut self, mas: bool, d: &Vivo) {
@@ -1334,10 +1413,11 @@ impl Ui {
         }
         if self.val(WIF) != 2 {
             let i = [ic::WIFI0, ic::WIFI2, ic::WIFI3, ic::WIFI4][barras(d.wifi)];
-            l.icono(i, 0, b - 39, if s == 0 { 44 } else { 33 }, 0xffffff);
+            let y = if s != 0 { 33 } else if self.barra() > 1 { 18 } else { 44 };
+            l.icono(i, 0, b - 39, y, 0xffffff);
             let t = if d.wifi <= 0 { "Sin internet" } else if self.val(WIF) == 1 { &d.red } else { "" };
             let w = ancho(F26, t).min(300);
-            l.sombra(F26, b - 53 - w, if s == 0 { 72 } else { 61 }, t, 0xffffff);
+            l.sombra(F26, b - 53 - w, y + 28, t, 0xffffff);
         }
         if let (Some(k), Some((x, y, _))) = (&d.clima, q.clima) {
             let g = format!("{}°", k.ahora);
@@ -1351,7 +1431,7 @@ impl Ui {
             return;
         }
         let an = ancho(F30, self.aviso) + 48;
-        let (x, y) = if self.est[EST] == 0 { (self.area().1 + 1 - an, 272) } else { (640 - an / 2, 92) };
+        let (x, y) = if self.est[EST] == 0 { (self.area().1 + 1 - an, 272 + self.dy().0) } else { (640 - an / 2, 92) };
         l.redondo(x, y, an, 60, 18, 0x24222c, true);
         l.texto(F30, x + 24, y + 40, self.aviso, 0xffffff);
     }
@@ -1378,7 +1458,7 @@ impl Ui {
                 l.sombra(F30, m - ancho(F30, fecha) / 2, 412, fecha, 0xffffff);
             }
             (0, _) => {
-                l.sombra(F40, b + 1 - ancho(F40, hora), 82, hora, 0xffffff);
+                l.sombra(F40, b + 1 - ancho(F40, hora), y - 4, hora, 0xffffff);
             }
             _ => {
                 l.sombra(F40, b - 4 - ancho(F40, hora), 66, hora, 0xffffff);

@@ -241,7 +241,7 @@ pub fn extras(t: &str) -> Vec<Extra> {
         .take(24)
         .collect()
 }
-const RIEL: [(&str, u8, P); 6] = [
+pub const RIEL: [(&str, u8, P); 6] = [
     ("Inicio", ic::CASA, P::Inicio),
     ("Fuentes", ic::HDMI, P::Fuentes),
     ("Ajustes", ic::AJUSTES, P::Ajustes),
@@ -1136,7 +1136,7 @@ impl Ui {
         if self.p == P::Inicio && self.f / self.columnas() != n / self.columnas() {
             // las marcas de fila
             let (ox, oy) = self.corre(2);
-            self.sucio.push((1238 + self.dx() + ox, 360 + oy, 1264 + self.dx() + ox, 672 + oy))
+            self.sucio.push((1238 + self.dx() + ox, 360 + self.dy().1 + oy, 1264 + self.dx() + ox, 672 + self.dy().1 + oy))
         }
         self.f = n;
         if self.desde() != a {
@@ -1283,7 +1283,7 @@ impl Ui {
         if self.riel {
             let b = self.barra();
             // en el muelle del inicio no hay botón de inicio: se sale a las apps
-            let min = (b == MUELLE && self.p == P::Inicio) as usize;
+            let min = (self.est[EST] == 1 && self.p == P::Inicio) as usize;
             let (menos, mas) = if b < 2 { (K::Arriba, K::Abajo) } else { (K::Izq, K::Der) };
             let sale = [K::Der, K::Izq, K::Abajo, K::Arriba][b];
             match k {
@@ -1343,7 +1343,7 @@ impl Ui {
                 K::Der => {
                     if f % c < c - 1 && f + 1 < n {
                         self.mueve(f + 1)
-                    } else if b == 1 || b == MUELLE {
+                    } else if b == 1 || self.est[EST] == 1 {
                         self.a_riel()
                     }
                 }
@@ -1357,6 +1357,8 @@ impl Ui {
                 K::Abajo => {
                     if f / c < (n - 1) / c {
                         self.mueve((f + c).min(n - 1))
+                    } else if b == MUELLE && self.est[EST] == 0 {
+                        self.a_riel()
                     }
                 }
                 K::Ok => match app {
@@ -1507,7 +1509,7 @@ impl Ui {
         self.riel = true;
         let p = self.pila.get(1).map_or(self.p, |x| x.0);
         self.rf = RIEL.iter().position(|r| r.2 == p).unwrap_or(0);
-        if self.barra() == MUELLE && self.p == P::Inicio {
+        if self.est[EST] == 1 && self.p == P::Inicio {
             self.rf = 1
         }
         self.foco()
@@ -1589,7 +1591,7 @@ impl Ui {
         if self.p == P::Mover || self.toma || self.p == P::Inicio && self.mov[self.est[EST]] != [(0, 0); 3] {
             return self.todo();
         }
-        if self.est[EST] != 0 && !matches!(self.p, P::Reposo | P::Foto | P::Toca | P::Panel | P::Nuevo) {
+        if (self.est[EST] != 0 || self.barra() > 1) && !matches!(self.p, P::Reposo | P::Foto | P::Toca | P::Panel | P::Nuevo) {
             // solo cambia lo de arriba; las apps y las filas se quedan como están
             return match (self.p, self.est[EST]) {
                 (P::Inicio, 1 | 2) => self.sucio.push((0, 0, 1280, if hora || clima { 470 } else { 100 })),
@@ -1951,6 +1953,10 @@ impl Ui {
             return;
         }
         if self.casa() {
+            // arriba, el Wi-Fi y el clima van sobre la franja
+            if self.est[EST] == 0 && self.barra() == 2 {
+                self.dib_franja(l)
+            }
             self.dib_arriba(l, d, ac);
             if self.est[EST] != 0 {
                 self.dib_apps(l, ac);
@@ -1976,7 +1982,7 @@ impl Ui {
             let filas = n.div_ceil(c) as i32;
             for q in (0..filas).filter(|_| filas > 2) {
                 let aqui = q as usize == self.f / c;
-                l.redondo(1246 + dx, 516 + oy - filas * 12 + q * 24, 8, if aqui { 20 } else { 8 }, 4, if aqui { ac } else { 0xffffff }, true)
+                l.redondo(1246 + dx, 516 + self.dy().1 + oy - filas * 12 + q * 24, 8, if aqui { 20 } else { 8 }, 4, if aqui { ac } else { 0xffffff }, true)
             }
             let aqui = self.cual();
             for i in de..n.min(de + 2 * c) {
@@ -2070,30 +2076,10 @@ impl Ui {
                 }
             }
         }
-        if self.est[EST] != 0 || self.barra() != 0 {
-            self.dib_barra(l, ac);
-            if self.p == P::Mover {
-                self.dib_mover(l, d)
-            } else if self.toma && self.casa() {
-                self.dib_toma(l, d)
-            }
-            return;
-        }
-        // riel: con foco se abre y muestra los nombres
-        let w = if self.riel { 324 } else { 120 };
-        self.vidrio(l, (0, 0, w, 720), 0);
-        let act = if self.casa() { P::Inicio } else { self.pila.get(1).map_or(self.p, |x| x.0) };
-        for (i, (n, ico, p)) in RIEL.iter().enumerate() {
-            let y = 84 + i as i32 * 94;
-            let s = if self.riel { i == self.rf } else { *p == act };
-            if s {
-                self.marca_barra(l, (20, y, if self.riel { 284 } else { 80 }, 74), 22, self.riel)
-            }
-            let c = if s { self.encima().0 } else { t.tinta };
-            l.icono(*ico, 0, 40, y + 17, c);
-            if self.riel {
-                l.texto(F30, 100, y + 48, n, c);
-            }
+        if self.est[EST] != 0 {
+            self.dib_barra(l, ac)
+        } else if !(self.casa() && self.barra() == 2) {
+            self.dib_franja(l)
         }
         if self.p == P::Mover {
             self.dib_mover(l, d)
