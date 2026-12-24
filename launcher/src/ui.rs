@@ -65,6 +65,7 @@ pub enum V {
     Contraste,
     Color,
     Nitidez,
+    /// Guardado por la TV pero sin efecto: en este chasis la función de fábrica está vacía. No se muestra.
     Luz,
     ModoSonido,
     Graves,
@@ -435,7 +436,6 @@ impl Ui {
             ],
             P::Imagen => alloc::vec![
                 aj(ic::TV, "Modo", V::ModoImagen),
-                aj(ic::SOL, "Luz de pantalla", V::Luz),
                 aj(ic::SOL, "Brillo", V::Brillo),
                 aj(ic::LUNA, "Contraste", V::Contraste),
                 aj(ic::NUBESOL, "Color", V::Color),
@@ -613,7 +613,6 @@ impl Ui {
                 aj(ic::FOTO, "Formato", V::Formato),
                 aj(ic::TV, "Imagen", V::ModoImagen),
                 aj(ic::SOL, "Brillo", V::Brillo),
-                aj(ic::SOL, "Luz", V::Luz),
                 aj(ic::ESTRELLA, "Sonido", V::ModoSonido),
                 aj(ic::RELOJ, "Apagar en", V::Dormir)
             ],

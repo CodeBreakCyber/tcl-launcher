@@ -32,6 +32,8 @@ const HUSO: i64 = -5 * 3600;
 /// Entrada en la que queda la TV con el menú a la vista: HDMI 3, sin nada conectado. La TV guarda la última entrada y enciende en ella:
 /// así no se ve ni un canal ni la imagen de la TV Box antes del menú. (Con la 34 guardada, su arranque abre un canal.)
 const VACIA: i32 = 24;
+/// Modo de imagen «Usuario»: el único en el que la TV acepta brillo, contraste, color y nitidez.
+const USUARIO: i32 = 3;
 /// Segundos del reloj de la TV y segundos encendida.
 fn reloj_tv() -> i64 {
     unsafe {
@@ -365,6 +367,18 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
             printf(c"Q %d: %d ->%d r=%d queda %d; vuelve r=%d %d\n".as_ptr(), i as c_int, a, b, r, c, z, e);
             fflush(core::ptr::null_mut());
         }
+        exit(0)
+    }
+    // diagnóstico: «X ajuste valor» fija un valor y lo relee; «X ajuste» solo lee
+    if modo == b'X' && c > 2 {
+        let num = |i: usize| String::from_utf8_lossy(CStr::from_ptr(*v.add(i)).to_bytes()).parse::<i32>().unwrap_or(-1);
+        let i = num(2);
+        if !(0..NV as i32).contains(&i) {
+            exit(1)
+        }
+        let t = tv::Tv::abrir();
+        let r = if c > 3 { t.set(core::mem::transmute(i as u8), num(3)) } else { 0 };
+        printf(c"X %d r=%d leo %d\n".as_ptr(), i, r, t.get(i as usize));
         exit(0)
     }
     if modo == b'K' && c > 2 {
@@ -1263,11 +1277,23 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                             callo = 2;
                             unlink(c"/OAD/indice/mudo".as_ptr());
                         }
+                        // la TV contesta que sí pero ignora estos ajustes fuera del modo Usuario: se pasa a él primero, como hace el menú de fábrica
+                        let propio = matches!(v, V::Brillo | V::Contraste | V::Color | V::Nitidez);
+                        let cambia = propio && t.get(V::ModoImagen as usize) != USUARIO;
+                        if cambia {
+                            hito(c"paso a imagen Usuario", t.set(V::ModoImagen, USUARIO));
+                        }
                         let r = t.set(v, x);
                         if r != 0 {
                             hito(c"la TV rechaza el valor", r)
                         }
-                        if matches!(v, V::ModoImagen | V::ModoSonido) {
+                        if propio && t.get(v as usize) != x {
+                            hito(c"la TV no guardo el valor", x);
+                            aviso = ms().max(1);
+                            u.aviso = "La TV no aplicó ese cambio";
+                            u.todo()
+                        }
+                        if cambia || matches!(v, V::ModoImagen | V::ModoSonido) {
                             t.todo(&mut d);
                             if callo == 1 {
                                 d.v[V::Mudo as usize] = 0
