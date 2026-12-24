@@ -12,9 +12,15 @@ Launcher libre para Smart TV TCL sin Android. Reemplaza el menú de fábrica por
 
 - Es una TCL con Linux, sin Google TV, Android TV, Roku ni Fire TV.
 - Tiene el mismo programa de fábrica que la L32S4600.
-- Ya tiene abierto el acceso por red local (telnet, como administrador). La TV de prueba lo tenía abierto de antes; otras pueden venir cerradas, y este proyecto no lo abre ni explica cómo hacerlo.
+- Ya tiene **root**: acceso de administrador por la red local (telnet). **Sin root no se instala.**
 
 El instalador lo comprueba primero. Si tu TV no coincide, te lo dice y **no cambia nada**.
+
+### Sobre el root
+
+Estas TV son un sistema cerrado: de fábrica no dejan cambiar el menú. En la TV de prueba, su dueño consiguió primero el acceso de administrador, en un trabajo aparte y anterior a este proyecto. Ese paso no viene incluido ni se explica aquí: cambia según la versión y, mal hecho, puede dejar la TV sin funcionar.
+
+**¿Dudas?** [Escríbeme aquí](https://github.com/CodeBreakCyber/tcl-launcher/issues/new) con el modelo y el mensaje del instalador. Es público: no pongas claves ni datos de tu red.
 
 ## Instalar
 
@@ -57,9 +63,12 @@ Medidas en la TV de prueba, una TCL L32S4600.
 | La TV | |
 |---|---|
 | Sistema | Linux 3.1.10, no Android |
-| Procesador | MStar, MIPS 34Kc de 32 bits, sin FPU |
+| Procesador | MStar, MIPS 34Kc de 32 bits y 1 núcleo, sin FPU |
 | Memoria | 228 MB para el sistema |
-| Biblioteca C | glibc 2.8 |
+| Espacio para apps | 183 MB |
+| Bibliotecas | glibc 2.8, GLib 2.24 |
+| Gráficos y video | DirectFB 1.4, GStreamer 0.10 |
+| Consola | BusyBox 1.14.2 |
 
 | El menú | |
 |---|---|

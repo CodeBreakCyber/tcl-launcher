@@ -118,6 +118,7 @@ footer p{max-width:80ch}
 .hace .ancha{grid-column:span 2}.hace .ancha img{height:100%;min-height:0;flex:1;object-fit:cover;object-position:left top;aspect-ratio:2/1}
 .hace .caja:not(.ancha)>img{flex:1;object-fit:cover;object-position:left top;min-height:0}
 .hace .entera{grid-column:1/-1;display:grid;grid-template-columns:3fr 2fr;gap:28px;align-items:center}
+.entera-dos{grid-column:1/-1}.entera-dos p{max-width:80ch}.entera-dos p:last-child{margin:0}
 .opc{font-size:15px;font-weight:400;color:var(--sub);margin-left:6px}
 .caja .si-no{list-style:none;padding:0}.si-no li{position:relative;padding-left:36px;margin:12px 0}
 .si-no li::before{content:"✓";position:absolute;left:0;top:1px;width:24px;height:24px;border-radius:50%;background:#1d4a38;color:#8df0bd;display:grid;place-items:center;font:700 14px system-ui}
@@ -174,6 +175,7 @@ section{scroll-margin-top:0}
   <h2 class="baja" id="descargar">Descárgalo para tu computadora</h2>
   <div class="descargas"><a class="baja-so si" data-so="windows" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-windows.zip"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M3 5.500l8-1.100v7.100H3zM12.500 4.200L21 3v8.500h-8.500zM3 13h8v7.100L3 19zM12.500 13H21v8.500l-8.500-1.200z" fill="currentColor"/></svg><span><strong>Windows</strong><small>.zip, 10 MB</small></span></a><a class="baja-so si" data-so="mac" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-mac.zip"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M9 9V6.500A2.500 2.500 0 1 0 6.500 9H9zm0 0h6m-6 0v6m6-6V6.500A2.500 2.500 0 1 1 17.500 9H15zm0 0v6m0 0H9m6 0h2.500a2.500 2.500 0 1 1-2.500 2.500V15zm-6 0v2.500A2.500 2.500 0 1 1 6.500 15H9z" fill="none" stroke="currentColor" stroke-width="1.800"/></svg><span><strong>Mac</strong><small>.zip, 10 MB</small></span></a><a class="baja-so si" data-so="linux" href="https://github.com/CodeBreakCyber/tcl-launcher/releases/latest/download/tcl-launcher-linux.tar.gz"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><rect x="2.500" y="4" width="19" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M6.500 9l3 3-3 3M12 15.500h5" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Linux</strong><small>.tar.gz, 10 MB</small></span></a></div>
   <p class="nota">Desde ella se instala en la TV, por tu Wi-Fi. Antes, <a href="#compatible">mira si sirve en la tuya</a>.</p>
+  <ul class="chapas" aria-label="La TV de prueba"><li>TCL L32S4600</li><li>Linux 3.1.10</li><li>MStar MIPS 34Kc</li><li>228 MB de memoria</li><li><a href="#ficha">Todas las especificaciones</a></li></ul>
 </section>
 
 <section id="tomas">
@@ -210,8 +212,9 @@ section{scroll-margin-top:0}
   <h2>¿Sirve en mi TV?</h2>
   <p class="sub">No en cualquier TCL: está hecho y probado en una L32S4600. El instalador lo comprueba primero y, si no coincide, no cambia nada.</p>
   <div class="dos">
-    <div class="caja"><h3>Tiene que cumplir las tres</h3><ul class="si-no"><li>Es una TCL con Linux, sin Android.</li><li>Tiene el mismo programa de fábrica que la L32S4600.</li><li>Ya tiene abierto el acceso por red local (telnet, como administrador).</li></ul></div>
-    <div class="caja"><h3>No sirve si</h3><ul class="si-no no"><li>Tiene Google TV, Android TV, Roku o Fire TV.</li><li>Es otro modelo con otra versión del sistema.</li><li>El acceso por red viene cerrado. La TV de prueba lo tenía abierto de antes; este proyecto no lo abre ni explica cómo hacerlo.</li></ul></div>
+    <div class="caja"><h3>Tiene que cumplir las tres</h3><ul class="si-no"><li>Es una TCL con Linux, sin Android.</li><li>Tiene el mismo programa de fábrica que la L32S4600.</li><li>Ya tiene root: acceso de administrador por la red local (telnet).</li></ul></div>
+    <div class="caja"><h3>No sirve si</h3><ul class="si-no no"><li>Tiene Google TV, Android TV, Roku o Fire TV.</li><li>Es otro modelo con otra versión del sistema.</li><li>No tiene root. Sin ese acceso, el instalador no puede entrar.</li></ul></div>
+    <div class="caja entera-dos"><h3>Sobre el root</h3><p class="sub">Estas TV son un sistema cerrado: de fábrica no dejan cambiar el menú. En la de prueba, su dueño consiguió primero el acceso de administrador, en un trabajo aparte y anterior a este proyecto. Ese paso no viene incluido ni se explica aquí: cambia según la versión y, mal hecho, puede dejar la TV sin funcionar.</p><p class="sub">¿Tienes dudas o no sabes si la tuya sirve? <a href="https://github.com/CodeBreakCyber/tcl-launcher/issues/new">Escríbeme en GitHub</a> con el modelo y el mensaje del instalador.</p></div>
   </div>
 </section>
 
@@ -258,8 +261,8 @@ section{scroll-margin-top:0}
     <li><strong>DirectFB</strong><span>Lleva cada pantalla al panel</span></li>
   </ol>
   <div class="dos tecnica">
-    <div class="caja"><h3>La TV</h3><dl><div><dt>Sistema</dt><dd>Linux 3.1.10, no Android</dd></div><div><dt>Procesador</dt><dd>MStar, MIPS 34Kc de 32 bits</dd></div><div><dt>Decimales</dt><dd>Sin FPU: los calcula por software</dd></div><div><dt>Memoria</dt><dd>228 MB para el sistema</dd></div><div><dt>Biblioteca C</dt><dd>glibc 2.8</dd></div><div><dt>Menú</dt><dd>1280 × 720</dd></div></dl></div>
-    <div class="caja"><h3>El programa</h3><dl><div><dt>Lenguaje</dt><dd>Rust, sin biblioteca estándar</dd></div><div><dt>Dibujo</dt><dd>Por software, solo lo que cambia</dd></div><div><dt>Fondos</dt><dd>RGB565, listos para copiar</dd></div><div><dt>Protección</dt><dd>Tras 3 encendidos fallidos vuelve el menú original</dd></div><div><dt>Internet</dt><dd>Solo para el clima y ajustar la hora</dd></div><div><dt>Idioma y licencia</dt><dd>Español, MIT</dd></div></dl></div>
+    <div class="caja"><h3>La TV</h3><dl><div><dt>Sistema</dt><dd>Linux 3.1.10, no Android</dd></div><div><dt>Procesador</dt><dd>MStar, MIPS 34Kc de 32 bits y 1 núcleo</dd></div><div><dt>Decimales</dt><dd>Sin FPU: los calcula por software</dd></div><div><dt>Memoria</dt><dd>228 MB para el sistema</dd></div><div><dt>Espacio para apps</dt><dd>183 MB</dd></div><div><dt>Bibliotecas</dt><dd>glibc 2.8, GLib 2.24</dd></div><div><dt>Gráficos y video</dt><dd>DirectFB 1.4, GStreamer 0.10</dd></div><div><dt>Consola</dt><dd>BusyBox 1.14.2</dd></div><div><dt>Menú</dt><dd>1280 × 720</dd></div></dl></div>
+    <div class="caja"><h3>El programa</h3><dl><div><dt>Lenguaje</dt><dd>Rust, sin biblioteca estándar</dd></div><div><dt>Dibujo</dt><dd>Por software, solo lo que cambia</dd></div><div><dt>Fondos</dt><dd>RGB565, listos para copiar</dd></div><div><dt>Ayudantes</dt><dd>Cinco programas pequeños, también en Rust</dd></div><div><dt>Se instala en</dt><dd>/OAD/indice, sin tocar el firmware</dd></div><div><dt>Protección</dt><dd>Tras 3 encendidos fallidos vuelve el menú original</dd></div><div><dt>Internet</dt><dd>Solo para el clima y ajustar la hora</dd></div><div><dt>Idioma y licencia</dt><dd>Español, MIT</dd></div></dl></div>
   </div>
 </section>
 
@@ -278,11 +281,13 @@ cargo +nightly run --release</code></pre><p class="sub">Crea las pantallas como 
 
 <section id="dudas">
   <h2>Dudas</h2>
+  <details><summary>¿Funciona sin root?</summary><p>No. El instalador necesita entrar a la TV como administrador. Si no puede, te avisa y no cambia nada.</p></details>
   <details><summary>¿Necesito una TV Box?</summary><p>No. Canales, HDMI, fotos, clima y ajustes funcionan solo con la TV. La caja sirve para YouTube y el navegador.</p></details>
   <details><summary>¿Puedo volver al menú original?</summary><p>Sí. En la misma carpeta, abre <code>QUITAR</code> igual que abriste el instalador. Devuelve los archivos originales, de los que guarda copia antes de cambiar nada.</p></details>
   <details><summary>¿Puede dañar mi TV?</summary><p>No toca el firmware y, si tres encendidos seguidos salen mal, la TV vuelve sola al menú original. Aun así, modificar una TV siempre tiene un riesgo y va por tu cuenta: no hay garantía.</p></details>
   <details><summary>¿Es de TCL?</summary><p>No. Es un proyecto personal, sin relación con TCL, YouTube, Netflix ni SmartTube. Sus nombres y marcas son de sus dueños.</p></details>
   <details><summary>¿Qué datos envía?</summary><p>No hay cuentas ni seguimiento. La TV consulta el clima en open-meteo.com con las coordenadas de la ciudad que elijas, y la hora en un servidor de hora público.</p></details>
+  <p class="nota volver">¿Otra duda? <a href="https://github.com/CodeBreakCyber/tcl-launcher/issues">Pregunta en GitHub</a>. Es público: no pongas claves ni datos de tu red.</p>
 </section>
 </main>
 <footer>
