@@ -103,15 +103,22 @@ pub extern "C" fn pon_fondo(i: u32) {
     e.u.fondo = i as usize % 17;
     e.u.todo()
 }
-/// Una opción de Aspecto: 1 iconos, 7 vidrio, 8 bandeja, 9 lo elegido.
+/// Una opción de Aspecto: 1 iconos, 2 tamaño, 7 vidrio, 8 bandeja, 9 lo elegido.
 #[no_mangle]
 pub extern "C" fn pon_opcion(k: u32, v: u32) {
     let e = s();
-    if (k, v) == (1, v.min(2)) || (k, v) == (7, v.min(3)) || (k, v) == (8, v.min(1)) || (k, v) == (9, v.min(1)) {
+    if (k, v) == (1, v.min(2)) || (k, v) == (2, v.min(2)) || (k, v) == (7, v.min(3)) || (k, v) == (8, v.min(1)) || (k, v) == (9, v.min(1)) {
         while e.u.val(k as usize) != v as usize && !e.u.opciones(k as usize).is_empty() {
             e.u.elige(k as usize, 1)
         }
     }
+}
+/// Tamaño de la hora: 0 grande, 1 mediano, 2 pequeño.
+#[no_mangle]
+pub extern "C" fn pon_tam_hora(v: u32) {
+    let e = s();
+    e.u.reloj[1] = v.min(2) as usize;
+    e.u.todo()
 }
 #[no_mangle]
 pub extern "C" fn pon_color(v: u32) {

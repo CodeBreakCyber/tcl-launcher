@@ -84,9 +84,9 @@ NOMBRES.forEach((n, i) => pieza('#lr', `relojes/${i}.jpg`, n, true, 752, 200, b 
 // Estilo, iconos, vidrio y color: se combinan como en la TV
 function elegido(donde, i) { document.querySelectorAll(donde + ' button').forEach((x, k) => x.setAttribute('aria-pressed', k === i)); }
 const alInicio = hace => { if (!w) return; para(); if (!encendida) enciende(true); w.inicio(); hace(); pinta(); $('#prueba').scrollIntoView({ block: 'center' }); };
-const gusto = { le: 0, li: 0, lb: 0, ls: 0, lv: 2, lc: 0 };
+const gusto = { le: 0, li: 0, lb: 0, ls: 0, lv: 2, lc: 0, lt: 1, lh: 0 };
 function aplica() {
-  w.pon_estilo(gusto.le); w.pon_opcion(1, gusto.li); w.pon_opcion(7, gusto.lv); w.pon_opcion(8, gusto.lb); w.pon_opcion(9, gusto.ls); w.pon_color(gusto.lc);
+  w.pon_estilo(gusto.le); w.pon_opcion(1, gusto.li); w.pon_opcion(2, gusto.lt); w.pon_tam_hora(gusto.lh); w.pon_opcion(7, gusto.lv); w.pon_opcion(8, gusto.lb); w.pon_opcion(9, gusto.ls); w.pon_color(gusto.lc);
   for (const d in gusto) elegido('#' + d, gusto[d]);
   // las tarjetas no llevan bandeja
   document.querySelectorAll('#lb button').forEach(x => x.disabled = !gusto.le);
@@ -95,6 +95,7 @@ const estilo = i => { gusto.le = i; gusto.lb = +(i === 1); aplica(); };
 ['Tarjetas', 'Muelle', 'Tira', 'Panel'].forEach((n, i) => pieza('#le', `estilos/${i}.jpg`, n, true, 640, 360, () => { w.inicio(); estilo(i); pinta(); }));
 const GUSTOS = {
   li: ['Color', 'Vidrio', 'Redondos'], lb: ['De vidrio', 'Sin bandeja'], ls: ['De vidrio', 'De color'],
+  lt: ['Pequeñas', 'Medianas', 'Grandes'], lh: ['Grande', 'Mediana', 'Pequeña'],
   lv: ['Transparente', 'Poco borroso', 'Borroso', 'Muy borroso'],
   lc: [['Ámbar', '#ffc46b'], ['Coral', '#f59a86'], ['Menta', '#9fd8b4'], ['Marfil', '#f2ede4']],
 };
@@ -127,7 +128,7 @@ function recorre() {
   $('#gira').textContent = 'Detener recorrido';
   let i = 0;
   const empieza = () => {
-    i = 0; w.pon_fondo(3); w.pon_reloj(0); Object.assign(gusto, { li: 0, ls: 0, lv: 2, lc: 0 }); estilo(0); foto(3);
+    i = 0; w.pon_fondo(3); w.pon_reloj(0); Object.assign(gusto, { li: 0, ls: 0, lv: 2, lc: 0, lt: 1, lh: 0 }); estilo(0); foto(3);
     if (encendida) { w.inicio(); pinta(); } else enciende(true);
     gira = setTimeout(paso, 1700);
   };
@@ -154,7 +155,7 @@ function clima() { w.clima(30, 18); texto(1, 'Tu ciudad'); }
   try {
     const r = await fetch('menu.wasm'); if (!r.ok) throw 0;
     w = (await WebAssembly.instantiate(await r.arrayBuffer(), {})).instance.exports;
-    w.pon_fondo(3); w.pon_reloj(0); Object.assign(gusto, { li: 0, ls: 0, lv: 2, lc: 0 }); estilo(0); await foto(3); clima(); reloj(); enciende(true); setInterval(reloj, 1000); if (!quieto && !tocado) recorre();
+    w.pon_fondo(3); w.pon_reloj(0); Object.assign(gusto, { li: 0, ls: 0, lv: 2, lc: 0, lt: 1, lh: 0 }); estilo(0); await foto(3); clima(); reloj(); enciende(true); setInterval(reloj, 1000); if (!quieto && !tocado) recorre();
   } catch { w = null; dice.textContent = 'Tu navegador no pudo cargar la demostración. La imagen es una captura del menú.'; }
 })();
 
