@@ -11,6 +11,8 @@ pub const WAITPID: usize = 4007;
 pub const EXECVE: usize = 4011;
 pub const MKNOD: usize = 4014;
 pub const ALARM: usize = 4027;
+/// Las llamadas de red con más de cuatro datos van por aquí, en una lista.
+pub const RED: usize = 4102;
 pub const MLOCKALL: usize = 4156;
 pub const NANOSLEEP: usize = 4166;
 pub const CONNECT: usize = 4170;

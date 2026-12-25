@@ -72,6 +72,22 @@ impl Conexion {
         }
     }
 
+    /// Si a la caja le quitan la corriente no se despide: la conexión parecería viva para siempre y las teclas se perderían.
+    /// Con esto el núcleo le pregunta cada pocos segundos y, si no contesta, la da por cortada en unos 10.
+    fn vigila(&self) {
+        const PON: usize = 14;
+        const TCP: usize = 6;
+        static AJUSTES: [(usize, usize, u32); 5] = [(0xffff, 8, 1), (TCP, 4, 4), (TCP, 5, 2), (TCP, 6, 3), (TCP, 18, 6000)];
+        for (nivel, cual, cuanto) in &AJUSTES {
+            // se escribe a mano: el compilador no sabe que el núcleo lee esta lista
+            let mut datos = core::mem::MaybeUninit::<[usize; 5]>::uninit();
+            unsafe {
+                datos.as_mut_ptr().write_volatile([self.0, *nivel, *cual, &raw const *cuanto as usize, 4]);
+                llama(RED, PON, datos.as_ptr() as usize, 0, 0);
+            }
+        }
+    }
+
     fn escribe(&self, mut b: &[u8]) {
         while !b.is_empty() {
             match unsafe { llama(WRITE, self.0, b.as_ptr() as usize, b.len(), 0) } {
@@ -151,6 +167,7 @@ unsafe extern "C" fn principal(pila: *const usize) -> ! {
 
     llama(ALARM, 10, 0, 0, 0);
     let caja = Conexion::abre(ip);
+    caja.vigila();
     caja.manda(CONECTA, 0x0100_0000, 4096, b"host::\0");
     match caja.recibe(&mut b).clase {
         CONECTA => {}

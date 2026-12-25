@@ -958,7 +958,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
             }
             // se cortó: las flechas se quedan aquí (si se sueltan, abren el menú de formato de fábrica) y se reintenta
             else if control && access(c"/tmp/caja.fin".as_ptr(), 0) == 0 {
-                if ms() - tred > (if fallos < 40 { 1500 } else { 8000 }) {
+                if ms() - tred > (if fallos < 40 { 1500 } else { 4000 }) {
                     tred = ms();
                     fallos += 1;
                     t.fuente(&mut d);
@@ -1270,7 +1270,9 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                             _ => b'o',
                         };
                         if !a_la_caja(b) {
-                            hito(c"la caja no escucha", 0)
+                            hito(c"la caja no escucha", 0);
+                            // alguien quiere usarla: se reintenta ya
+                            tred = tred.min(ms() - 6000)
                         }
                     }
                 }
