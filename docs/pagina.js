@@ -5,7 +5,7 @@ const ESCENAS = {
   prueba: { x: 1, g: -13, rx: 3, l: '#1d6a86', e: {}, k: [3, 3, 1, { le: 1, fondo: 12, an: 1 }, 3, 3, 3, 3, { le: 2, fondo: 6 }, 3, 3, 3, { le: 3, fondo: 0 }, 3, 1, 2, { le: 1, li: 2, fondo: 5, an: 0 }, 3, 3, 3, { le: 0, li: 0, fondo: 3 }] },
   estilos: { x: 1, g: -9, rx: -4, rz: 1.5, l: '#2f7fa6', e: { le: 1, fondo: 5 }, k: [3, 3, 3, 3, 2, 2, 2, 2], q: ['le', 'li'] },
   mover: { x: 0, g: 13, rx: 3, l: '#8a5fc0', e: { le: 1, fondo: 12, an: 1, ls: 2 }, k: [3, 3, 3, -1, -1, -1, 2, 2, 2], q: ['an', 'ls', 'lc'] },
-  orden: { x: 1, g: -15, rx: 6, rz: -2, z: .96, l: '#35a06b', e: { le: 2, fondo: 6 }, k: [7, 5, 3, 3, 3, 4, -1], q: ['lh'] },
+  orden: { x: 1, g: -15, rx: 6, rz: -2, z: .96, l: '#35a06b', e: { le: 2, fondo: 6 }, k: [7, 5, 3, 3, 3, 4, -1] },
   canales: { x: 0, g: 9, rx: -5, rz: -1.5, z: 1.03, l: '#c4643f', e: { fondo: 3, teclas: [3, 3, 4] }, k: [1, 1, 1, 0, 0, 0] },
   imagen: { x: 1, g: -11, rx: 5, l: '#5a62c8', e: { le: 3, fondo: 0, teclas: [8, 1, 1, 4, 4] }, k: [1, 3, 3, 2, 2, 0] },
   relojes: { x: 0, g: 12, rx: 2, rz: 1.5, l: '#c99734', e: { le: 1, fondo: 1 } },
@@ -54,7 +54,7 @@ mira([$('.banda')], e => e.classList.add('ya'));
   };
   let va = '', gira = 0, r = 0, f = 1;
   const esc = $('#esc'), sub = $('#sub');
-  const suelta = () => { clearInterval(gira); m.corta(); esc.classList.remove('cine'); pant.classList.remove('va'); dice.textContent = saludo };
+  const suelta = () => { clearInterval(gira); m.corta(); m.cierra?.(); esc.classList.remove('cine'); pant.classList.remove('va'); dice.textContent = saludo };
   const recorre = recorrido(m, pant, t => { dice.textContent = t || saludo; sub.textContent = t }, () => {
     // la TV pasa al centro, tan grande como quepa, y al terminar ofrece repetir
     pant.classList.add('va');
@@ -70,6 +70,7 @@ mira([$('.banda')], e => e.classList.add('ya'));
   $('.tu', pant).addEventListener('click', suelta);
   addEventListener('keydown', e => e.key === 'Escape' && esc.classList.contains('cine') && sale());
   juega(m, suelta);
+  controlTV(control, m, pant, () => { if (!m.mia) { suelta(); m.v++; m.mia = 1 } });
   $('#rec').onclick = recorre;
   for (const x of xs) if (ESCENAS[x.id].q) ESCENAS[x.id].pinta = mandos($('.t', x), m, ESCENAS[x.id].q);
 
@@ -77,23 +78,32 @@ mira([$('.banda')], e => e.classList.add('ya'));
   const grupo = (id, titulo, dentro, antes) => {
     const g = document.createElement('div');
     g.className = 'mando';
-    g.innerHTML = `<span>${titulo}</span><div>${dentro}</div>`;
+    g.innerHTML = `<span>${titulo}</span><div style="--n:3">${dentro}</div>`;
     $('#' + id + ' .t').insertBefore(g, antes ?? null);
     return g;
   };
   const marca = (z, b) => $$('button', z).forEach(q => q.setAttribute('aria-pressed', q === b));
 
-  let tomada = 0;
-  grupo('orden', 'Mueve una app', [['2', '◀ Izquierda'], ['3', 'Derecha ▶'], ['4', 'Soltar']].map(([k, n]) => `<button type="button" data-t="${k}">${n}</button>`).join(''), $('#orden .mando')).onclick = e => {
+  // elegir una app, llevarla y soltarla
+  let tomada = 0, cualApp = 0;
+  const elige = async i => {
+    const y = m.v + 1;
+    cualApp = i;
+    if (await m.escena({ ...ESCENAS.orden.e, teclas: [...Array(i).fill(3), 5] })) tomada = y;
+  };
+  const apps = grupo('orden', 'Elige una app', ['YouTube', 'TV Box', 'TV en vivo', 'USB', 'Internet', 'Celular'].map((n, i) => `<button type="button" data-i="${i}">${n}</button>`).join(''));
+  apps.onclick = e => { const b = e.target.closest('button'); if (b) { marca(apps, b); elige(+b.dataset.i) } };
+  grupo('orden', 'Llévala a su sitio', '<button type="button" data-t="2" aria-label="A la izquierda">◀</button><button type="button" data-t="4">Soltar</button><button type="button" data-t="3" aria-label="A la derecha">▶</button>').onclick = async e => {
     const k = e.target.dataset.t;
     if (!k || (k === '4' && tomada !== m.v)) return;
-    if (tomada !== m.v) { m.dibujo = 0; tomada = ++m.v; m.w.inicio(); m.tecla(3); m.tecla(5) }
+    if (tomada !== m.v) { marca(apps, $$('button', apps)[cualApp]); await elige(cualApp) }
     m.tecla(+k);
-    if (k === '4') tomada = 0;
+    if (k === '4') { tomada = 0; marca(apps) }
   };
+  ESCENAS.orden.pinta = () => marca(apps);
 
   const lista = $('#canales'), abajo = (n, y = []) => [...ESCENAS.canales.e.teclas, ...Array(n).fill(1), ...y];
-  grupo('canales', 'Explora la lista', [['Deportes', 1], ['Noticias', 2], ['Música', 3], ['Ecuador', 5], ['Argentina', 6], ['España', 10], ['Añadir el tuyo', 4]].map(([t, n]) => `<button type="button" data-n="${n}"${n === 4 ? ' data-ok="1"' : ''}>${t}</button>`).join(''));
+  grupo('canales', 'Explora la lista', [['Deportes', 1], ['Noticias', 2], ['Música', 3], ['Ecuador', 5], ['España', 10], ['Añadir el tuyo', 4]].map(([t, n]) => `<button type="button" data-n="${n}"${n === 4 ? ' data-ok="1"' : ''}>${t}</button>`).join(''));
   lista.addEventListener('click', e => {
     const b = e.target.closest('[data-n]');
     if (b) { marca(lista, b); m.escena({ ...ESCENAS.canales.e, teclas: abajo(+b.dataset.n, b.dataset.ok ? [4] : []) }) }
@@ -154,14 +164,13 @@ mira([$('.banda')], e => e.classList.add('ya'));
   };
   const centro = new IntersectionObserver(l => l.forEach(e => e.isIntersecting && llega(e.target.id)), { rootMargin: matchMedia('(max-width:820px)').matches ? '-62% 0px -37% 0px' : '-49% 0px -49% 0px' });
   xs.forEach(x => centro.observe(x));
+  // en el celular el control va debajo del texto; en pantalla grande, al lado de la TV
+  const angosta = matchMedia('(max-width:820px)'), casa = control.parentNode;
+  const mueve = () => angosta.matches ? $('#prueba .t').append(control) : casa.append(control);
+  angosta.addEventListener('change', mueve);
+  mueve();
 
   m.avisa = k => { const b = $(`#control [data-k="${k === 5 ? 4 : k}"]`); if (b) { b.classList.add('da'); setTimeout(() => b.classList.remove('da'), 180) } };
-  control.onclick = e => {
-    const b = e.target.closest('[data-k]');
-    if (!b) return;
-    if (!m.mia) { suelta(); m.v++; m.mia = 1 }
-    m.tecla(+b.dataset.k);
-  };
   if (!quieto && matchMedia('(hover:hover)').matches) addEventListener('pointermove', e => {
     pant.style.setProperty('--mx', ((e.clientX / innerWidth - .5) * 7).toFixed(2));
     pant.style.setProperty('--my', ((.5 - e.clientY / innerHeight) * 5).toFixed(2));
