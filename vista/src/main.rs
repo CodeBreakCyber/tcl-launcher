@@ -687,8 +687,18 @@ fn main() {
         assert_eq!(w.apps, u.apps);
         // Menú la quita; elegirla en la lista la vuelve a poner, al final
         u.tecla(if al { Ok } else { Largo }, &d);
-        u.tecla(Menu, &d);
-        assert_eq!((&u.apps[..], u.toma), (&[7, 6, 3, 2, 5, 4][..], false));
+        // se da la vuelta; Atrás la regresa sin quitarla y OK la quita
+        for (k, hasta) in [(Menu, 256), (Atras, 0), (Menu, 256)] {
+            u.tecla(k, &d);
+            u.pintar(&mut l, f, &d);
+            anda(&mut u, &mut l, f, &d, Some(&mut m));
+            assert_eq!((u.gira, u.toma, u.apps.len(), u.f), (hasta, true, 7, 2 + al as usize))
+        }
+        let mut o = std::fs::File::create(format!("{n}q.ppm")).unwrap();
+        o.write_all(b"P6 1280 720 255\n").unwrap();
+        o.write_all(&l.b.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect::<Vec<_>>()).unwrap();
+        u.tecla(Ok, &d);
+        assert_eq!((&u.apps[..], u.toma, u.gira), (&[7, 6, 3, 2, 5, 4][..], false, 0));
         u.agarra(0);
         assert_eq!((u.apps.last(), u.toma), (Some(&0), true));
         u.tecla(Inicio, &d);

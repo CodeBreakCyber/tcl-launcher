@@ -313,6 +313,10 @@ pub struct Ui {
     /// La app que se está moviendo.
     pub ed: usize,
     pub toma: bool,
+    /// La app tomada se da la vuelta y por detrás dice «Quitar»: hacia dónde va, cuánto ha girado (0 a 256) y último cuadro.
+    pub voltea: bool,
+    pub gira: i32,
+    pub tgira: Option<i32>,
     /// Lista de canales abierta encima del canal, y por dónde va.
     pub lado: bool,
     pub lf: usize,
@@ -576,6 +580,9 @@ impl Ui {
             por_uso: false,
             ed: 0,
             toma: false,
+            voltea: false,
+            gira: 0,
+            tgira: None,
             cambio: false,
             abre: None,
             aviso: "",
@@ -899,7 +906,7 @@ impl Ui {
                         i: if i < NA { APPS[i].icono } else { ic::TIENDA },
                         n: self.nombre(i).into(),
                         d: if self.toma && self.ed == i {
-                            "Menú: quitar".into()
+                            if self.voltea { "Atrás: regresar" } else { "Menú: quitar" }.into()
                         } else if !vi.contains(&i) {
                             "OK para ponerla".into()
                         } else if u == 0 {
@@ -1568,6 +1575,7 @@ impl Ui {
             // un cuadro del deslizamiento: lo de detrás se pone tal cual y solo se dibuja lo que se mueve
             let z = self.paso.as_ref().filter(|p| p.cuadro == *r && self.aviso.is_empty()).map(|p| p.zona);
             let z = z.or_else(|| Some(self.fila()).filter(|z| z == r && self.tic.is_some() && self.casa() && self.est[EST] == 1 && self.aviso.is_empty()));
+            let z = z.or_else(|| Some(self.vuelta()).filter(|z| z == r && self.tgira.is_some() && self.aviso.is_empty()));
             let Some(z) = z.filter(|z| z.0 <= r.0 && z.1 <= r.1 && z.2 >= r.2 && z.3 >= r.3) else {
                 self.capa.0 = (0, 0, 0, 0);
                 self.escena(l, foto, d, false);
@@ -2075,7 +2083,7 @@ impl Ui {
                 self.dib_hoja(l, &q)
             }
             let al: String = match self.p {
-                P::Apps => if self.toma { "OK: soltar" } else { "OK: mover" }.into(),
+                P::Apps => if self.voltea { "OK: quitar" } else if self.toma { "OK: soltar" } else { "OK: mover" }.into(),
                 P::Usb if !d.dir.is_empty() => d.dir.trim_start_matches('/').into(),
                 P::Usb if d.cat > 1 && !vivo => ["Fotos", "Videos", "Música"][(d.cat as usize - 2).min(2)].into(),
                 _ => String::new(),

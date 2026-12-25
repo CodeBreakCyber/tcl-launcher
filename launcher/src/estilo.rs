@@ -456,7 +456,46 @@ impl Ui {
             }
             self.sucio.push(recorta(z))
         }
-        sigue || self.tic.is_some()
+        let meta = if self.voltea { 256 } else { 0 };
+        if self.gira != meta && !sigue {
+            let v = (ahora.wrapping_sub(self.tgira.unwrap_or(ahora - 30)) * 256 / if self.est[ANI] == 4 { 1 } else { 280 }).clamp(1, 256);
+            self.gira = if self.voltea { (self.gira + v).min(256) } else { (self.gira - v).max(0) };
+            self.tgira = Some(ahora).filter(|_| self.gira != meta);
+            self.sucio.push(self.vuelta())
+        }
+        sigue || self.tic.is_some() || self.tgira.is_some()
+    }
+    /// Lo que se repinta mientras la app tomada se da la vuelta.
+    pub fn vuelta(&self) -> R {
+        let b = self.punto(self.f);
+        recorta(self.zona_entre(b, b))
+    }
+    fn girada(&self, a: Option<usize>) -> bool {
+        self.toma && self.gira > 0 && a == Some(self.ed)
+    }
+    /// Lo ancho que se ve algo de lado `t` a esta altura de la vuelta.
+    fn canto(&self, t: i32) -> i32 {
+        let q = 256 - (256 - 2 * self.gira).abs();
+        (t * (65536 - q * q) / 65536).max(4)
+    }
+    /// La app tomada a media vuelta: el icono se estrecha y vuelve a abrirse por detrás, en rojo y con una equis.
+    fn dorso(&self, l: &mut Lienzo, a: Option<usize>, (cx, cy): (i32, i32), t: i32) {
+        let w = self.canto(t);
+        let r = self.radio(t) * w / t;
+        if self.gira < 128 {
+            l.redondo(cx - w / 2, cy - t / 2, w, t, r, self.color(a), true);
+            if w > t / 2 {
+                self.dibujo(l, a, (cx, cy), w, 0xffffff, true)
+            }
+            return;
+        }
+        l.redondo(cx - w / 2, cy - t / 2, w, t, r, 0xc8202e, true);
+        let (n, g) = (t * 17 / 100, (t / 11).max(5));
+        for i in -n..=n {
+            for s in [i, -i] {
+                l.redondo(cx + i * w / t - g / 2, cy + s - g / 2, g, g, g / 2, 0xffffff, true)
+            }
+        }
     }
     /// La fila de apps del muelle con su letrero, sin los botones de la barra.
     pub fn fila(&self) -> R {
@@ -507,7 +546,7 @@ impl Ui {
                 let izq = c.0 + 24;
                 // el nombre puede ser más ancho que su icono
                 let vi = self.visibles();
-                let a = (i.max(0)..j).map(|i| ancho(F30, self.corto(vi.get(i as usize).copied())).min(360)).max().unwrap_or(0) / 2 + 26;
+                let a = (i.max(0)..j).map(|i| ancho(F30, self.suyo(vi.get(i as usize).copied())).max(if self.toma { ancho(F30, "Quitar") } else { 0 }).min(360)).max().unwrap_or(0) / 2 + 26;
                 let lado = b + sep;
                 let (p, q) = (izq + (i - de) * lado - 28, izq + (j - de) * lado + m + 28);
                 let (g, h) = (izq + (i + 1 - de) * lado + b / 2, izq + (j - 2 - de) * lado + b + m);
@@ -765,6 +804,9 @@ impl Ui {
         if self.claro { &CLA } else { &OSC }
     }
     pub fn corto(&self, a: Option<usize>) -> &str {
+        if self.girada(a) && self.gira >= 128 { "Quitar" } else { self.suyo(a) }
+    }
+    fn suyo(&self, a: Option<usize>) -> &str {
         match a {
             None => "Organizar",
             Some(a) if a < NA => cara_de(a).0,
@@ -774,6 +816,9 @@ impl Ui {
     }
     /// El icono de una app, de lado `t` y centrado; `None` es Organizar.
     pub fn app(&self, l: &mut Lienzo, a: Option<usize>, cx: i32, cy: i32, t: i32) {
+        if self.girada(a) {
+            return self.dorso(l, a, (cx, cy), t);
+        }
         let (x, y, r) = (cx - t / 2, cy - t / 2, t * 28 / 100);
         let ex = a.and_then(|a| self.extra.get(a.wrapping_sub(NA)));
         let orden = a.filter(|a| *a < NA).map_or("", |a| APPS[a].orden);
@@ -1002,9 +1047,10 @@ impl Ui {
     /// el propio icono pasa poco a poco a serlo: sin aros ni nada alrededor.
     fn posa(&self, l: &mut Lienzo, a: Option<usize>, (cx, cy): (i32, i32), q: i32, cerca: i32) {
         let (x, y) = (cx - q / 2, cy - q / 2);
-        elevado(l, (x, y, q, q), self.radio(q));
+        let w = if self.girada(a) { self.canto(q) } else { q };
+        elevado(l, (cx - w / 2, y, w, q), self.radio(q) * w / q);
         l.alfa = 255;
-        if self.est[RES] == 0 || cerca < 8 {
+        if self.girada(a) || self.est[RES] == 0 || cerca < 8 {
             return self.app(l, a, cx, cy, q);
         }
         let k = (cerca as u32).min(255);
@@ -1424,7 +1470,7 @@ impl Ui {
     }
     /// Con una app tomada en el inicio.
     pub fn dib_toma(&self, l: &mut Lienzo, d: &Vivo) {
-        self.letrero(l, d, self.ocupa(), "OK: soltar  ·  Menú: quitar")
+        self.letrero(l, d, self.ocupa(), if self.voltea { "OK: quitar  ·  Atrás: regresar" } else { "OK: soltar  ·  Menú: quitar" })
     }
     /// Ayuda en un renglón pequeño, donde menos tape; `r` es lo que no debe tapar.
     fn letrero(&self, l: &mut Lienzo, d: &Vivo, r: R, m: &str) {
@@ -1450,6 +1496,7 @@ impl Ui {
         }
         let i = self.apps.iter().position(|x| *x == a).unwrap_or(0);
         (self.ed, self.toma, self.paso) = (a, true, None);
+        (self.voltea, self.gira, self.tgira) = (false, 0, None);
         self.f = i + (self.p == P::Apps) as usize;
         self.todo()
     }
@@ -1477,12 +1524,22 @@ impl Ui {
     pub fn suelta_app(&mut self) {
         if self.toma {
             (self.toma, self.cambio, self.paso) = (false, true, None);
+            (self.voltea, self.gira, self.tgira) = (false, 0, None);
             self.todo()
         }
     }
     /// Las teclas con una app tomada.
     pub fn tecla_toma(&mut self, k: K) {
         let Some(i) = self.apps.iter().position(|x| *x == self.ed) else { return self.suelta_app() };
+        if self.voltea {
+            // vuelta hacia atrás: OK la quita y cualquier otra tecla la regresa
+            if k == K::Ok {
+                self.apps.remove(i);
+                return self.suelta_app();
+            }
+            self.voltea = false;
+            return self.todo();
+        }
         let (n, lista) = (self.apps.len(), self.p == P::Apps);
         let c = if lista { 1 } else { self.columnas() };
         let j = match k {
@@ -1491,8 +1548,8 @@ impl Ui {
             K::Arriba if i >= c => i - c,
             K::Abajo if i / c < (n - 1) / c => (i + c).min(n - 1),
             K::Menu => {
-                self.apps.remove(i);
-                return self.suelta_app();
+                self.voltea = true;
+                return self.todo();
             }
             K::Ok | K::Largo | K::Atras => return self.suelta_app(),
             _ => return,

@@ -25,7 +25,7 @@ En la [página](https://codebreakcyber.github.io/tcl-launcher/) puedes probar el
 
 ### Inicio
 
-Hora, clima y tus tarjetas. Mantén OK sobre una para tomarla, muévela con las flechas y suéltala con OK.
+Hora, clima y tus tarjetas. Mantén OK sobre una para tomarla, muévela con las flechas y suéltala con OK. Con Menú se da la vuelta: OK la quita y Atrás la regresa.
 
 <table><tr><td width="50%"><img src="docs/tomas/inicio.jpg" alt="Pantalla de inicio"><br><sub>Pantalla de inicio</sub></td><td width="50%"><img src="docs/tomas/organizar.jpg" alt="Organizar las tarjetas"><br><sub>Organizar las tarjetas</sub></td></tr></table>
 
