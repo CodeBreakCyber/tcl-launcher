@@ -99,6 +99,26 @@ Necesitas una computadora en el mismo Wi-Fi que la TV.
 - **Actualizar:** descarga la última versión y repite los pasos. Conserva tus ajustes.
 - **Volver al menú original:** abre `QUITAR` en la misma carpeta.
 
+### Verificar la descarga
+
+Para confirmar que el archivo es el auténtico y nadie lo cambió por el camino, compara su huella SHA‑256. En una terminal, dentro de la carpeta donde lo descargaste:
+
+```sh
+sha256sum tcl-launcher-linux.tar.gz                   # Linux
+shasum -a 256 tcl-launcher-mac.zip                    # Mac
+certutil -hashfile tcl-launcher-windows.zip SHA256    # Windows
+```
+
+Debe coincidir con una de estas (de la versión 1.2 beta):
+
+| Archivo | SHA‑256 |
+|---|---|
+| `tcl-launcher-windows.zip` | `adc2a95238b491ec01b47400dc7bc2bf1531ad1030e6163b373bd4d810d6fd8b` |
+| `tcl-launcher-mac.zip` | `2d57134372c851a9c95450a779b74dfe77d8a7acba8e91361d12d25c05623b95` |
+| `tcl-launcher-linux.tar.gz` | `4a45b39f029cc38026cd4b2632b1a5687b3759c25d1feb114811bb31ccf219d0` |
+
+Si no coincide, no lo instales: vuelve a descargarlo desde los [enlaces oficiales](https://github.com/CodeBreakCyber/tcl-launcher/releases/latest).
+
 ## ¿Es seguro para mi TV?
 
 - **No toca el firmware.** Guarda copia de los dos archivos de arranque que cambia.
