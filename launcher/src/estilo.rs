@@ -26,7 +26,7 @@ pub const ANI: usize = 10;
 /// Sin tocar el control este rato, lo elegido baja.
 const QUIETO: i32 = 2500;
 const ANIMA: [&str; 5] = ["Deslizar", "Rebote", "Suave", "Rápida", "Ninguna"];
-const RESALTE: [&str; 3] = ["Del estilo", "De color", "De vidrio"];
+const RESALTE: [&str; 3] = ["Normal", "De color", "De vidrio"];
 #[derive(PartialEq, Clone, Copy)]
 enum Modo {
     Vidrio,
@@ -36,7 +36,7 @@ enum Modo {
     Blanco,
 }
 const BANDEJA: [&str; 2] = ["De vidrio", "Sin bandeja"];
-pub const NOMBRE: [&str; 11] = ["Estilo", "Iconos", "Tamaño de las apps", "Hora", "Clima", "Barra", "Wi-Fi", "Vidrio", "Bandeja", "Lo elegido", "Animación"];
+pub const NOMBRE: [&str; 11] = ["Estilo", "Iconos", "Tamaño de las apps", "Hora", "Clima", "Barra", "Wi-Fi", "Vidrio", "Bandeja", "App elegida", "Animación"];
 /// Hora, clima y barra con que se estrena cada estilo.
 const RECOMIENDA: [[usize; 3]; 4] = [[0, 0, 0], [1, 0, 0], [0, 3, 2], [2, 0, 1]];
 /// En el muelle la barra va dentro, con las apps.
