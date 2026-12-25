@@ -103,6 +103,24 @@ pub extern "C" fn pon_fondo(i: u32) {
     e.u.fondo = i as usize % 17;
     e.u.todo()
 }
+/// Toma una app para moverla; si no está en el menú, la pone.
+#[no_mangle]
+pub extern "C" fn toma(a: u32) {
+    let e = s();
+    e.u.suelta_app();
+    e.u.al_inicio();
+    e.u.agarra(a as usize % NA)
+}
+/// La app tomada más uno; 0 si ninguna.
+#[no_mangle]
+pub extern "C" fn tomada() -> u32 {
+    let u = &s().u;
+    if u.toma { u.ed as u32 + 1 } else { 0 }
+}
+#[no_mangle]
+pub extern "C" fn esta(a: u32) -> u32 {
+    s().u.apps.contains(&(a as usize)) as u32
+}
 /// Una opción de Aspecto: 1 iconos, 2 tamaño, 7 vidrio, 8 bandeja, 9 lo elegido, 10 animación, 5 barra.
 #[no_mangle]
 pub extern "C" fn pon_opcion(k: u32, v: u32) {

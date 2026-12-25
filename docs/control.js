@@ -39,12 +39,22 @@ function controlTV(donde, m, pant, toma) {
     app.style.setProperty('--ca', c);
   };
   const apaga = () => { vez++; pone('off', '', 'off') };
+  // un canal en vivo de muestra; d: cuántos se avanza
+  const CANALES = [['Naturaleza', 12], ['Noticias', 0], ['Viajes', 5], ['Música', 4], ['Documentales', 6]];
+  let canal = 0;
+  m.canal = d => {
+    if (modo === 'canal' || d < 0) canal = (canal + d + CANALES.length) % CANALES.length;
+    const [n, f] = CANALES[canal];
+    vez++;
+    pone('canal', `<img class="todo" src="fondos/${f}.jpg" alt=""><div class="barra"><b>${canal + 1} · ${n}</b><small><u class="rojo"></u>En vivo · Simulación</small></div>`, 'ver');
+  };
   // devuelve true si la tecla era para lo que está abierto
   m.capa = k => {
     if (!modo) return false;
     if (modo === 'off') return true;
     if (k === 7) { cierra(); return false }
-    if (modo === 'video') { if (k === 6) lista(); else if (k === 4) app.classList.toggle('pausa') }
+    if (modo === 'canal') { if (k === 6) cierra(); else if (k < 2) m.canal(k ? 1 : -1) }
+    else if (modo === 'video') { if (k === 6) lista(); else if (k === 4) app.classList.toggle('pausa') }
     else if (modo === 'lista') {
       const [c, l] = [foco % 3, foco / 3 | 0];
       if (k === 6) cierra(); else if (k === 4) return video(), true;

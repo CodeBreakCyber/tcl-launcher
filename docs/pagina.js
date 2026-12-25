@@ -84,31 +84,47 @@ mira([$('.banda')], e => e.classList.add('ya'));
   };
   const marca = (z, b) => $$('button', z).forEach(q => q.setAttribute('aria-pressed', q === b));
 
-  // elegir una app, llevarla y soltarla
-  let tomada = 0, cualApp = 0;
-  const elige = async i => {
-    const y = m.v + 1;
-    cualApp = i;
-    if (await m.escena({ ...ESCENAS.orden.e, teclas: [...Array(i).fill(3), 5] })) tomada = y;
+  // tomar una app, llevarla, soltarla o quitarla: qué está tomado lo dice el propio menú
+  const APPS = [['YouTube', 0], ['TV Box', 7], ['TV en vivo', 6], ['USB', 3], ['Internet', 2], ['Celular', 5]];
+  const apps = grupo('orden', 'Toma una app', APPS.map(([n, a]) => `<button type="button" data-a="${a}">${n}</button>`).join(''));
+  const lleva = grupo('orden', 'Muévela y suéltala', '<button type="button" data-t="2" aria-label="A la izquierda">◀</button><button type="button" data-t="4">Soltar</button><button type="button" data-t="3" aria-label="A la derecha">▶</button>');
+  const quita = grupo('orden', 'O sácala', '<button type="button" data-t="8">Quitar del menú</button><button type="button" data-t="todo">Restaurar todas</button>');
+  $('div', quita).style.setProperty('--n', 2);
+  const alDia = () => {
+    if (va !== 'orden') return;
+    const t = m.w.tomada();
+    $$('[data-a]', apps).forEach(b => {
+      const esta = m.w.esta(+b.dataset.a), n = APPS.find(x => x[1] === +b.dataset.a)[0];
+      b.setAttribute('aria-pressed', t === +b.dataset.a + 1);
+      b.classList.toggle('fuera', !esta);
+      b.textContent = esta ? n : '+ ' + n;
+    });
+    $$('[data-t]:not([data-t=todo])', $('#orden')).forEach(b => b.disabled = !t);
   };
-  const apps = grupo('orden', 'Elige una app', ['YouTube', 'TV Box', 'TV en vivo', 'USB', 'Internet', 'Celular'].map((n, i) => `<button type="button" data-i="${i}">${n}</button>`).join(''));
-  apps.onclick = e => { const b = e.target.closest('button'); if (b) { marca(apps, b); elige(+b.dataset.i) } };
-  grupo('orden', 'Llévala a su sitio', '<button type="button" data-t="2" aria-label="A la izquierda">◀</button><button type="button" data-t="4">Soltar</button><button type="button" data-t="3" aria-label="A la derecha">▶</button>').onclick = async e => {
-    const k = e.target.dataset.t;
-    if (!k || (k === '4' && tomada !== m.v)) return;
-    if (tomada !== m.v) { marca(apps, $$('button', apps)[cualApp]); await elige(cualApp) }
-    m.tecla(+k);
-    if (k === '4') { tomada = 0; marca(apps) }
-  };
-  ESCENAS.orden.pinta = () => marca(apps);
-
-  const lista = $('#canales'), abajo = (n, y = []) => [...ESCENAS.canales.e.teclas, ...Array(n).fill(1), ...y];
-  grupo('canales', 'Explora la lista', [['Deportes', 1], ['Noticias', 2], ['Música', 3], ['Ecuador', 5], ['España', 10], ['Añadir el tuyo', 4]].map(([t, n]) => `<button type="button" data-n="${n}"${n === 4 ? ' data-ok="1"' : ''}>${t}</button>`).join(''));
-  lista.addEventListener('click', e => {
-    const b = e.target.closest('[data-n]');
-    if (b) { marca(lista, b); m.escena({ ...ESCENAS.canales.e, teclas: abajo(+b.dataset.n, b.dataset.ok ? [4] : []) }) }
+  m.cambia = alDia;
+  ESCENAS.orden.pinta = alDia;
+  $('#orden').addEventListener('click', async e => {
+    const { a, t } = e.target.closest('button')?.dataset ?? {};
+    if (a === undefined && !t) return;
+    m.v++;
+    m.dibujo = 0;
+    if (a !== undefined) { m.w.toma(+a); m.pinta() }
+    else if (t === 'todo') await m.escena(ESCENAS.orden.e);
+    else if (m.w.tomada()) m.tecla(+t);
+    alDia();
   });
-  ESCENAS.canales.pinta = () => marca(lista);
+
+  const vivo = grupo('canales', 'Pruébalo', [['ver', 'Ver un canal'], ['otro', 'Cambiar de canal'], ['lista', 'Volver a la lista'], ['mio', 'Añadir el tuyo']].map(([k, n]) => `<button type="button" data-c="${k}">${n}</button>`).join(''));
+  $('div', vivo).style.setProperty('--n', 2);
+  vivo.onclick = e => {
+    const k = e.target.dataset.c, base = ESCENAS.canales.e;
+    if (!k) return;
+    marca(vivo, k === 'otro' ? $('[data-c=ver]', vivo) : e.target);
+    if (k === 'ver' || k === 'otro') { m.v++; return m.canal(k === 'otro' ? 1 : 0) }
+    m.cierra();
+    m.escena(k === 'mio' ? { ...base, teclas: [...base.teclas, 1, 1, 1, 1, 4] } : base);
+  };
+  ESCENAS.canales.pinta = () => marca(vivo);
 
   // [nombre, valor de fábrica, número del ajuste, teclas para llegar a su renglón]
   const NIVELES = [['Brillo', 50, 3, [4, 1]], ['Color', 50, 5, [4, 1, 1, 1]], ['Graves', 50, 9, [1, 4, 1, 1, 1]]];
