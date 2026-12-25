@@ -1005,11 +1005,18 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                 hito(c"la caja responde, intentos", fallos);
                 fallos = 0;
             } else if access(c"/tmp/caja.fin".as_ptr(), 0) == 0 {
-                caja = 0;
-                tcon = ms() - 2500;
-                hito(c"sin conexion con la caja", 0);
-                if control {
-                    a.soltar_foco();
+                // se cortó antes de tomar las flechas: se toman igual (arriba) y luego se reintenta; sueltas abren el menú de formato
+                let toma = !control && g != 1 && !panel && pide_panel == 0 && casita == 0 && abierta != 0 && ms() - abierta < 5000;
+                if toma {
+                    t.fuente(&mut d)
+                }
+                if !toma || d.fuente != 23 {
+                    caja = 0;
+                    tcon = ms() - 2500;
+                    hito(c"sin conexion con la caja", 0);
+                    if control {
+                        a.soltar_foco();
+                    }
                 }
             }
         } else if caja == 2 {
@@ -1944,6 +1951,9 @@ hito(c"reproductor: sin entrada", t.entrada(34));
             tv::leer(c"/proc/net/route").map_or(false, |b| String::from_utf8_lossy(&b).contains("wlan0\t00000000"))
         };
         if hay {
+            if !con {
+                hito(c"hay Wi-Fi", 0)
+            }
             con = true
         }
         if !con && ms() - sinred > 900000 {
