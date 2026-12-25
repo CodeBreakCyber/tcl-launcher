@@ -105,9 +105,13 @@ fn mira(ruta: &str, paquete: &str) -> Option<String> {
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let v: Vec<(String, String)> = if a.is_empty() {
-        let o = std::process::Command::new("/system/bin/sh").args(["/system/bin/pm", "list", "packages", "-3", "-e", "-f"]).output();
-        let o = o.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
-        o.lines()
+        // las instaladas y la tienda de Google, también si duermen: al abrirlas se activan
+        let pm = |q: [&str; 2]| {
+            let o = std::process::Command::new("/system/bin/sh").args(["/system/bin/pm", "list", "packages"]).args(q).output();
+            o.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default()
+        };
+        (pm(["-3", "-f"]) + "\n" + &pm(["-f", "com.android.vending"]))
+            .lines()
             .filter_map(|l| l.trim().strip_prefix("package:")?.rsplit_once('='))
             .map(|(r, p)| (r.into(), p.into()))
             .collect()

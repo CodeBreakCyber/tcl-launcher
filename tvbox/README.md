@@ -23,3 +23,8 @@ adb shell chmod 755 /data/local/tmp/apps
 ```
 
 El launcher pregunta al encender, al volver de la caja y al entrar en *Organizar*. Para compilarlo: `cd tvbox/apps && cargo +nightly build --release`.
+
+## Más ligera y con menos rastreo
+
+- **Google Play dormida:** desactívala con `pm disable com.android.vending`. Sale igual en *Organizar*; al abrirla desde la TV se activa y, unos 10 minutos después de dejarla, `reposo.sh` la vuelve a dormir.
+- **Rastreadores:** `rastreadores.txt` trae las direcciones de publicidad y medición más comunes. Añádelas a `/system/etc/hosts` de la caja como `0.0.0.0 dirección`. No afecta a los videos.

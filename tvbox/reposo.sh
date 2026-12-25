@@ -2,7 +2,7 @@
 # Duerme sin perder la red (wake_lock). Solo despierta lo que durmio este guion. Para quitarlo: borrar este archivo y reiniciar la caja.
 D=/data/local/tmp; T=$1; F=$D/reposo.pid; o=`cat $F 2>/dev/null`; [ -n "$T" ] || exit 1
 [ -n "$o" ] && grep -q reposo.sh /proc/$o/cmdline 2>/dev/null && exit 0
-echo $$ >$F; echo >$D/reposo.log; s(){ cut -d. -f1 /proc/uptime; }; u=`s`; n=0; vista=0; dormi=0
+echo $$ >$F; echo >$D/reposo.log; s(){ cut -d. -f1 /proc/uptime; }; u=`s`; n=0; vista=0; dormi=0; g=0
 # luz del frente (GPIOAO_2, aparte de la energia del Wi-Fi): 1 = azul normal, 0 = sin luz al dormir
 luz(){ echo $1 >/sys/devices/platform/wifi_power/pwr_led_enable; }
 # si otro guion la dejo dormida, este la despierta
@@ -18,6 +18,9 @@ while :; do
  if [ $n -ge 60 ] && [ $vista = 1 ]; then vista=0; if dumpsys power | grep -q mWakefulness=Awake; then echo menu_tv >/sys/power/wake_lock
    input keyevent 3; for p in com.google.android.youtube.tv org.smarttube.stable com.netflix.mediaclient; do am force-stop $p; done; input keyevent 223; dormi=1; l duerme; fi; fi
  sleep 4
+ # la tienda de Google solo esta activa si se abre desde el menu: unos 10 minutos despues de dejarla vuelve a dormir
+ if [ -e $D/tienda ]; then g=$((g+1)); if [ $((g%15)) = 0 ] && dumpsys window | grep mCurrentFocus | grep -q com.android.vending; then g=0; fi
+  if [ $g -ge 135 ]; then g=0; rm $D/tienda; pm disable com.android.vending >/dev/null 2>&1; l tienda; fi; fi
  # la caja vuelve a prender la luz al dormirse: se insiste en cada vuelta
  [ $dormi = 1 ] && luz 0
 done

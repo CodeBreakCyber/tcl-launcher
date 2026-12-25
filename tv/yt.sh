@@ -7,11 +7,14 @@ D=/OAD/indice; IP=`cat $D/caja.ip 2>/dev/null`; [ -n "$IP" ] || { echo 2 >/tmp/c
 ST=org.smarttube.stable; S=$ST/com.liskovsoft.smartyoutubetv2.tv.ui.main.SplashActivity
 case "$2" in
 netflix) P=com.netflix.mediaclient; A="-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.netflix.mediaclient/.ui.launch.UIWebViewActivity";;
-internet) P=com.android.chrome; [ -e $D/chrome.dormido ] && { E="pm enable $P;"; F="pm disable $P;"; }; A="-n com.android.chrome/com.google.android.apps.chrome.Main";;
+internet) P=com.android.chrome; A="-n com.android.chrome/com.google.android.apps.chrome.Main";;
 */*) P=${2%%/*}; A="-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $2";;
 *) P=$ST; A="-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $S";;
 esac
 # opcional: con el archivo chrome.dormido, Chrome queda desactivado en la caja mientras no se usa
+[ $P = com.android.chrome ] && [ -e $D/chrome.dormido ] && { E="pm enable $P;"; F="pm disable $P;"; }
+# la tienda de Google, igual: se activa al abrirla y reposo.sh la vuelve a dormir un rato despues, para que acabe lo que descarga
+[ $P = com.android.vending ] && E="echo >/data/local/tmp/tienda; pm enable $P;"
 # opcional, en la caja: reposo.sh la duerme cuando la TV se apaga y la despierta cuando vuelve (ver tvbox/)
 # recien encendida, la TV tarda en tener Wi-Fi: sin direccion propia no se puede abrir nada
 n=0; while Y=`ifconfig wlan0 | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p'`; [ -z "$Y" ] && [ $n -lt 40 ]; do n=$((n+1)); sleep 1; done; U="nohup sh /data/local/tmp/reposo.sh $Y >/dev/null 2>&1 & "
