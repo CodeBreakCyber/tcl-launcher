@@ -777,11 +777,7 @@ impl Ui {
         let (x, y, r) = (cx - t / 2, cy - t / 2, t * 28 / 100);
         let ex = a.and_then(|a| self.extra.get(a.wrapping_sub(NA)));
         let orden = a.filter(|a| *a < NA).map_or("", |a| APPS[a].orden);
-        let c = match (a, ex) {
-            (_, Some(e)) => e.color,
-            (Some(a), _) if a < NA => cara_de(a).1,
-            _ => 0x5d6372,
-        };
+        let c = self.color(a);
         let juego = self.val(ICO);
         // el fondo del emblema de la caja, para que las esquinas no dejen un borde y para quitarlo en los otros juegos
         let piel = ex.and_then(|e| e.cara.get(32 * 4..32 * 4 + 3)).map(|p| (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32);
@@ -808,8 +804,23 @@ impl Ui {
                 0xffffff
             }
         };
+        self.dibujo(l, a, (cx, cy), t, tinta, juego != 0)
+    }
+    fn color(&self, a: Option<usize>) -> u32 {
+        match (a, a.and_then(|a| self.extra.get(a.wrapping_sub(NA)))) {
+            (_, Some(e)) => e.color,
+            (Some(a), _) if a < NA => cara_de(a).1,
+            _ => 0x5d6372,
+        }
+    }
+    /// La figura de una app, sin su fondo. `suelto`: el emblema de la caja va sin el suyo.
+    fn dibujo(&self, l: &mut Lienzo, a: Option<usize>, (cx, cy): (i32, i32), t: i32, tinta: u32, suelto: bool) {
+        let ex = a.and_then(|a| self.extra.get(a.wrapping_sub(NA)));
+        let orden = a.filter(|a| *a < NA).map_or("", |a| APPS[a].orden);
         if let Some(e) = ex.filter(|e| !e.cara.is_empty()) {
-            return if juego == 0 {
+            let (x, y) = (cx - t / 2, cy - t / 2);
+            let piel = e.cara.get(32 * 4..32 * 4 + 3).map(|p| (p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32);
+            return if !suelto {
                 l.imagen_en(&e.cara, x, y, t, None)
             } else {
                 let q = t * 88 / 100;
@@ -821,7 +832,7 @@ impl Ui {
         match orden {
             "caja_youtube" => l.figura(&[pt(-140, -215), pt(215, 0), pt(-140, 215)], tinta),
             "caja_netflix" => {
-                let (o, v) = if juego == 0 { (0xb1060f, 0xe50914) } else { (mezcla(tinta, 0, 60) & 0xffffff, tinta) };
+                let (o, v) = if !suelto { (0xb1060f, 0xe50914) } else { (mezcla(tinta, 0, 60) & 0xffffff, tinta) };
                 l.figura(&[pt(-205, -300), pt(-70, -300), pt(-70, 300), pt(-205, 300)], o);
                 l.figura(&[pt(70, -300), pt(205, -300), pt(205, 300), pt(70, 300)], o);
                 l.figura(&[pt(-205, -300), pt(-70, -300), pt(205, 300), pt(70, 300)], v)
@@ -987,6 +998,31 @@ impl Ui {
         }
         self.app(l, a, cx, cy, q)
     }
+    /// Un icono que se levanta; `cerca`, de 0 a 256, es cuánto. Si lo elegido va de vidrio o de color,
+    /// el propio icono pasa poco a poco a serlo: sin aros ni nada alrededor.
+    fn posa(&self, l: &mut Lienzo, a: Option<usize>, (cx, cy): (i32, i32), q: i32, cerca: i32) {
+        let (x, y) = (cx - q / 2, cy - q / 2);
+        elevado(l, (x, y, q, q), self.radio(q));
+        l.alfa = 255;
+        if self.est[RES] == 0 || cerca < 8 {
+            return self.app(l, a, cx, cy, q);
+        }
+        let k = (cerca as u32).min(255);
+        let entre = |a: u32, b: u32| mezcla(a, b, k) & 0xffffff;
+        let c = self.color(a);
+        let vidrio = self.val(ICO) == 1;
+        let (de, op) = if vidrio { (0x0a0c13, 142) } else { (c, 255) };
+        let viva = mezcla(c, 0xffffff, 105) & 0xffffff;
+        let antes = if vidrio { viva } else { 0xffffff };
+        let (fondo, fin, tinta) = match self.modo() {
+            Modo::Color => (ac_de(self), 244, SOBRE),
+            _ if self.claro => (self.limpio(), 214, mezcla(c, 0, 60) & 0xffffff),
+            _ => (self.limpio(), 168, viva),
+        };
+        let op = (op * (255 - k) + fin * k) / 255;
+        l.esmerila(&self.borroso, x, y, q, q, self.radio(q), entre(de, fondo), (op, op));
+        self.dibujo(l, a, (cx, cy), q, entre(antes, tinta), true)
+    }
     /// La casilla `i` cambia mientras lo elegido va de camino, o es la elegida.
     fn vecina(&self, i: usize) -> bool {
         if self.riel {
@@ -1012,9 +1048,7 @@ impl Ui {
         };
         let y = pie - q / 2 - 8 * cerca / 256;
         l.alfa = 150 + cerca as u32 * 105 / 256;
-        elevado(l, (cx - q / 2, y - q / 2, q, q), self.radio(q));
-        l.alfa = 255;
-        self.app(l, a, cx, y, q);
+        self.posa(l, a, (cx, y), q, cerca);
         let s = self.corto(a);
         let f = if cerca > 128 && ancho(F30, s) < g - 6 { F30 } else { F26 };
         sombreado(l, f, cx, letra, g - 8, s)
@@ -1099,9 +1133,7 @@ impl Ui {
                 for (cerca, i, cx, q) in altas {
                     let cy = 668 - q / 2 - 18 * cerca / 256 * alto / 256 + oy;
                     l.alfa = cerca as u32 * 255 / 256;
-                    elevado(l, (cx - q / 2, cy - q / 2, q, q), self.radio(q));
-                    l.alfa = 255;
-                    self.app(l, quien(i), cx, cy, q)
+                    self.posa(l, quien(i), (cx, cy), q, cerca)
                 }
                 let cx = centro / 256;
                 let s = self.corto(quien(sel));
