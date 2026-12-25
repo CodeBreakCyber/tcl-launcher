@@ -1,12 +1,12 @@
 // La página: una sola TV que viaja por las secciones, los pasos como una mano de cartas y el recorrido.
 document.documentElement.classList.add('js');
-// x: 1 = TV a la derecha; g, rx, rz: cómo se inclina; z: tamaño; l: luz; e: qué enseña; k: teclas que repite; q: qué se puede cambiar
+// x: 1 = TV a la derecha; g, rx, rz: cómo se inclina; z: tamaño; l: luz; e: qué enseña; k: teclas que repite
 const ESCENAS = {
   prueba: { x: 1, g: -13, rx: 3, l: '#1d6a86', e: {}, k: [3, 3, 1, { le: 1, fondo: 12, an: 1 }, 3, 3, 3, 3, { le: 2, fondo: 6 }, 3, 3, 3, { le: 3, fondo: 0 }, 3, 1, 2, { le: 1, li: 2, fondo: 5, an: 0 }, 3, 3, 3, { le: 0, li: 0, fondo: 3 }] },
-  estilos: { x: 1, g: -9, rx: -4, rz: 1.5, l: '#2f7fa6', e: { le: 1, fondo: 5 }, k: [3, 3, 3, 3, 2, 2, 2, 2], q: ['le', 'li'] },
-  mover: { x: 0, g: 13, rx: 3, l: '#8a5fc0', e: { le: 1, fondo: 12, an: 1, ls: 2 }, k: [3, 3, 3, -1, -1, -1, 2, 2, 2], q: ['an', 'ls', 'lc'] },
+  estilos: { x: 1, g: -9, rx: -4, rz: 1.5, l: '#2f7fa6', e: { le: 1, fondo: 5 }, k: [3, 3, 3, { le: 2, fondo: 6 }, 3, 3, 3, { le: 3, fondo: 0 }, 3, 1, 2, { le: 0, fondo: 3 }, 3, 3, 1, { le: 1, li: 1, fondo: 5 }, 3, 3, 3, { li: 2 }, 3, 3, 3, { li: 0 }] },
+  mover: { x: 0, g: 13, rx: 3, l: '#8a5fc0', e: { le: 1, fondo: 12, an: 0 }, k: [3, 3, 3, -1, { an: 1 }, 3, 3, 3, 2, { an: 2, ls: 2 }, 3, 3, 3, 2, { an: 3, ls: 1 }, 3, 3, 3, 2, { an: 0, ls: 0 }] },
   orden: { x: 1, g: -15, rx: 6, rz: -2, z: .96, l: '#35a06b', e: { le: 2, fondo: 6 }, k: [7, 5, 3, 3, 3, 4, -1] },
-  canales: { x: 0, g: 9, rx: -5, rz: -1.5, z: 1.03, l: '#c4643f', e: { fondo: 3, teclas: [3, 3, 4] }, k: [1, 1, 1, 0, 0, 0] },
+  canales: { x: 0, g: 9, rx: -5, rz: -1.5, z: 1.03, l: '#c4643f', e: { fondo: 3, teclas: [3, 3, 4] }, k: [1, 1, 1, m => m.canal(0), -1, m => m.canal(1), -1, m => m.cierra(), 0, 0, 0] },
   imagen: { x: 1, g: -11, rx: 5, l: '#5a62c8', e: { le: 3, fondo: 0, teclas: [8, 1, 1, 4, 4] }, k: [1, 3, 3, 2, 2, 0] },
   relojes: { x: 0, g: 12, rx: 2, rz: 1.5, l: '#c99734', e: { le: 1, fondo: 1 } },
 };
@@ -72,61 +72,90 @@ mira([$('.banda')], e => e.classList.add('ya'));
   juega(m, suelta);
   controlTV(control, m, pant, () => { if (!m.mia) { suelta(); m.v++; m.mia = 1 } });
   $('#rec').onclick = recorre;
-  for (const x of xs) if (ESCENAS[x.id].q) ESCENAS[x.id].pinta = mandos($('.t', x), m, ESCENAS[x.id].q);
-
-  // tarjetas con mandos propios: cada botón mueve la TV
-  const grupo = (id, titulo, dentro, antes) => {
-    const g = document.createElement('div');
-    g.className = 'mando';
-    g.innerHTML = `<span>${titulo}</span><div style="--n:3">${dentro}</div>`;
-    $('#' + id + ' .t').insertBefore(g, antes ?? null);
-    return g;
-  };
-  const marca = (z, b) => $$('button', z).forEach(q => q.setAttribute('aria-pressed', q === b));
-
   // Los iconos se agarran en la propia TV: hay un botón invisible sobre cada uno,
   // así el navegador acierta aunque la TV esté inclinada, y también sirve el teclado.
   const NOMBRES = ['YouTube', 'Netflix', 'Internet', 'Mi USB', 'Archivos', 'Ver mi celular', 'TV en vivo', 'TV Box'];
-  pant.insertAdjacentHTML('beforeend', '<div class="agarra" hidden><div class="saca"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>Quitar</div><p role="status"></p></div>');
-  const agarra = $('.agarra', pant), saca = $('.saca', agarra), pista = $('p', agarra);
-  const vuelve = grupo('orden', 'Volver a agregar', '');
-  let yo = false, sabe = false, movio = false, fuera = false, dedo = null, antes = false;
-  const puestos = () => $$('button', agarra).filter(b => !b.hidden);
+  pant.insertAdjacentHTML('beforeend', '<div class="agarra" hidden><p role="status"></p></div>');
+  const agarra = $('.agarra', pant), pista = $('p', agarra);
+  let yo = false, sabe = false, movio = false, volteada = null, dedo = null, antes = false;
+  const puestos = () => $$('.p', agarra).filter(b => !b.hidden);
   const alDia = () => {
     agarra.hidden = va !== 'orden';
     if (agarra.hidden) return;
     const w = m.w, t = w.tomada() - 1;
     let n = 0, en = 0;
     for (; w.cual(n) >= 0; n++) {
-      const b = $$('button', agarra)[n] ?? agarra.appendChild(Object.assign(document.createElement('button'), { type: 'button' }));
+      if (!$$('.p', agarra)[n]) agarra.insertAdjacentHTML('beforeend', '<button type="button" class="p"></button><button type="button" class="q"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>');
+      const b = $$('.p', agarra)[n], q = $$('.q', agarra)[n], alta = w.foco() === n;
       const [x, y, an, al] = [0, 1, 2, 3].map(q => w.caja(n, q)), a = w.cual(n);
       b.hidden = false;
       b.style.cssText = `left:${x / 12.8}%;top:${y / 7.2}%;width:${an / 12.8}%;height:${al / 7.2}%`;
-      b.setAttribute('aria-label', a === t ? `${NOMBRES[a]}, tomada: flechas para mover, Supr para quitar` : `Mover ${NOMBRES[a]}`);
+      // la ✕ va en la esquina del icono; el elegido está más arriba y es más grande
+      q.hidden = false;
+      q.style.cssText = `left:${(x + an * (alta ? .83 : .74)) / 12.8}%;top:${(y + al * (alta ? .07 : .27)) / 7.2}%`;
+      q.setAttribute('aria-label', `Quitar ${NOMBRES[a]}`);
+      b.setAttribute('aria-label', a === t ? `${NOMBRES[a]}, tomada: muévela con las flechas` : `Mover ${NOMBRES[a]}`);
       if (a === t) en = n;
     }
-    $$('button', agarra).slice(n).forEach(b => b.hidden = true);
+    for (const z of ['.p', '.q']) $$(z, agarra).slice(n).forEach(b => b.hidden = true);
     agarra.classList.toggle('con', t >= 0);
     agarra.classList.toggle('yo', yo && t >= 0);
-    saca.classList.toggle('ya', fuera);
-    pista.textContent = t < 0 ? (sabe ? '' : 'Agarra un icono') : fuera ? 'Suéltalo para quitarlo' : movio ? 'Suéltalo donde quieras' : 'Muévelo';
+    pista.textContent = t < 0 ? (sabe ? '' : 'Agarra un icono') : movio ? 'Suéltalo donde quieras' : 'Muévelo';
     pista.style.left = Math.max(12, Math.min(88, (w.caja(en, 0) + w.caja(en, 2) / 2) / 12.8)) + '%';
     pista.style.top = w.caja(en, 1) / 7.2 + '%';
-    const no = NOMBRES.map((_, a) => a).filter(a => !w.esta(a) && quitadas.has(a));
-    vuelve.hidden = !no.length;
-    $('div', vuelve).innerHTML = no.map(a => `<button type="button" data-a="${a}">+ ${NOMBRES[a]}</button>`).join('');
   };
-  const quitadas = new Set();
   const mio = () => { m.v++; m.dibujo = 0; yo = true };
-  const toma = a => { mio(); movio = fuera = false; m.w.toma(a); m.pinta(); alDia() };
+  // al quitar una app, su icono se da la vuelta y por detrás deja regresarla; si nadie lo toca, se va
+  const cumple = () => {
+    if (!volteada) return;
+    const { a, z, reloj } = volteada;
+    clearTimeout(reloj);
+    volteada = null;
+    z.remove();
+    if (va !== 'orden' || !m.w.esta(a)) return;
+    m.w.toma(a);
+    m.tecla(8);
+  };
+  const quita = async a => {
+    cumple();
+    mio();
+    const y = m.v, w = m.w;
+    if (w.tomada()) m.tecla(4);
+    let j = 0;
+    while (w.cual(j) !== a) if (w.cual(j++) < 0) return;
+    // el icono elegido baja antes de voltearse
+    if (w.foco() === j) { m.tecla(3); await ms(320); if (y !== m.v) return }
+    const [cx, cy, an, al] = [w.caja(j, 0), w.caja(j, 1) + 26, w.caja(j, 2), w.caja(j, 3) - 28];
+    const z = document.createElement('div');
+    z.className = 'dorso';
+    z.style.cssText = `left:${cx / 12.8}%;top:${cy / 7.2}%;width:${an / 12.8}%;height:${al / 7.2}%`;
+    z.innerHTML = `<canvas width="${an}" height="${al}"></canvas><div><canvas width="${an}" height="${al}"></canvas><button type="button" aria-label="Regresar ${NOMBRES[a]}"><svg viewBox="0 0 24 24"><path d="M8 5L3.500 9.500 8 14M4 9.500h10.500a5 5 0 0 1 0 10H9"/></svg><b>Regresar</b><i></i></button></div>`;
+    const [detras, cara] = $$('canvas', z);
+    detras.getContext('2d').drawImage(m.c, cx + 3, cy, 1, al, 0, 0, an, al);
+    cara.getContext('2d').drawImage(m.c, cx, cy, an, al, 0, 0, an, al);
+    agarra.append(z);
+    sabe = true;
+    const esta = volteada = { a, z, reloj: setTimeout(cumple, 4200) };
+    z.offsetWidth;
+    z.classList.add('da');
+    $('button', z).onclick = async () => {
+      clearTimeout(esta.reloj);
+      z.classList.remove('da');
+      await ms(quieto ? 0 : 520);
+      if (volteada === esta) volteada = null;
+      z.remove();
+      alDia();
+    };
+    alDia();
+  };
+  const toma = a => { cumple(); mio(); movio = false; m.w.toma(a); m.pinta(); alDia() };
   const lleva = j => { if (m.w.cual(j) !== m.w.tomada() - 1) { movio = true; m.w.lleva(j); m.pinta() } alDia() };
   const deja = () => {
     const a = m.w.tomada() - 1;
     if (a < 0) return;
-    if (fuera) quitadas.add(a);
     sabe = true;
-    m.tecla(fuera ? 8 : 4);
-    fuera = movio = false;
+    m.tecla(4);
+    movio = false;
     alDia();
   };
   const cerca = x => {
@@ -135,29 +164,31 @@ mira([$('.banda')], e => e.classList.add('ya'));
     return j;
   };
   agarra.addEventListener('pointerdown', e => {
-    if (e.button || dedo !== null) return;
-    const b = e.target.closest('button'), t = m.w.tomada() - 1;
-    if (!b && !e.target.closest('.saca')) return;
+    const b = e.target.closest('.p'), t = m.w.tomada() - 1;
+    if (!b || e.button || dedo !== null) return;
     dedo = e.pointerId;
     // si ya estaba tomada de un toque, el segundo toque dice dónde dejarla
     antes = yo && t >= 0;
-    if (!b) { fuera = true; alDia() }
-    else if (antes) lleva(puestos().indexOf(b));
+    if (antes) lleva(puestos().indexOf(b));
     else toma(m.w.cual(puestos().indexOf(b)));
   });
   addEventListener('pointermove', e => {
-    if (e.pointerId !== dedo) return;
-    fuera = !!document.elementFromPoint(e.clientX, e.clientY)?.closest('.saca');
-    if (fuera) { movio = true; alDia() } else lleva(cerca(e.clientX));
+    if (e.pointerId === dedo) lleva(cerca(e.clientX));
   });
   const alza = e => {
     if (e.pointerId !== dedo) return;
     dedo = null;
-    if (e.type === 'pointercancel') fuera = false;
     if (antes || movio) deja();
   };
   addEventListener('pointerup', alza);
   addEventListener('pointercancel', alza);
+  agarra.addEventListener('click', e => {
+    const i = $$('.q', agarra).indexOf(e.target.closest('.q'));
+    if (i >= 0) quita(m.w.cual(i));
+  });
+  // las ✕ salen con el ratón sobre la TV o desde el primer toque
+  pant.addEventListener('pointerenter', () => agarra.classList.add('ver'));
+  pant.addEventListener('pointerleave', e => e.pointerType === 'mouse' && agarra.classList.remove('ver'));
   agarra.addEventListener('keydown', e => {
     const i = puestos().indexOf(e.target), t = m.w.tomada() - 1, d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (i < 0) return;
@@ -165,64 +196,18 @@ mira([$('.banda')], e => e.classList.add('ya'));
     if (e.key === 'Enter' || e.key === ' ') t >= 0 && yo ? deja() : toma(m.w.cual(i));
     else if (d && t >= 0 && yo) { lleva(Math.max(0, i + d)); ir(i + d) }
     else if (d) ir(i + d);
-    else if (e.key === 'Delete' && t >= 0 && yo) { fuera = true; deja(); ir(i) }
+    else if (e.key === 'Delete') quita(m.w.cual(i))
     else return;
     e.preventDefault();
   });
-  vuelve.addEventListener('click', e => {
-    const a = e.target.dataset.a;
-    if (a === undefined) return;
-    quitadas.delete(+a);
-    m.w.toma(+a);
-    mio();
-    m.tecla(4);
-  });
   m.cambia = k => { if (!yo) movio = k === 2 || k === 3; alDia() };
-  ESCENAS.orden.pinta = () => { yo = movio = fuera = false; dedo = null; quitadas.clear(); alDia() };
+  ESCENAS.orden.pinta = () => { yo = movio = false; dedo = null; if (volteada) { clearTimeout(volteada.reloj); volteada.z.remove(); volteada = null } alDia() };
 
-  const vivo = grupo('canales', 'Pruébalo', [['ver', 'Ver un canal'], ['otro', 'Cambiar de canal'], ['lista', 'Volver a la lista'], ['mio', 'Añadir el tuyo']].map(([k, n]) => `<button type="button" data-c="${k}">${n}</button>`).join(''));
-  $('div', vivo).style.setProperty('--n', 2);
-  vivo.onclick = e => {
-    const k = e.target.dataset.c, base = ESCENAS.canales.e;
-    if (!k) return;
-    marca(vivo, k === 'otro' ? $('[data-c=ver]', vivo) : e.target);
-    if (k === 'ver' || k === 'otro') { m.v++; return m.canal(k === 'otro' ? 1 : 0) }
-    m.cierra();
-    m.escena(k === 'mio' ? { ...base, teclas: [...base.teclas, 1, 1, 1, 1, 4] } : base);
-  };
-  ESCENAS.canales.pinta = () => marca(vivo);
-
-  // [nombre, valor de fábrica, número del ajuste, teclas para llegar a su renglón]
-  const NIVELES = [['Brillo', 50, 3, [4, 1]], ['Color', 50, 5, [4, 1, 1, 1]], ['Graves', 50, 9, [1, 4, 1, 1, 1]]];
-  const imagen = $('#imagen');
-  $('.t', imagen).insertAdjacentHTML('beforeend', `<div class="niveles">${NIVELES.map(([n, v], i) => `<label><span>${n}</span><input type="range" min="0" max="100" value="${v}" data-i="${i}"><output>${v}</output></label>`).join('')}</div>`);
-  let renglon = '';
-  const nivel = async q => {
-    const [, , cual, teclas] = NIVELES[q.dataset.i];
-    q.nextElementSibling.value = q.value;
-    m.w.pon_valor(cual, +q.value);
-    if (renglon !== q.dataset.i + '/' + m.v) {
-      const y = m.v + 1;
-      renglon = q.dataset.i + '/' + y;
-      await m.escena({ ...ESCENAS.imagen.e, teclas: [8, 1, 1, 4, ...teclas] });
-    } else m.pinta();
-  };
-  imagen.addEventListener('input', e => nivel(e.target));
-  const fabrica = () => $$('input', imagen).forEach((q, i) => { q.value = q.nextElementSibling.value = NIVELES[i][1]; m.w.pon_valor(NIVELES[i][2], NIVELES[i][1]) });
-  ESCENAS.imagen.pinta = fabrica;
-
-  const relojes = $('#relojes');
   const pon = async (a, b) => {
-    r = a; m.w.pon_reloj(r); m.w.todo();
+    m.w.pon_reloj(r = a); m.w.todo();
     if (b !== f) await m.foto(f = b);
     m.pinta();
-    $$('[data-r]', relojes).forEach(q => q.setAttribute('aria-pressed', +q.dataset.r === r));
-    $$('[data-f]', relojes).forEach(q => q.setAttribute('aria-pressed', +q.dataset.f === f));
   };
-  relojes.addEventListener('click', e => {
-    const b = e.target.closest('[data-r],[data-f]');
-    if (b) { clearInterval(gira); pon(+(b.dataset.r ?? r), +(b.dataset.f ?? f)) }
-  });
 
   // la TV va a la sección que está en el centro
   const llega = async id => {

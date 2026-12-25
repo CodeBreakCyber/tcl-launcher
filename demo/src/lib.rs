@@ -128,6 +128,11 @@ pub extern "C" fn caja(i: u32, q: u32) -> i32 {
     let r = s().u.caja_tira(i as usize);
     [r.0, r.1, r.2, r.3][q as usize % 4]
 }
+/// El puesto elegido.
+#[no_mangle]
+pub extern "C" fn foco() -> u32 {
+    s().u.f as u32
+}
 #[no_mangle]
 pub extern "C" fn lleva(j: u32) {
     s().u.lleva_app(j as usize)
