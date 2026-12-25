@@ -12,19 +12,62 @@ const ESCENAS = {
 };
 
 // instalar
-let abierta = 0, reloj = 0;
-const mazos = $$('.mazo');
-const abre = i => { abierta = i; mazos.forEach(z => $$('li', z).forEach((a, k) => a.classList.toggle('on', k === i))) };
-sistemas($('#so'), s => { mazos.forEach(z => z.hidden = z.dataset.s !== s); abre(0) });
-mazos.forEach(z => z.addEventListener('click', e => {
-  const a = e.target.closest('li');
-  if (a && !e.target.closest('a')) { clearInterval(reloj); abre($$('li', z).indexOf(a)) }
-}));
+// las tarjetas son un carrusel que se desliza con el dedo; aquí solo se les dice qué tan lejos del centro van
+let abierta = 0, reloj = 0, tocado = false, ancho = innerWidth;
+const mazos = $$('.mazo'), pasos = $('#pasos'), mazo = () => mazos.find(z => !z.hidden);
+const flecha = (d, n) => `<button type="button" class="ir" data-d="${d}" aria-label="${n}"><svg viewBox="0 0 24 24"><path d="${d < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg></button>`;
+pasos.innerHTML = flecha(-1, 'Paso anterior') + [1, 2, 3, 4, 5, 6].map(n => `<button type="button" class="p" aria-label="Paso ${n}"><i></i></button>`).join('') + flecha(1, 'Paso siguiente');
+$$('.mazo svg *').forEach(e => e.setAttribute('pathLength', 1));
+const coloca = () => {
+  const z = mazo(), c = z.scrollLeft + z.clientWidth / 2, ls = $$('li', z);
+  const lejos = ls.map(a => (a.offsetLeft + a.offsetWidth / 2 - c) / (a.offsetWidth + parseFloat(getComputedStyle(z).columnGap)));
+  abierta = lejos.reduce((m, d, k) => Math.abs(d) < Math.abs(lejos[m]) ? k : m, 0);
+  ls.forEach((a, k) => {
+    const d = Math.max(-1, Math.min(1, lejos[k]));
+    a.style.setProperty('--d', d.toFixed(3));
+    a.style.setProperty('--a', Math.abs(d).toFixed(3));
+    a.classList.toggle('on', k === abierta);
+  });
+  $$('.p', pasos).forEach((b, k) => k === abierta ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current'));
+  const [antes, sigue] = $$('.ir', pasos);
+  antes.disabled = !abierta;
+  sigue.disabled = abierta === ls.length - 1;
+};
+const abre = (k, suave = !quieto) => {
+  const z = mazo(), a = $$('li', z)[Math.max(0, Math.min(5, k))];
+  z.scrollTo({ left: a.offsetLeft + a.offsetWidth / 2 - z.clientWidth / 2, behavior: suave ? 'smooth' : 'instant' });
+};
+const mide = () => $('#instalar').style.setProperty('--v', document.documentElement.clientWidth + 'px');
+mide();
+sistemas($('#so'), s => { mazos.forEach(z => z.hidden = z.dataset.s !== s); abre(0, false); coloca() });
+const para = () => { tocado = true; clearInterval(reloj) };
+mazos.forEach(z => {
+  let pide = 0;
+  z.addEventListener('scroll', () => pide ||= requestAnimationFrame(() => { pide = 0; coloca() }), { passive: true });
+  for (const e of ['pointerdown', 'wheel', 'focusin']) z.addEventListener(e, para, { passive: true });
+  z.addEventListener('click', e => { const i = $$('li', z).indexOf(e.target.closest('li')); if (i >= 0 && i !== abierta) { e.preventDefault(); abre(i) } });
+});
+pasos.onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  para();
+  abre(b.dataset.d ? abierta + +b.dataset.d : $$('.p', pasos).indexOf(b));
+};
+addEventListener('resize', () => {
+  if (innerWidth === ancho) return; // en el celular también avisa al esconderse la barra
+  ancho = innerWidth;
+  mide();
+  abre(abierta, false); coloca() });
 mira([$('#instalar')], () => {
   if (reloj) return;
   mazos.forEach(z => z.classList.add('ya'));
-  setTimeout(() => mazos.forEach(z => z.classList.add('lista')), 1300);
-  reloj = quieto ? 1 : setInterval(() => abre((abierta + 1) % 6), 4200);
+  setTimeout(() => mazos.forEach(z => z.classList.add('lista')), 1500);
+  // enseña los pasos una vez y vuelve al primero; si alguien toca, se queda donde lo dejó
+  reloj = quieto ? 1 : setInterval(() => {
+    if (tocado || document.hidden) return;
+    if (abierta === 5) para();
+    abre((abierta + 1) % 6);
+  }, 4200);
 }, { threshold: .15 });
 
 // los enlaces de la página saltan a su sitio sin cruzar todas las secciones
