@@ -209,6 +209,11 @@ pub extern "C" fn inicio() {
 #[no_mangle]
 pub extern "C" fn tecla(k: u32) -> u32 {
     let e = s();
+    // 9: directo a la barra, para las escenas de la página
+    if k == 9 {
+        e.u.a_riel();
+        return 0;
+    }
     let k = [K::Arriba, K::Abajo, K::Izq, K::Der, K::Ok, K::Largo, K::Atras, K::Inicio, K::Menu][k as usize % 9];
     let r = match e.u.tecla(k, &e.d) {
         Pide::Fondo => 1,

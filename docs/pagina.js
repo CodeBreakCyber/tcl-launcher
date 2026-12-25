@@ -5,9 +5,9 @@ const ESCENAS = {
   prueba: { x: 1, g: -13, rx: 3, l: '#1d6a86', e: {}, k: [3, 3, 1, { le: 1, fondo: 12, an: 1 }, 3, 3, 3, 3, { le: 2, fondo: 6 }, 3, 3, 3, { le: 3, fondo: 0 }, 3, 1, 2, { le: 1, li: 2, fondo: 5, an: 0 }, 3, 3, 3, { le: 0, li: 0, fondo: 3 }] },
   estilos: { x: 1, g: -9, rx: -4, rz: 1.5, l: '#2f7fa6', e: { le: 1, fondo: 5 }, k: [3, 3, 3, { le: 2, fondo: 6 }, 3, 3, 3, { le: 3, fondo: 0 }, 3, 1, 2, { le: 0, fondo: 3 }, 3, 3, 1, { le: 1, li: 1, fondo: 5 }, 3, 3, 3, { li: 2 }, 3, 3, 3, { li: 0 }] },
   mover: { x: 0, g: 13, rx: 3, l: '#8a5fc0', e: { le: 1, fondo: 12, an: 0 }, k: [3, 3, 3, -1, { an: 1 }, 3, 3, 3, 2, { an: 2, ls: 2 }, 3, 3, 3, 2, { an: 3, ls: 1 }, 3, 3, 3, 2, { an: 0, ls: 0 }] },
-  orden: { x: 1, g: -15, rx: 6, rz: -2, z: .96, l: '#35a06b', e: { le: 2, fondo: 6 }, k: [7, 5, 3, 3, 3, 4, -1, 5, 8, -1, 6, 4, -1] },
+  orden: { x: 1, g: -15, rx: 6, rz: -2, z: .96, l: '#35a06b', e: { le: 2, fondo: 6 }, k: [7, 8, -1, 0, 3, 3, 3, 4, -1, 8, -1, 6, -1] },
   canales: { x: 0, g: 9, rx: -5, rz: -1.5, z: 1.03, l: '#c4643f', e: { fondo: 3, teclas: [3, 3, 4] }, k: [1, 1, 1, m => m.canal(0), -1, m => m.canal(1), -1, m => m.cierra(), 0, 0, 0] },
-  imagen: { x: 1, g: -11, rx: 5, l: '#5a62c8', e: { le: 3, fondo: 0, teclas: [8, 1, 1, 4, 4] }, k: [1, 3, 3, 2, 2, 0] },
+  imagen: { x: 1, g: -11, rx: 5, l: '#5a62c8', e: { le: 3, fondo: 0, teclas: [9, 1, 1, 4, 4] }, k: [1, 3, 3, 2, 2, 0] },
   relojes: { x: 0, g: 12, rx: 2, rz: 1.5, l: '#c99734', e: { le: 1, fondo: 1 } },
 };
 
@@ -86,6 +86,14 @@ mira([$('.banda')], e => e.classList.add('ya'));
 
 (async () => {
   const pant = $('#pant'), caja = $('.caja3'), dice = $('#dice'), control = $('#control'), saludo = dice.textContent, xs = $$('.x');
+  // el control ocupa su sitio desde el principio, sin esperar al menú: en el celular va debajo del texto; en pantalla grande, al lado de la TV
+  const angosta = matchMedia('(max-width:820px)'), casa = control.parentNode;
+  const mueve = () => angosta.matches ? $('#prueba .t').append(control) : casa.append(control);
+  control.innerHTML = TECLAS_CONTROL;
+  angosta.addEventListener('change', mueve);
+  mueve();
+  // y ahí cada cosa aparece cuando el dedo llega a ella
+  mira($$('.x .t > *'), e => e.classList.add('sale'), { rootMargin: '0px 0px -7% 0px', threshold: .12 });
   const m = await Menu.crea($('#tv'));
   // la luz de la foto llena la pantalla y cambia con ella
   const luces = $$('.amb canvas'), chica = document.createElement('canvas');
@@ -145,13 +153,13 @@ mira([$('.banda')], e => e.classList.add('ya'));
       const [x, y, an, al] = [0, 1, 2, 3].map(q => w.caja(n, q)), a = w.cual(n);
       b.hidden = false;
       b.style.cssText = `left:${x / 12.8}%;top:${y / 7.2}%;width:${an / 12.8}%;height:${al / 7.2}%`;
-      b.setAttribute('aria-label', a === t ? `${NOMBRES[a]}, tomada: flechas para mover, Supr para quitar` : `Mover ${NOMBRES[a]}`);
+      b.setAttribute('aria-label', a === t ? `${NOMBRES[a]}, tomada: flechas para mover, Supr dos veces para quitar` : `Mover ${NOMBRES[a]}`);
       if (a === t) en = n;
     }
     $$('.p', agarra).slice(n).forEach(b => b.hidden = true);
     agarra.classList.toggle('con', t >= 0);
     agarra.classList.toggle('yo', yo && t >= 0);
-    pista.textContent = t < 0 ? (sabe ? '' : 'Agarra un icono') : w.volteada() ? (yo ? 'Tócalo para quitarlo' : 'OK la quita') : movio ? 'Suéltalo donde quieras' : yo ? 'Muévelo, o tócalo otra vez para quitarlo' : 'Muévelo';
+    pista.textContent = t < 0 ? (sabe ? '' : 'Agarra un icono') : w.volteada() ? 'Arriba: mover · Abajo: quitar' : movio ? 'Suéltalo donde quieras' : yo ? 'Muévelo, o tócalo para ver opciones' : 'Muévelo';
     pista.style.left = Math.max(yo && !movio ? 24 : 12, Math.min(yo && !movio ? 76 : 88, (w.caja(en, 0) + w.caja(en, 2) / 2) / 12.8)) + '%';
     pista.style.top = w.caja(en, 1) / 7.2 + '%';
   };
@@ -178,12 +186,13 @@ mira([$('.banda')], e => e.classList.add('ya'));
     // si ya estaba tomada de un toque, el segundo toque dice dónde dejarla
     antes = yo && t >= 0;
     const i = puestos().indexOf(b), misma = m.w.cual(i) === t;
-    // lo mismo que en la TV: Menú la voltea, OK la quita y otra tecla la regresa
+    // lo mismo que en la TV: Menú la voltea; tocar arriba la mueve, abajo la quita y fuera la regresa
     if (antes && (misma || m.w.volteada())) {
       antes = false;
       dedo = null;
       sabe = true;
-      m.tecla(!m.w.volteada() ? 8 : misma ? 4 : 6);
+      const z = b.getBoundingClientRect();
+      m.tecla(!m.w.volteada() ? 8 : !misma ? 6 : e.clientY < z.top + z.height * .3 ? 0 : 1);
     } else if (antes) lleva(i);
     else toma(m.w.cual(i));
   });
@@ -205,7 +214,7 @@ mira([$('.banda')], e => e.classList.add('ya'));
     if (e.key === 'Enter' || e.key === ' ') t >= 0 && yo ? deja() : toma(m.w.cual(i));
     else if (d && t >= 0 && yo) { lleva(Math.max(0, i + d)); ir(i + d) }
     else if (d) ir(i + d);
-    else if (e.key === 'Delete' && t >= 0 && yo) m.tecla(8);
+    else if (e.key === 'Delete' && t >= 0 && yo) m.tecla(m.w.volteada() ? 1 : 8);
     else if (e.key === 'Escape' && t >= 0 && yo) m.tecla(6);
     else return;
     e.preventDefault();
@@ -242,11 +251,6 @@ mira([$('.banda')], e => e.classList.add('ya'));
   };
   const centro = new IntersectionObserver(l => l.forEach(e => e.isIntersecting && llega(e.target.id)), { rootMargin: matchMedia('(max-width:820px)').matches ? '-62% 0px -37% 0px' : '-49% 0px -49% 0px' });
   xs.forEach(x => centro.observe(x));
-  // en el celular el control va debajo del texto; en pantalla grande, al lado de la TV
-  const angosta = matchMedia('(max-width:820px)'), casa = control.parentNode;
-  const mueve = () => angosta.matches ? $('#prueba .t').append(control) : casa.append(control);
-  angosta.addEventListener('change', mueve);
-  mueve();
 
   m.avisa = k => { const b = $(`#control [data-k="${k === 5 ? 4 : k}"]`); if (b) { b.classList.add('da'); setTimeout(() => b.classList.remove('da'), 180) } };
   if (!quieto && matchMedia('(hover:hover)').matches) addEventListener('pointermove', e => {

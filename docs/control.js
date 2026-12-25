@@ -15,7 +15,7 @@ const APARTE = {
 const aparte = o => APARTE[o] ?? (/HDMI(\d)/.test(o) ? ['HDMI ' + o.match(/HDMI(\d)/)[1], '#ea6a25', 'Aquí se ve lo que esté conectado a ese puerto.'] : ['Entrada de TV', '#2f74d0', 'Aquí se ve la señal de la TV.']);
 
 function controlTV(donde, m, pant, toma) {
-  donde.innerHTML = TECLAS_CONTROL;
+  if (!donde.firstChild) donde.innerHTML = TECLAS_CONTROL;
   pant.insertAdjacentHTML('beforeend', '<div class="app" hidden></div><div class="volu" aria-hidden="true"><span></span><i><b></b></i></div>');
   const app = $('.app', pant), volu = $('.volu', pant);
   let modo = '', foco = 0, vez = 0, nivel = 15, tv = 0;
@@ -77,13 +77,9 @@ function controlTV(donde, m, pant, toma) {
     if (k === 'on') { if (modo === 'off') { cierra(); m.w.inicio(); m.pinta() } else apaga(); return }
     if (modo === 'off') return;
     if (k === 'yt') { if (modo !== 'lista') { m.w.inicio(); m.pinta(); youtube() } return }
-    if (k === 'fu') { cierra(); m.w.inicio(); m.w.tecla(8); for (const q of [1, 4]) m.w.tecla(q); return void m.pinta() }
+    if (k === 'fu') { cierra(); m.w.inicio(); m.w.tecla(9); for (const q of [1, 4]) m.w.tecla(q); return void m.pinta() }
     if (k === 'v+' || k === 'v-') return sube(k === 'v+' ? 5 : -5);
     m.tecla(+k);
   };
-  // OK mantenido: tomar una app, como en la TV
-  let largo = 0, hecho = false;
-  donde.addEventListener('pointerdown', e => { hecho = false; if (e.target.closest('[data-k="4"]')) largo = setTimeout(() => { hecho = true; pulsa(5) }, 650) });
-  for (const q of ['pointerup', 'pointerleave', 'pointercancel']) donde.addEventListener(q, () => clearTimeout(largo));
-  donde.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b && !hecho) pulsa(b.dataset.k); hecho = false });
+  donde.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) pulsa(b.dataset.k) });
 }
