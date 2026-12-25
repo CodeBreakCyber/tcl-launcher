@@ -186,13 +186,13 @@ mira([$('.banda')], e => e.classList.add('ya'));
     // si ya estaba tomada de un toque, el segundo toque dice dónde dejarla
     antes = yo && t >= 0;
     const i = puestos().indexOf(b), misma = m.w.cual(i) === t;
-    // lo mismo que en la TV: Menú la voltea; tocar arriba la mueve, abajo la quita y fuera la regresa
+    // lo mismo que en la TV: Editar la voltea; tocar arriba la mueve, abajo la quita y fuera la regresa
     if (antes && (misma || m.w.volteada())) {
       antes = false;
       dedo = null;
       sabe = true;
       const z = b.getBoundingClientRect();
-      m.tecla(!m.w.volteada() ? 8 : !misma ? 6 : e.clientY < z.top + z.height * .3 ? 0 : 1);
+      m.tecla(!m.w.volteada() ? 5 : !misma ? 6 : m.w.confirmando() ? 4 : e.clientY < z.top + z.height * .3 ? 0 : 1);
     } else if (antes) lleva(i);
     else toma(m.w.cual(i));
   });
@@ -214,7 +214,7 @@ mira([$('.banda')], e => e.classList.add('ya'));
     if (e.key === 'Enter' || e.key === ' ') t >= 0 && yo ? deja() : toma(m.w.cual(i));
     else if (d && t >= 0 && yo) { lleva(Math.max(0, i + d)); ir(i + d) }
     else if (d) ir(i + d);
-    else if (e.key === 'Delete' && t >= 0 && yo) m.tecla(m.w.volteada() ? 1 : 8);
+    else if (e.key === 'Delete' && t >= 0 && yo) m.tecla(m.w.confirmando() ? 4 : m.w.volteada() ? 1 : 5);
     else if (e.key === 'Escape' && t >= 0 && yo) m.tecla(6);
     else return;
     e.preventDefault();

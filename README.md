@@ -25,7 +25,7 @@ En la [página](https://codebreakcyber.github.io/tcl-launcher/) puedes probar el
 
 ### Inicio
 
-Hora, clima y tus tarjetas. OK abre. Menú le da la vuelta a la app y muestra sus opciones: arriba para moverla con las flechas, abajo para quitarla y Atrás para regresar.
+Hora, clima y tus tarjetas. OK abre. El botón @ le da la vuelta a la app y muestra sus opciones: arriba para moverla con las flechas, abajo para quitarla y Atrás para regresar.
 
 <table><tr><td width="50%"><img src="docs/tomas/inicio.jpg" alt="Pantalla de inicio"><br><sub>Pantalla de inicio</sub></td><td width="50%"><img src="docs/tomas/organizar.jpg" alt="Organizar las tarjetas"><br><sub>Organizar las tarjetas</sub></td></tr></table>
 

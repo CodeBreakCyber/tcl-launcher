@@ -122,6 +122,11 @@ pub extern "C" fn tomada() -> u32 {
 pub extern "C" fn volteada() -> u32 {
     s().u.voltea as u32
 }
+/// Volteada y esperando el OK para quitar (muestra el visto).
+#[no_mangle]
+pub extern "C" fn confirmando() -> u32 {
+    s().u.confirma as u32
+}
 /// La app del puesto `i`, o -1.
 #[no_mangle]
 pub extern "C" fn cual(i: u32) -> i32 {

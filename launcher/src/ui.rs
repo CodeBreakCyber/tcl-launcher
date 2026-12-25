@@ -315,6 +315,8 @@ pub struct Ui {
     pub toma: bool,
     /// La app se da la vuelta y por detrás están sus opciones, mover arriba y quitar abajo: hacia dónde va, cuánto ha girado (0 a 256) y último cuadro.
     pub voltea: bool,
+    /// Abajo pide quitar: antes de hacerlo se muestra un visto y se confirma con OK.
+    pub confirma: bool,
     pub gira: i32,
     pub tgira: Option<i32>,
     /// El letrero de ayuda cambió.
@@ -583,6 +585,7 @@ impl Ui {
             ed: 0,
             toma: false,
             voltea: false,
+            confirma: false,
             gira: 0,
             tgira: None,
             letra: false,
@@ -1290,9 +1293,8 @@ impl Ui {
             }
             _ => {}
         }
-        // Menú sobre una app del inicio la toma para moverla o quitarla; en lo demás lleva a la barra
-        let app = self.p == P::Inicio && !self.riel && self.f < self.apps.len();
-        if k == K::Menu && !app {
+        // Menú lleva al menú lateral; para editar una app se mantiene Menú, que llega como Largo
+        if k == K::Menu {
             if self.riel {
                 self.riel = false;
                 self.todo()
@@ -1412,10 +1414,10 @@ impl Ui {
                     }
                     None => self.ir(P::Apps),
                 },
-                K::Menu | K::Largo => match app {
+                K::Largo => match app {
                     Some(a) => {
                         self.agarra(a);
-                        self.voltea = k == K::Menu
+                        self.voltea = true
                     }
                     None => self.ir(P::Apps),
                 },

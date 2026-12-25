@@ -362,6 +362,7 @@ fn tecla(k: u32) -> Option<K> {
         0x70e2 | 0x7045 => K::Izq,
         0x70c4 | 0x7015 => K::Inicio,
         0x70f7 => K::Menu,
+        0x7033 | 0x7067 => K::Largo, // el botón @ (sin navegador aquí) edita: voltea la app; manda ambos códigos alternando
         0x70d2 => K::CanalMas,
         0x70d3 => K::CanalMenos,
         _ => return None,

@@ -673,7 +673,7 @@ fn main() {
         } else {
             Der
         };
-        u.tecla(if al { Ok } else { Menu }, &d);
+        u.tecla(if al { Ok } else { Largo }, &d);
         u.tecla(if al { Inicio } else { Arriba }, &d);
         if al {
             u.p = P::Apps;
@@ -700,17 +700,19 @@ fn main() {
         w.nfondos = 17;
         w.cargar(&u.conf());
         assert_eq!(w.apps, u.apps);
-        // Menú la voltea; elegirla en la lista la vuelve a poner, al final
+        // Largo la voltea; por detrás, arriba la pasa a mover y Menú la vuelve a voltear
         u.tecla(if al { Ok } else { Largo }, &d);
-        // se da la vuelta: arriba la deja lista para mover, Atrás no cambia nada y abajo la quita
-        for (k, hasta) in [(Menu, 256), (Arriba, 0), (Menu, 256)] {
+        if al {
+            u.tecla(Menu, &d); // en la lista se toma para mover; Menú la voltea
+        }
+        for (k, hasta, vol) in [(Arriba, 0, false), (Menu, 256, true)] {
             u.tecla(k, &d);
             u.pintar(&mut l, f, &d);
             anda(&mut u, &mut l, f, &d, Some(&mut m));
             u.todo();
             u.pintar(&mut m, f, &d);
             assert!(l.b == m.b, "vuelta distinta {n}");
-            assert_eq!((u.gira, u.toma, u.apps.len(), u.f), (hasta, true, 7, 2 + al as usize))
+            assert_eq!((u.gira, u.toma, u.voltea, u.apps.len(), u.f), (hasta, true, vol, 7, 2 + al as usize))
         }
         let mut o = std::fs::File::create(format!("{n}q.ppm")).unwrap();
         o.write_all(b"P6 1280 720 255\n").unwrap();
@@ -722,12 +724,14 @@ fn main() {
             u.f = 3
         }
         u.pintar(&mut l, f, &d);
-        u.tecla(if al { Ok } else { Menu }, &d);
+        u.tecla(if al { Ok } else { Largo }, &d);
         if al {
             u.tecla(Menu, &d);
         }
         assert!(u.toma && u.voltea);
-        u.tecla(Abajo, &d);
+        u.tecla(Abajo, &d); // pide confirmación
+        assert!(u.toma && u.voltea && u.confirma);
+        u.tecla(Ok, &d); // confirma quitar
         assert_eq!((&u.apps[..], u.toma, u.gira), (&[7, 6, 3, 2, 5, 4][..], false, 0));
         u.agarra(0);
         assert_eq!((u.apps.last(), u.toma), (Some(&0), true));

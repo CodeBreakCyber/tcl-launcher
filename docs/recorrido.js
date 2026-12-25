@@ -1,9 +1,9 @@
 // Recorrido por el menú: qué se pulsa o se cambia, qué se cuenta y cuánto dura (en milésimas).
 // Un número es una tecla del control; un objeto, un cambio de aspecto.
-const ARRIBA = 0, ABAJO = 1, IZQ = 2, DER = 3, OK = 4, ATRAS = 6, INICIO = 7, MENU = 8;
+const ARRIBA = 0, ABAJO = 1, IZQ = 2, DER = 3, OK = 4, EDITAR = 5, ATRAS = 6, INICIO = 7;
 const PASOS = [
   [DER, 'Inicio: hora, clima y tus apps.', 1500], [DER], [IZQ], [IZQ],
-  [MENU, 'Menú le da la vuelta a la app: mover o quitar.', 2000], [ARRIBA, 'Arriba, para moverla.', 1000], [DER, 'Las flechas la mueven.', 900], [DER, '', 900], [OK, 'OK la deja ahí.', 1400],
+  [EDITAR, 'Editar le da la vuelta a la app: mover o quitar.', 2000], [ARRIBA, 'Arriba, para moverla.', 1000], [DER, 'Las flechas la mueven.', 900], [DER, '', 900], [OK, 'OK la deja ahí.', 1400],
   [INICIO], [DER], [OK, 'TV en vivo: canales por tema, idioma y país.', 2000], [ABAJO], [ABAJO], [ABAJO], [DER], [ABAJO], [ABAJO], [ATRAS], [INICIO],
   [IZQ, 'La barra lleva a todo lo demás.', 1300], [ABAJO], [OK, 'Fuentes: HDMI, antena o cable.', 1700], [ABAJO], [ATRAS], [ABAJO],
   [OK, 'Ajustes: todo en un solo lugar.', 1500], [OK, 'Imagen: modo, brillo, contraste y color.', 1500], [ABAJO], [ABAJO], [DER], [DER], [IZQ], [ATRAS], [INICIO],

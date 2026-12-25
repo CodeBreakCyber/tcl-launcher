@@ -42,6 +42,29 @@ const RECOMIENDA: [[usize; 3]; 4] = [[0, 0, 0], [1, 0, 0], [0, 3, 2], [2, 0, 1]]
 /// En el muelle la barra va dentro, con las apps.
 pub const MUELLE: usize = 3;
 
+/// Raíz cuadrada entera.
+fn raiz(n: i32) -> i32 {
+    if n <= 0 {
+        return 0;
+    }
+    let (mut x, mut y) = (n, (n + 1) / 2);
+    while y < x {
+        x = y;
+        y = (x + n / x) / 2;
+    }
+    x
+}
+/// Un trazo grueso entre dos puntos, en píxeles (figura va en 1/16).
+fn raya(l: &mut Lienzo, (x0, y0): (i32, i32), (x1, y1): (i32, i32), th: i32, c: u32) {
+    let (dx, dy) = (x1 - x0, y1 - y0);
+    let len = raiz(dx * dx + dy * dy).max(1);
+    let (ox, oy) = (-dy * (th / 2) / len, dx * (th / 2) / len);
+    l.figura(
+        &[((x0 + ox) * 16, (y0 + oy) * 16), ((x0 - ox) * 16, (y0 - oy) * 16), ((x1 - ox) * 16, (y1 - oy) * 16), ((x1 + ox) * 16, (y1 + oy) * 16)],
+        c,
+    );
+}
+
 /// Pantallas de adentro: la columna de filas, su hoja si la tiene, el título (x, línea base, 0 izquierda o 1 centro) y la marca de avance.
 pub struct Dentro {
     pub x: i32,
@@ -144,7 +167,7 @@ fn cara_de(a: usize) -> (&'static str, u32) {
     }
 }
 /// Letreros mientras se organiza el inicio: con una app tomada y volteada.
-const AYUDA: [&str; 2] = ["Flechas: mover  ·  OK: listo", "Arriba: mover  ·  Abajo: quitar"];
+const AYUDA: [&str; 3] = ["Flechas: mover  ·  OK: listo", "Arriba: mover  ·  Abajo: quitar", "OK: quitar  ·  Atrás: no"];
 impl Ui {
     /// Valores que este estilo admite para la opción `k`; el primero es el que mejor le va.
     pub fn opciones(&self, k: usize) -> &'static [usize] {
@@ -484,34 +507,52 @@ impl Ui {
     fn dorso(&self, l: &mut Lienzo, a: Option<usize>, (cx, cy): (i32, i32), t: i32) {
         let w = self.canto(t);
         let r = self.radio(t) * w / t;
+        let (x, y) = (cx - w / 2, cy - t / 2);
         if self.gira < 128 {
-            l.redondo(cx - w / 2, cy - t / 2, w, t, r, self.color(a), true);
+            // primera mitad: la cara de la app se va de canto
+            l.redondo(x, y, w, t, r, self.color(a), true);
             if w > t / 2 {
                 self.dibujo(l, a, (cx, cy), w, 0xffffff, true)
             }
             return;
         }
-        // arriba, mover: dos puntas de flecha; abajo, quitar: una equis en rojo
-        let (x, y, m) = (cx - w / 2, cy - t / 2, t * 52 / 100);
-        l.redondo(x, y, w, t, r, 0xc8202e, true);
-        l.redondo(x, y, w, m, r, 0xf4f1ea, true);
-        l.rect(x, y + m - r, w, r, 0xf4f1ea);
-        let g = (t / 13).max(4);
-        let mut punto = |dx: i32, py: i32, c: u32| l.redondo(cx + dx * w / t - g / 2, py - g / 2, g, g, g / 2, c, true);
-        let (a, b, n) = (y + m / 2, y + m + (t - m) / 2, t / 9);
-        for i in 0..=n {
-            for s in [i, -i] {
-                punto(-t * 27 / 100 + i, a + s, 0x1b1d26);
-                punto(t * 27 / 100 - i, a + s, 0x1b1d26)
-            }
+        // segunda mitad: el dorso con dos zonas, arriba mover y abajo quitar, a juego con el tema
+        let to = self.tono();
+        l.redondo(x, y, w, t, r, to.caja, true);
+        if w < t * 55 / 100 {
+            return; // aún muy de canto: el contenido esperaría, para no amontonarse
         }
-        for i in -t * 27 / 100..=t * 27 / 100 {
-            punto(i, a, 0x1b1d26)
+        let rojo = if self.claro { 0xd23b32 } else { 0xe4675f };
+        if self.confirma {
+            // esperando el OK para quitar: un visto grande en rojo
+            let s = t * 30 / 100;
+            let th = (t * 12 / 100).max(3);
+            raya(l, (cx - s * 6 / 10, cy + s / 10), (cx - s / 10, cy + s / 2), th, rojo);
+            raya(l, (cx - s / 10, cy + s / 2), (cx + s * 7 / 10, cy - s / 2), th, rojo);
+            return;
         }
-        for i in -n..=n {
-            for s in [i, -i] {
-                punto(i, b + s, 0xffffff)
-            }
+        // un filo sutil separa las dos zonas
+        l.alfa = 50;
+        l.redondo(cx - t * 20 / 100, cy - 1, t * 40 / 100, 2, 1, to.sub, true);
+        l.alfa = 255;
+        // mover (arriba): una flecha hacia arriba, punta clara y tallo corto (figura va en 1/16 de px)
+        let aw = (t * 16 / 100).max(5);
+        let ym = y + t * 30 / 100;
+        l.figura(&[((cx - aw) * 16, ym * 16), (cx * 16, (ym - aw * 5 / 4) * 16), ((cx + aw) * 16, ym * 16)], to.tinta);
+        l.redondo(cx - aw * 3 / 10, ym - 1, aw * 3 / 5, aw * 4 / 5, 1, to.tinta, true);
+        // quitar (abajo): una equis en rojo
+        let (xr, xt, yq) = ((t * 14 / 100).max(4), (t * 5 / 100).max(2), y + t * 72 / 100);
+        let e = xt * 7 / 10;
+        for s in [1i32, -1] {
+            l.figura(
+                &[
+                    ((cx - xr - e * s) * 16, (yq - s * xr + e) * 16),
+                    ((cx - xr + e * s) * 16, (yq - s * xr - e) * 16),
+                    ((cx + xr + e * s) * 16, (yq + s * xr - e) * 16),
+                    ((cx + xr - e * s) * 16, (yq + s * xr + e) * 16),
+                ],
+                rojo,
+            );
         }
     }
     /// La fila de apps del muelle con su letrero, sin los botones de la barra.
@@ -1484,7 +1525,7 @@ impl Ui {
     }
     /// Con una app tomada en el inicio.
     pub fn dib_toma(&self, l: &mut Lienzo, d: &Vivo) {
-        self.letrero(l, d, self.ocupa(), AYUDA[self.voltea as usize])
+        self.letrero(l, d, self.ocupa(), AYUDA[if self.confirma { 2 } else { self.voltea as usize }])
     }
     /// Donde puede salir cualquiera de esos letreros.
     pub fn zona_letrero(&self, d: &Vivo) -> R {
@@ -1492,7 +1533,7 @@ impl Ui {
             let (x, y, w) = self.sitio_letrero(d, self.ocupa(), m);
             (x - 30, y - 30, x + w + 30, y + 74)
         });
-        recorta(une(z[0], z[1]))
+        recorta(une(une(z[0], z[1]), z[2]))
     }
     /// Se tomó, se volteó o se soltó una app sin cambiar nada más: basta con su icono y el letrero.
     fn cambia_toma(&mut self) {
@@ -1533,7 +1574,7 @@ impl Ui {
         let (antes, iba) = (self.f, self.paso.is_some());
         let i = self.apps.iter().position(|x| *x == a).unwrap_or(0);
         (self.ed, self.toma, self.paso) = (a, true, None);
-        (self.voltea, self.gira, self.tgira) = (false, 0, None);
+        (self.voltea, self.confirma, self.gira, self.tgira) = (false, false, 0, None);
         self.f = i + (self.p == P::Apps) as usize;
         if nueva || iba || self.f != antes { self.todo() } else { self.cambia_toma() }
     }
@@ -1562,7 +1603,7 @@ impl Ui {
         if self.toma {
             let iba = self.paso.is_some();
             (self.toma, self.cambio, self.paso) = (false, true, None);
-            (self.voltea, self.gira, self.tgira) = (false, 0, None);
+            (self.voltea, self.confirma, self.gira, self.tgira) = (false, false, 0, None);
             if iba { self.todo() } else { self.cambia_toma() }
         }
     }
@@ -1570,12 +1611,25 @@ impl Ui {
     pub fn tecla_toma(&mut self, k: K) {
         let Some(i) = self.apps.iter().position(|x| *x == self.ed) else { return self.suelta_app() };
         if self.voltea {
-            // por detrás: arriba la mueve, abajo la quita, a un lado ya la va moviendo y lo demás la deja como estaba
+            // ya mostrando el visto: OK quita, cualquier otra lo cancela
+            if self.confirma {
+                return match k {
+                    K::Ok => {
+                        self.apps.remove(i);
+                        self.suelta_app();
+                        self.todo()
+                    }
+                    _ => {
+                        self.confirma = false;
+                        self.cambia_toma()
+                    }
+                };
+            }
+            // por detrás: arriba la mueve, abajo pide quitarla (se confirma con OK), a un lado ya la va moviendo
             match k {
                 K::Abajo => {
-                    self.apps.remove(i);
-                    self.suelta_app();
-                    return self.todo();
+                    self.confirma = true;
+                    return self.cambia_toma();
                 }
                 K::Atras | K::Menu => return self.suelta_app(),
                 K::Izq | K::Der if self.p != P::Apps => {
