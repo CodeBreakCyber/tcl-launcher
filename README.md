@@ -15,6 +15,10 @@ Se maneja solo con el control. Libre, gratis y hecho en Rust.
 
 > **Versión beta**, probada en la TCL L32S4600.
 
+¿No sabes qué sistema tiene tu TV? [Cómo saber si tu TCL es Linux o Android](https://codebreakcyber.github.io/tcl-launcher/tcl-linux-o-android.html).
+
+**English:** a free, open-source custom launcher for TCL smart TVs that run Linux instead of Android. Tested on the TCL L32S4600. [Read more](https://codebreakcyber.github.io/tcl-launcher/en.html).
+
 En la [página](https://codebreakcyber.github.io/tcl-launcher/) puedes probar el menú de verdad con un control como el de la TV: elegir estilo, mover apps, explorar canales y cambiar relojes y fondos.
 
 ## Qué trae
