@@ -297,6 +297,57 @@ impl Lienzo {
             }
         }
     }
+    /// Copia de un trozo.
+    pub fn saca(&self, (x, y, x1, y1): (i32, i32, i32, i32)) -> Vec<u32> {
+        let mut v = Vec::with_capacity(((x1 - x) * (y1 - y)) as usize);
+        for j in y..y1 {
+            let o = (j * self.w) as usize;
+            v.extend_from_slice(&self.b[o + x as usize..o + x1 as usize])
+        }
+        v
+    }
+    /// Lo que se ha dibujado encima de `f`; 0 donde sigue igual.
+    pub fn nuevo(&self, r: R, f: &[u32]) -> Vec<u32> {
+        let mut v = self.saca(r);
+        for (p, q) in v.iter_mut().zip(f) {
+            *p = if *p == *q { 0 } else { *p | 0xff000000 }
+        }
+        v
+    }
+    /// Cambio de página: lo de antes `a` se apaga en su sitio mientras `b` llega corrida `d` sobre el fondo `f`, que no se mueve; `k` de 0 a 256.
+    pub fn cruza(&mut self, (x, y, x1, y1): R, (f, a, b): (&[u32], &[u32], &[u32]), d: (i32, i32), k: u32) {
+        let (w, h) = ((x1 - x) as usize, y1 - y);
+        let n = 256 - k;
+        let une = |p: u32, q: u32| {
+            if p == q {
+                return q;
+            }
+            0xff000000 | ((p & 0xff00ff) * n + (q & 0xff00ff) * k) >> 8 & 0xff00ff | ((p & 0xff00) * n + (q & 0xff00) * k) >> 8 & 0xff00
+        };
+        // columnas donde cae lo nuevo
+        let (i, j) = ((-d.0).clamp(0, w as i32) as usize, (w as i32 - d.0).clamp(0, w as i32) as usize);
+        for t in 0..h {
+            let o = t as usize * w;
+            let (f, a) = (&f[o..o + w], &a[o..o + w]);
+            let s = ((y + t) * self.w + x) as usize;
+            let sale = &mut self.b[s..s + w];
+            let u = t + d.1;
+            let (i, j) = if u < 0 || u >= h { (w, w) } else { (i, j) };
+            for (p, (f, a)) in sale[..i].iter_mut().zip(f[..i].iter().zip(&a[..i])) {
+                *p = une(*a, *f)
+            }
+            if i < j {
+                let c = (u as usize * w + i).wrapping_add_signed(d.0 as isize);
+                let b = &b[c..c + j - i];
+                for ((p, b), (f, a)) in sale[i..j].iter_mut().zip(b).zip(f[i..j].iter().zip(&a[i..j])) {
+                    *p = une(*a, if *b == 0 { *f } else { *b })
+                }
+            }
+            for (p, (f, a)) in sale[j.max(i)..].iter_mut().zip(f[j.max(i)..].iter().zip(&a[j.max(i)..])) {
+                *p = une(*a, *f)
+            }
+        }
+    }
     /// Oscurece todo menos un rectángulo redondeado.
     pub fn atenua(&mut self, (x, y, x1, y1): (i32, i32, i32, i32), r: i32, a: u32) {
         let v = self.clip;

@@ -297,6 +297,11 @@ pub struct Ui {
     pub paso: Option<Paso>,
     /// Mientras algo se desliza: lo de detrás ya dibujado y dónde va.
     pub capa: (R, Vec<u32>),
+    /// Cambio de página en marcha, y si se está dibujando el fondo sin lo que se mueve.
+    pub pasa: Option<Pasa>,
+    pub vacia: bool,
+    /// Lo de detrás ya está puesto: solo se dibujan las apps.
+    pub sobre: bool,
     /// Cuánto ha bajado lo elegido por falta de uso, de 0 a 256; desde cuándo no se toca y último cuadro.
     pub posado: i32,
     pub toque: Option<i32>,
@@ -559,6 +564,9 @@ impl Ui {
             mov: [[(0, 0); 3]; 4],
             paso: None,
             capa: ((0, 0, 0, 0), Vec::new()),
+            pasa: None,
+            vacia: false,
+            sobre: false,
             posado: 0,
             toque: None,
             tic: None,
@@ -993,7 +1001,7 @@ impl Ui {
         self.todo()
     }
     pub fn todo(&mut self) {
-        self.paso = None;
+        (self.paso, self.pasa) = (None, None);
         self.sucio.clear();
         self.sucio.push(TODO)
     }
@@ -1125,9 +1133,10 @@ impl Ui {
         if self.est[EST] != 0 && self.p == P::Inicio {
             let antes = self.ventana();
             self.f = n;
-            if self.ventana() != antes {
+            let (a, b) = (antes.0 as i32, self.ventana().0 as i32);
+            if a != b {
                 self.paso = None;
-                return self.sucio.push(self.zona_apps());
+                return self.pagina(b - a);
             }
             return self.desliza(de);
         }
@@ -1140,7 +1149,8 @@ impl Ui {
         }
         self.f = n;
         if self.desde() != a {
-            self.todo()
+            self.paso = None;
+            self.pagina(self.desde() as i32 - a as i32)
         } else {
             if self.p != P::Panel {
                 return self.desliza(de);
@@ -1534,10 +1544,30 @@ impl Ui {
             self.de_quien = k;
             self.borroso = borroso(foto, self.est[VID])
         }
+        // lo último es el cambio de página, encima de lo demás
+        let va = self.pasa.take();
+        if let Some(mut p) = va {
+            v.retain(|r| *r != p.zona);
+            if p.vieja.is_empty() {
+                p.vieja = l.saca(p.zona);
+                l.clip = p.zona;
+                self.vacia = true;
+                self.escena(l, foto, d, false);
+                self.vacia = false;
+                let fondo = l.saca(p.zona);
+                self.sobre = self.casa();
+                self.escena(l, foto, d, false);
+                self.sobre = false;
+                p.nueva = l.nuevo(p.zona, &fondo);
+                p.fondo = fondo
+            }
+            self.pasa = Some(p)
+        }
         for r in &mut v {
             l.clip = *r;
             // un cuadro del deslizamiento: lo de detrás se pone tal cual y solo se dibuja lo que se mueve
             let z = self.paso.as_ref().filter(|p| p.cuadro == *r && self.aviso.is_empty()).map(|p| p.zona);
+            let z = z.or_else(|| Some(self.fila()).filter(|z| z == r && self.tic.is_some() && self.casa() && self.est[EST] == 1 && self.aviso.is_empty()));
             let Some(z) = z.filter(|z| z.0 <= r.0 && z.1 <= r.1 && z.2 >= r.2 && z.3 >= r.3) else {
                 self.capa.0 = (0, 0, 0, 0);
                 self.escena(l, foto, d, false);
@@ -1564,7 +1594,18 @@ impl Ui {
             }
             self.alta(l, d)
         }
-        if self.paso.is_none() && !self.capa.1.is_empty() {
+        if let Some(p) = &self.pasa {
+            // llega frenando
+            let q = 256 - p.t;
+            let k = 256 - q * q / 256 * q / 256;
+            l.cruza(p.zona, (&p.fondo, &p.vieja, &p.nueva), (p.dir.0 * (k - 256) / 256, p.dir.1 * (k - 256) / 256), k as u32);
+            v.push(p.zona)
+        }
+        // al llegar, lo dibujado ya es lo definitivo
+        if self.pasa.as_ref().map_or(false, |p| p.t == 256) {
+            self.pasa = None
+        }
+        if self.paso.is_none() && self.tic.is_none() && !self.capa.1.is_empty() {
             self.capa = ((0, 0, 0, 0), Vec::new())
         }
         l.clip = TODO;
@@ -1868,7 +1909,7 @@ impl Ui {
     }
     /// Lo elegido, encima de todo lo demás.
     fn alta(&self, l: &mut Lienzo, d: &Vivo) {
-        if self.riel {
+        if self.riel || self.vacia {
             return;
         }
         let (x, y) = self.donde();
@@ -1914,8 +1955,13 @@ impl Ui {
         if self.p == P::Panel {
             return self.dib_panel(l, d, ac, t);
         }
+        if self.sobre && self.est[EST] != 0 {
+            self.dib_apps(l, ac);
+            return self.alta(l, d);
+        }
         let musica = d.cat != CANALES && d.arch.get(d.viendo).map_or(true, |a| a.t == 3);
-        if self.p == P::Toca && !musica {
+        if self.sobre {
+        } else if self.p == P::Toca && !musica {
             l.borra()
         } else {
             let velo = match self.p {
@@ -1954,10 +2000,12 @@ impl Ui {
         }
         if self.casa() {
             // arriba, el Wi-Fi y el clima van sobre la franja
-            if self.est[EST] == 0 && self.barra() == 2 {
+            if self.est[EST] == 0 && self.barra() == 2 && !self.sobre {
                 self.dib_franja(l)
             }
-            self.dib_arriba(l, d, ac);
+            if !self.sobre {
+                self.dib_arriba(l, d, ac)
+            }
             if self.est[EST] != 0 {
                 self.dib_apps(l, ac);
                 if !quieto {
@@ -1972,7 +2020,9 @@ impl Ui {
                 }
                 return self.dib_nota(l);
             }
-            self.dib_nota(l);
+            if !self.sobre {
+                self.dib_nota(l)
+            }
             let (ox, oy) = self.corre(2);
             let dx = self.dx() + ox;
             let vi = self.visibles();
@@ -1980,7 +2030,7 @@ impl Ui {
             // más filas que las que caben: una marca por fila a la derecha
             let c = self.columnas();
             let filas = n.div_ceil(c) as i32;
-            for q in (0..filas).filter(|_| filas > 2) {
+            for q in (0..filas).filter(|_| filas > 2 && !self.vacia) {
                 let aqui = q as usize == self.f / c;
                 l.redondo(1246 + dx, 516 + self.dy().1 + oy - filas * 12 + q * 24, 8, if aqui { 20 } else { 8 }, 4, if aqui { ac } else { 0xffffff }, true)
             }
@@ -1988,7 +2038,7 @@ impl Ui {
             for i in de..n.min(de + 2 * c) {
                 let (x, y, w, h) = self.casilla(i - de);
                 let (x, y) = (x + dx, y + oy);
-                if self.riel || i != aqui || self.paso.is_some() {
+                if !self.vacia && (self.riel || i != aqui || self.paso.is_some()) {
                     self.tarjeta(l, (x, y, w, h), vi.get(i).copied(), false)
                 }
             }
@@ -2064,7 +2114,7 @@ impl Ui {
             }
             // primero las filas y luego la elegida, que se desliza por encima
             let aqui = if self.riel { usize::MAX } else { self.cual() };
-            if !vivo {
+            if !vivo && !self.vacia {
                 for i in (de..fs.len()).take(6).filter(|i| *i != aqui || self.paso.is_some()) {
                     self.dib_fila(l, &q, q.y + (i - de) as i32 * q.paso, false)
                 }
@@ -2076,7 +2126,8 @@ impl Ui {
                 }
             }
         }
-        if self.est[EST] != 0 {
+        if self.sobre {
+        } else if self.est[EST] != 0 {
             self.dib_barra(l, ac)
         } else if !(self.casa() && self.barra() == 2) {
             self.dib_franja(l)

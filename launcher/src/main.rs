@@ -660,6 +660,9 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
     let (mut pregunta, mut tapps, mut fue) = (true, 0, false);
     let mut sigue: Option<usize> = None;
     let mut prueba = 0;
+    let mut tabre = -1000;
+    // último aviso del OK, y si sigue apretado
+    let (mut tok, mut baja) = (-1000, false);
     let mut quita: Option<usize> = None;
     let mut tquita = 0;
     let mut visto = 0usize;
@@ -686,7 +689,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
         hito(c"enciendo en la caja", 0);
     }
     while !apm::FIN.load(SeqCst) && (lim == 0 || ms() - t0 < lim * 1000) {
-        p.esperar(if u.paso.is_some() || u.tic.is_some() { 1 } else if ok != 0 { 50 } else { 200 });
+        p.esperar(if u.paso.is_some() || u.tic.is_some() || u.pasa.is_some() { 1 } else if ok != 0 { 50 } else { 200 });
         let g = apm::FOCO.load(SeqCst) as c_int;
         if control && g != 1 && ms() < 40000 {
             if ms() - mira > 400 {
@@ -941,7 +944,11 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                 hito(c"la caja no abrio la app", ms() - tcaja);
                 u.abre = None;
                 aviso = ms().max(1);
-                u.aviso = "No encuentro la TV Box en el Wi-Fi. Enciéndela y prueba otra vez";
+                u.aviso = if tv::leer(c"/tmp/caja.sal").map_or(false, |b| String::from_utf8_lossy(&b).contains("FALLO")) {
+                    "Esa app se cierra sola en tu TV Box. Prueba a reinstalarla"
+                } else {
+                    "No encuentro la TV Box en el Wi-Fi. Enciéndela y prueba otra vez"
+                };
                 u.todo()
             }
         } else if caja == 3 {
@@ -1149,6 +1156,17 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
             if g != 1 && !control && q != K::Menu {
                 continue;
             }
+            if q == K::Ok {
+                // mantenido no vale por varios; si el infrarrojo perdió el «soltar», pasado un momento es otra pulsación
+                let sigue = ty == 1 && baja && ms() - tok < 700;
+                (tok, baja) = (ms(), ty == 1);
+                if sigue {
+                    continue;
+                }
+                if ty == 1 && ok < 0 {
+                    ok = 0
+                }
+            }
             if q == K::Ok && u.p == P::Inicio && !u.riel && !control {
                 if ty == 1 {
                     if ok == 0 {
@@ -1224,7 +1242,8 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
         if !ks.is_empty() {
             tk = ms()
         }
-        for q in ks {
+        let cuantas = ks.len();
+        for (nq, q) in ks.into_iter().enumerate() {
             let m0 = ms();
             if control {
                 match q {
@@ -1281,8 +1300,16 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                     u.sucio.push(zona(&d))
                 }
             }
+            // un doble clic cuenta como uno: mientras algo se abre, el OK no se repite
+            if matches!(q, K::Ok | K::Largo) && (caja == 1 || ms() - tabre < 450) {
+                continue;
+            }
             let veia = u.p;
-            match u.tecla(q, &d) {
+            let pide = u.tecla(q, &d);
+            if q == K::Ok && (u.p != veia || matches!(pide, Pide::Orden(_) | Pide::Caja(_))) {
+                tabre = ms()
+            }
+            match pide {
                 Pide::Nada => {}
                 Pide::Cierra => {
                     hito(c"cierro el panel", 0);
@@ -1698,6 +1725,10 @@ hito(c"reproductor: sin entrada", t.entrada(34));
                 d.foto = Vec::new()
             }
             u.ajustar(&d);
+            // con varias flechas en espera se dibuja solo donde se acaba: así el control no se atrasa
+            if nq + 1 < cuantas && matches!(q, K::Arriba | K::Abajo | K::Izq | K::Der) {
+                continue;
+            }
             for r in u.pintar(&mut l, &fo, &d) {
                 p.copiar(&l, r);
             }

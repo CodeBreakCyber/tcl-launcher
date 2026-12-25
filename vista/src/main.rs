@@ -29,7 +29,8 @@ fn anda(u: &mut Ui, l: &mut gfx::Lienzo, f: &[u16], d: &Vivo, m: Option<&mut gfx
     while u.anima(t) {
         u.pintar(l, f, d);
         t += 37;
-        if let Some(m) = &mut m {
+        // a mitad de un cambio de página no hay con qué comparar; se compara al llegar
+        if let Some(m) = m.as_mut().filter(|_| u.pasa.is_none()) {
             u.sucio.push((0, 0, 1280, 720));
             u.pintar(m, f, d);
             if l.b != m.b {
