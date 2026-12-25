@@ -3,9 +3,9 @@ document.documentElement.classList.add('js');
 // x: 1 = TV a la derecha; g, rx, rz: cómo se inclina; z: tamaño; l: luz; e: qué enseña; k: teclas que repite; q: qué se puede cambiar
 const ESCENAS = {
   prueba: { x: 1, g: -13, rx: 3, l: '#1d6a86', e: {}, k: [3, 3, 1, 2, 2, 0] },
-  estilos: { x: 1, g: -9, rx: -4, rz: 1.5, l: '#2f7fa6', e: { le: 1, fondo: 5 }, k: [3, 3, 3, 3, 2, 2, 2, 2], q: ['le', 'ba', 'li', 'lv'] },
-  mover: { x: 0, g: 13, rx: 3, l: '#8a5fc0', e: { le: 1, fondo: 12, an: 1 }, k: [3, 3, 3, -1, -1, -1, 2, 2, 2], q: ['an', 'lt', 'ls', 'lc'] },
-  orden: { x: 1, g: -15, rx: 6, rz: -2, z: .96, l: '#35a06b', e: { le: 2, fondo: 6 }, k: [7, 5, 3, 3, 3, 4, -1] },
+  estilos: { x: 1, g: -9, rx: -4, rz: 1.5, l: '#2f7fa6', e: { le: 1, fondo: 5 }, k: [3, 3, 3, 3, 2, 2, 2, 2], q: ['le', 'li'] },
+  mover: { x: 0, g: 13, rx: 3, l: '#8a5fc0', e: { le: 1, fondo: 12, an: 1 }, k: [3, 3, 3, -1, -1, -1, 2, 2, 2], q: ['an', 'lc'] },
+  orden: { x: 1, g: -15, rx: 6, rz: -2, z: .96, l: '#35a06b', e: { le: 2, fondo: 6 }, k: [7, 5, 3, 3, 3, 4, -1], q: ['lh'] },
   canales: { x: 0, g: 9, rx: -5, rz: -1.5, z: 1.03, l: '#c4643f', e: { fondo: 3, teclas: [3, 3, 4] }, k: [1, 1, 1, 0, 0, 0] },
   imagen: { x: 1, g: -11, rx: 5, l: '#5a62c8', e: { le: 3, fondo: 0, teclas: [8, 1, 1, 4, 4] }, k: [1, 3, 3, 2, 2, 0] },
   relojes: { x: 0, g: 12, rx: 2, rz: 1.5, l: '#c99734', e: { le: 1, fondo: 1 } },
@@ -32,12 +32,78 @@ mira([$('.banda')], e => e.classList.add('ya'));
 (async () => {
   const pant = $('#pant'), caja = $('.caja3'), dice = $('#dice'), control = $('#control'), saludo = dice.textContent, xs = $$('.x');
   const m = await Menu.crea($('#tv'));
+  // la luz de la foto llena la pantalla y cambia con ella
+  const luces = $$('.amb canvas'), chica = document.createElement('canvas');
+  let cual = 0, vez = 0;
+  chica.width = 12; chica.height = 7;
+  // se desenfoca una sola vez por foto: se achica mucho y se vuelve a agrandar
+  m.luz = async i => {
+    const foto = new Image(), v = ++vez;
+    foto.src = `mini/${i}.jpg`;
+    await foto.decode();
+    if (v !== vez) return;
+    luces[cual].classList.remove('ve');
+    cual ^= 1;
+    const c = chica.getContext('2d'), x = luces[cual].getContext('2d');
+    c.drawImage(foto, 0, 0, 12, 7);
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(chica, .5, .5, 11, 6, 0, 0, 160, 90);
+    x.fillStyle = '#0b0d1470';
+    x.fillRect(0, 0, 160, 90);
+    luces[cual].classList.add('ve');
+  };
   let va = '', gira = 0, r = 0, f = 1;
   const suelta = () => { clearInterval(gira); m.corta(); pant.classList.remove('va'); dice.textContent = saludo };
   const recorre = recorrido(m, pant, t => dice.textContent = t || saludo, () => pant.classList.add('va'));
   juega(m, suelta);
   $('#rec').onclick = recorre;
   for (const x of xs) if (ESCENAS[x.id].q) ESCENAS[x.id].pinta = mandos($('.t', x), m, ESCENAS[x.id].q);
+
+  // tarjetas con mandos propios: cada botón mueve la TV
+  const grupo = (id, titulo, dentro, antes) => {
+    const g = document.createElement('div');
+    g.className = 'mando';
+    g.innerHTML = `<span>${titulo}</span><div>${dentro}</div>`;
+    $('#' + id + ' .t').insertBefore(g, antes ?? null);
+    return g;
+  };
+  const marca = (z, b) => $$('button', z).forEach(q => q.setAttribute('aria-pressed', q === b));
+
+  let tomada = 0;
+  grupo('orden', 'Mueve una app', [['2', '◀ Izquierda'], ['3', 'Derecha ▶'], ['4', 'Soltar']].map(([k, n]) => `<button type="button" data-t="${k}">${n}</button>`).join(''), $('#orden .mando')).onclick = e => {
+    const k = e.target.dataset.t;
+    if (!k || (k === '4' && tomada !== m.v)) return;
+    if (tomada !== m.v) { m.dibujo = 0; tomada = ++m.v; m.w.inicio(); m.tecla(3); m.tecla(5) }
+    m.tecla(+k);
+    if (k === '4') tomada = 0;
+  };
+
+  const lista = $('#canales'), abajo = (n, y = []) => [...ESCENAS.canales.e.teclas, ...Array(n).fill(1), ...y];
+  grupo('canales', 'Explora la lista', [['Deportes', 1], ['Noticias', 2], ['Música', 3], ['Ecuador', 5], ['Argentina', 6], ['España', 10], ['Añadir el tuyo', 4]].map(([t, n]) => `<button type="button" data-n="${n}"${n === 4 ? ' data-ok="1"' : ''}>${t}</button>`).join(''));
+  lista.addEventListener('click', e => {
+    const b = e.target.closest('[data-n]');
+    if (b) { marca(lista, b); m.escena({ ...ESCENAS.canales.e, teclas: abajo(+b.dataset.n, b.dataset.ok ? [4] : []) }) }
+  });
+  ESCENAS.canales.pinta = () => marca(lista);
+
+  // [nombre, valor de fábrica, número del ajuste, teclas para llegar a su renglón]
+  const NIVELES = [['Brillo', 50, 3, [4, 1]], ['Color', 50, 5, [4, 1, 1, 1]], ['Graves', 50, 9, [1, 4, 1, 1, 1]]];
+  const imagen = $('#imagen');
+  $('.t', imagen).insertAdjacentHTML('beforeend', `<div class="niveles">${NIVELES.map(([n, v], i) => `<label><span>${n}</span><input type="range" min="0" max="100" value="${v}" data-i="${i}"><output>${v}</output></label>`).join('')}</div>`);
+  let renglon = '';
+  const nivel = async q => {
+    const [, , cual, teclas] = NIVELES[q.dataset.i];
+    q.nextElementSibling.value = q.value;
+    m.w.pon_valor(cual, +q.value);
+    if (renglon !== q.dataset.i + '/' + m.v) {
+      const y = m.v + 1;
+      renglon = q.dataset.i + '/' + y;
+      await m.escena({ ...ESCENAS.imagen.e, teclas: [8, 1, 1, 4, ...teclas] });
+    } else m.pinta();
+  };
+  imagen.addEventListener('input', e => nivel(e.target));
+  const fabrica = () => $$('input', imagen).forEach((q, i) => { q.value = q.nextElementSibling.value = NIVELES[i][1]; m.w.pon_valor(NIVELES[i][2], NIVELES[i][1]) });
+  ESCENAS.imagen.pinta = fabrica;
 
   const relojes = $('#relojes');
   const pon = async (a, b) => {
@@ -70,7 +136,7 @@ mira([$('.banda')], e => e.classList.add('ya'));
     s.pinta?.();
     if (s.k) return void m.vive(s.k, y);
     f = s.e.fondo; pon(0, f);
-    if (!quieto) gira = setInterval(() => m.ve && !document.hidden && pon((r + 1) % 12, r % 2 ? (f + 5) % 17 : f), 1600);
+    if (!quieto) gira = setInterval(() => m.ve && !document.hidden && pon((r + 1) % 12, r % 5 === 4 ? (f + 5) % 17 : f), 1800);
   };
   const centro = new IntersectionObserver(l => l.forEach(e => e.isIntersecting && llega(e.target.id)), { rootMargin: matchMedia('(max-width:820px)').matches ? '-62% 0px -37% 0px' : '-49% 0px -49% 0px' });
   xs.forEach(x => centro.observe(x));

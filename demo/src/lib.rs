@@ -113,6 +113,15 @@ pub extern "C" fn pon_opcion(k: u32, v: u32) {
         }
     }
 }
+/// Un nivel de imagen o de sonido, en el orden de `V`.
+#[no_mangle]
+pub extern "C" fn pon_valor(i: u32, x: i32) {
+    let e = s();
+    if let Some(v) = e.d.v.get_mut(i as usize) {
+        *v = x
+    }
+    e.u.todo()
+}
 /// Tamaño de la hora: 0 grande, 1 mediano, 2 pequeño.
 #[no_mangle]
 pub extern "C" fn pon_tam_hora(v: u32) {
