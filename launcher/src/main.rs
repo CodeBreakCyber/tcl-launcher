@@ -960,7 +960,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                 hito(c"paso al HDMI", a.orden(c"goui_setting_HDMI2"));
                 a.soltar_foco();
                 abierta = ms().max(1);
-            } else if access(c"/tmp/caja.fin".as_ptr(), 0) == 0 || ms() - tcaja > 45000 {
+            } else if access(c"/tmp/caja.fin".as_ptr(), 0) == 0 || ms() - tcaja > (if tcaja < 90000 { 100000 } else { 45000 }) {
                 caja = 0;
                 hito(c"la caja no abrio la app", ms() - tcaja);
                 u.abre = None;

@@ -13,7 +13,8 @@ internet) P=com.android.chrome; [ -e $D/chrome.dormido ] && { E="pm enable $P;";
 esac
 # opcional: con el archivo chrome.dormido, Chrome queda desactivado en la caja mientras no se usa
 # opcional, en la caja: reposo.sh la duerme cuando la TV se apaga y la despierta cuando vuelve (ver tvbox/)
-Y=`ifconfig wlan0 | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p'`; U="nohup sh /data/local/tmp/reposo.sh $Y >/dev/null 2>&1 & "
+# recien encendida, la TV tarda en tener Wi-Fi: sin direccion propia no se puede abrir nada
+n=0; while Y=`ifconfig wlan0 | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p'`; [ -z "$Y" ] && [ $n -lt 40 ]; do n=$((n+1)); sleep 1; done; U="nohup sh /data/local/tmp/reposo.sh $Y >/dev/null 2>&1 & "
 [ "$1" = vigila ] && { pidof caja >/dev/null || $D/caja $IP "$U echo VIGILA" >/tmp/caja.vig 2>&1; exit; }
 # apps: pregunta a la caja que tiene instalado (tvbox/apps); apps.fin = 1 si cambio
 [ "$1" = apps ] && { n=0; while pidof caja >/dev/null; do n=$((n+1)); [ $n -gt 15 ] && exit; sleep 1; done
@@ -23,9 +24,10 @@ Y=`ifconfig wlan0 | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p'`; U="nohup sh /dat
 killall caja 2>/dev/null
 [ "$1" = abre ] && echo $P >/tmp/caja.app
 case "$1" in
-abre) i=0; T=0; N=4; [ `cut -d. -f1 /proc/uptime` -lt 90 ] && N=25; while [ $i -lt $N ]; do i=$((i+1))
+abre) i=0; T=0; N=4; M=2; [ `cut -d. -f1 /proc/uptime` -lt 90 ] && { N=25; M=6; }; # TV y caja recien encendidas: la caja tarda mas en contestar
+ while [ $i -lt $N ]; do i=$((i+1))
  $D/caja $IP "$U P=$P; v(){ dumpsys window | grep mCurrentFocus | grep -q \$P; }; a(){ { ps; ps -A; } 2>/dev/null | grep -q \$P; }; input keyevent 224; $E for k in 1 2; do v || { am force-stop \$P; am start $A; }; n=0; until v; do n=\$((n+1)); [ \$n -gt 20 ] && break; [ \$n -gt 5 ] && ! a && break; sleep 0.4; done; sleep 1; v && break; done; v || a || { am force-stop \$P; echo FALLO; exit; }; echo LISTO; sleep 3; while v; do sleep 2; done; sleep 1; v && while v; do sleep 2; done; am force-stop \$P; $F echo SALIO" /tmp/caja.tec >/tmp/caja.sal 2>&1; R=$?
- grep -q -e LISTO -e FALLO /tmp/caja.sal && break; [ $R = 142 ] && { T=$((T+1)); [ $T -ge 2 ] && { echo TRABADA >/tmp/caja.sal; break; }; }; sleep 1; done; echo $R >/tmp/caja.fin;;
+ grep -q -e LISTO -e FALLO /tmp/caja.sal && break; [ $R = 142 ] && { T=$((T+1)); [ $T -ge $M ] && { echo TRABADA >/tmp/caja.sal; break; }; }; sleep 1; done; echo $R >/tmp/caja.fin;;
 mando) $D/caja $IP "$U"'echo LISTO; input keyevent 224; while :; do sleep 600; done' /tmp/caja.tec >/tmp/caja.sal 2>&1; R=$?; [ $R = 142 ] && ! grep -q LISTO /tmp/caja.sal && echo TRABADA >/tmp/caja.sal; echo $R >/tmp/caja.fin;;
 suelta) ;;
 fuera) X='input keyevent 3; sleep 1; for p in com.google.android.youtube.tv org.smarttube.stable com.netflix.mediaclient '`cat /tmp/caja.app 2>/dev/null`'; do am force-stop $p; done'; [ -e $D/chrome.dormido ] && X="$X; pm disable com.android.chrome"
