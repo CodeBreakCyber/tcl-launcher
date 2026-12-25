@@ -43,6 +43,8 @@ fn anda(u: &mut Ui, l: &mut gfx::Lienzo, f: &[u16], d: &Vivo, m: Option<&mut gfx
     u.pintar(l, f, d);
 }
 fn main() {
+    // «vista estilos» y «vista resto» hacen media prueba cada una, para correrlas a la vez; sin nada, entera
+    let parte = std::env::args().nth(1).unwrap_or_default();
     let t0 = std::time::Instant::now();
     let paso = |n: &str| println!("{n}: {:.1} s", t0.elapsed().as_secs_f32());
     let fo = |i: usize| -> Vec<u16> {
@@ -533,7 +535,7 @@ fn main() {
         }
         println!("sin choques: {n} combinaciones")
     }
-    std::thread::scope(|hilos| for (nv, est) in estilos.iter().enumerate() {
+    std::thread::scope(|hilos| for (nv, est) in estilos.iter().enumerate().filter(|_| parte != "resto") {
         let (mut d, extras, foto) = (d.clone(), extras.clone(), &foto0);
         hilos.spawn(move || {
         let f = foto;
@@ -650,6 +652,9 @@ fn main() {
         });
     });
     paso("estilos");
+    if parte == "estilos" {
+        return;
+    }
     // tomar una app, moverla, soltarla y quitarla, en cada estilo y en la lista
     for (n, est, al, v0) in [("t6", [1, 0, 1, 1, 0, 0, 0], false, 1), ("t7", [2, 0, 1, 0, 3, 2, 0], false, 0), ("t8", [0, 0, 1, 0, 0, 0, 0], false, 0), ("t9", [3, 0, 1, 2, 0, 1, 0], true, 0)] {
         let (mut l, mut m) = (gfx::Lienzo::new(1280, 720), gfx::Lienzo::new(1280, 720));
@@ -668,8 +673,18 @@ fn main() {
         } else {
             Der
         };
-        u.tecla(if al { Ok } else { Largo }, &d);
+        u.tecla(if al { Ok } else { Menu }, &d);
+        u.tecla(if al { Inicio } else { Arriba }, &d);
+        if al {
+            u.p = P::Apps;
+            u.f = 1;
+            u.tecla(Ok, &d);
+        }
         assert!(u.toma && !u.por_uso && u.ed == 0);
+        u.pintar(&mut l, f, &d);
+        u.todo();
+        u.pintar(&mut m, f, &d);
+        assert!(l.b == m.b, "al tomar, distinto {n}");
         for _ in 0..2 {
             u.tecla(mas, &d);
             anda(&mut u, &mut l, f, &d, Some(&mut m));
@@ -685,19 +700,34 @@ fn main() {
         w.nfondos = 17;
         w.cargar(&u.conf());
         assert_eq!(w.apps, u.apps);
-        // Menú la quita; elegirla en la lista la vuelve a poner, al final
+        // Menú la voltea; elegirla en la lista la vuelve a poner, al final
         u.tecla(if al { Ok } else { Largo }, &d);
-        // se da la vuelta; Atrás la regresa sin quitarla y OK la quita
-        for (k, hasta) in [(Menu, 256), (Atras, 0), (Menu, 256)] {
+        // se da la vuelta: arriba la deja lista para mover, Atrás no cambia nada y abajo la quita
+        for (k, hasta) in [(Menu, 256), (Arriba, 0), (Menu, 256)] {
             u.tecla(k, &d);
             u.pintar(&mut l, f, &d);
             anda(&mut u, &mut l, f, &d, Some(&mut m));
+            u.todo();
+            u.pintar(&mut m, f, &d);
+            assert!(l.b == m.b, "vuelta distinta {n}");
             assert_eq!((u.gira, u.toma, u.apps.len(), u.f), (hasta, true, 7, 2 + al as usize))
         }
         let mut o = std::fs::File::create(format!("{n}q.ppm")).unwrap();
         o.write_all(b"P6 1280 720 255\n").unwrap();
         o.write_all(&l.b.iter().flat_map(|c| [(c >> 16) as u8, (c >> 8) as u8, *c as u8]).collect::<Vec<_>>()).unwrap();
-        u.tecla(Ok, &d);
+        u.tecla(Atras, &d);
+        assert_eq!((u.apps.len(), u.toma, u.gira), (7, false, 0));
+        if al {
+            u.p = P::Apps;
+            u.f = 3
+        }
+        u.pintar(&mut l, f, &d);
+        u.tecla(if al { Ok } else { Menu }, &d);
+        if al {
+            u.tecla(Menu, &d);
+        }
+        assert!(u.toma && u.voltea);
+        u.tecla(Abajo, &d);
         assert_eq!((&u.apps[..], u.toma, u.gira), (&[7, 6, 3, 2, 5, 4][..], false, 0));
         u.agarra(0);
         assert_eq!((u.apps.last(), u.toma), (Some(&0), true));

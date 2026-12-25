@@ -143,6 +143,8 @@ fn cara_de(a: usize) -> (&'static str, u32) {
         _ => (ap.nombre, ap.tono),
     }
 }
+/// Letreros mientras se organiza el inicio: con una app tomada y volteada.
+const AYUDA: [&str; 2] = ["Flechas: mover  ·  OK: listo", "Arriba: mover  ·  Abajo: quitar"];
 impl Ui {
     /// Valores que este estilo admite para la opción `k`; el primero es el que mejor le va.
     pub fn opciones(&self, k: usize) -> &'static [usize] {
@@ -478,7 +480,7 @@ impl Ui {
         let q = 256 - (256 - 2 * self.gira).abs();
         (t * (65536 - q * q) / 65536).max(4)
     }
-    /// La app tomada a media vuelta: el icono se estrecha y vuelve a abrirse por detrás, en rojo y con una equis.
+    /// La app tomada a media vuelta: el icono se estrecha y vuelve a abrirse por detrás con sus dos opciones.
     fn dorso(&self, l: &mut Lienzo, a: Option<usize>, (cx, cy): (i32, i32), t: i32) {
         let w = self.canto(t);
         let r = self.radio(t) * w / t;
@@ -489,11 +491,26 @@ impl Ui {
             }
             return;
         }
-        l.redondo(cx - w / 2, cy - t / 2, w, t, r, 0xc8202e, true);
-        let (n, g) = (t * 17 / 100, (t / 11).max(5));
+        // arriba, mover: dos puntas de flecha; abajo, quitar: una equis en rojo
+        let (x, y, m) = (cx - w / 2, cy - t / 2, t * 52 / 100);
+        l.redondo(x, y, w, t, r, 0xc8202e, true);
+        l.redondo(x, y, w, m, r, 0xf4f1ea, true);
+        l.rect(x, y + m - r, w, r, 0xf4f1ea);
+        let g = (t / 13).max(4);
+        let mut punto = |dx: i32, py: i32, c: u32| l.redondo(cx + dx * w / t - g / 2, py - g / 2, g, g, g / 2, c, true);
+        let (a, b, n) = (y + m / 2, y + m + (t - m) / 2, t / 9);
+        for i in 0..=n {
+            for s in [i, -i] {
+                punto(-t * 27 / 100 + i, a + s, 0x1b1d26);
+                punto(t * 27 / 100 - i, a + s, 0x1b1d26)
+            }
+        }
+        for i in -t * 27 / 100..=t * 27 / 100 {
+            punto(i, a, 0x1b1d26)
+        }
         for i in -n..=n {
             for s in [i, -i] {
-                l.redondo(cx + i * w / t - g / 2, cy + s - g / 2, g, g, g / 2, 0xffffff, true)
+                punto(i, b + s, 0xffffff)
             }
         }
     }
@@ -546,7 +563,7 @@ impl Ui {
                 let izq = c.0 + 24;
                 // el nombre puede ser más ancho que su icono
                 let vi = self.visibles();
-                let a = (i.max(0)..j).map(|i| ancho(F30, self.suyo(vi.get(i as usize).copied())).max(if self.toma { ancho(F30, "Quitar") } else { 0 }).min(360)).max().unwrap_or(0) / 2 + 26;
+                let a = (i.max(0)..j).map(|i| ancho(F30, self.corto(vi.get(i as usize).copied())).min(360)).max().unwrap_or(0) / 2 + 26;
                 let lado = b + sep;
                 let (p, q) = (izq + (i - de) * lado - 28, izq + (j - de) * lado + m + 28);
                 let (g, h) = (izq + (i + 1 - de) * lado + b / 2, izq + (j - 2 - de) * lado + b + m);
@@ -804,9 +821,6 @@ impl Ui {
         if self.claro { &CLA } else { &OSC }
     }
     pub fn corto(&self, a: Option<usize>) -> &str {
-        if self.girada(a) && self.gira >= 128 { "Quitar" } else { self.suyo(a) }
-    }
-    fn suyo(&self, a: Option<usize>) -> &str {
         match a {
             None => "Organizar",
             Some(a) if a < NA => cara_de(a).0,
@@ -1470,10 +1484,27 @@ impl Ui {
     }
     /// Con una app tomada en el inicio.
     pub fn dib_toma(&self, l: &mut Lienzo, d: &Vivo) {
-        self.letrero(l, d, self.ocupa(), if self.voltea { "OK: quitar  ·  Atrás: regresar" } else { "OK: soltar  ·  Menú: quitar" })
+        self.letrero(l, d, self.ocupa(), AYUDA[self.voltea as usize])
+    }
+    /// Donde puede salir cualquiera de esos letreros.
+    pub fn zona_letrero(&self, d: &Vivo) -> R {
+        let z = AYUDA.map(|m| {
+            let (x, y, w) = self.sitio_letrero(d, self.ocupa(), m);
+            (x - 30, y - 30, x + w + 30, y + 74)
+        });
+        recorta(une(z[0], z[1]))
+    }
+    /// Se tomó, se volteó o se soltó una app sin cambiar nada más: basta con su icono y el letrero.
+    fn cambia_toma(&mut self) {
+        if self.p != P::Inicio || self.riel || self.paso.is_some() || self.pasa.is_some() || self.abre.is_some() {
+            return self.todo();
+        }
+        self.capa.0 = (0, 0, 0, 0);
+        self.letra = true;
+        self.sucio.push(self.vuelta())
     }
     /// Ayuda en un renglón pequeño, donde menos tape; `r` es lo que no debe tapar.
-    fn letrero(&self, l: &mut Lienzo, d: &Vivo, r: R, m: &str) {
+    fn sitio_letrero(&self, d: &Vivo, r: R, m: &str) -> (i32, i32, i32) {
         let s = self.coloca(d);
         let w = ancho(F26, m) + 36;
         let c = s.clima.map_or((0, 0, 0, 0), |(x, y, w)| (x, y - 38, x + w, y + 14));
@@ -1481,6 +1512,10 @@ impl Ui {
         let tapa = |p| pisa(p, r) * 50 + pisa(p, self.ocupa()) * 9 + pisa(p, s.hora) + pisa(p, c) + pisa(p, s.wifi) + pisa(p, self.hueco_barra());
         // primero al centro; si ahí tapa algo, a un lado
         let (x, y) = [640 - w / 2, 1240 - w, 140].into_iter().flat_map(|x| (0..33).map(move |i| (x, 20 + i * 20))).min_by_key(|p| tapa(*p)).unwrap_or((40, 24));
+        (x, y, w)
+    }
+    fn letrero(&self, l: &mut Lienzo, d: &Vivo, r: R, m: &str) {
+        let (x, y, w) = self.sitio_letrero(d, r, m);
         let m0 = x + w / 2;
         let t = self.tono();
         self.vidrio(l, (x, y, w, 38), 19);
@@ -1491,14 +1526,16 @@ impl Ui {
         // moverla a mano es elegir el orden
         self.apps = self.visibles();
         self.por_uso = false;
-        if !self.apps.contains(&a) {
+        let nueva = !self.apps.contains(&a);
+        if nueva {
             self.apps.push(a)
         }
+        let (antes, iba) = (self.f, self.paso.is_some());
         let i = self.apps.iter().position(|x| *x == a).unwrap_or(0);
         (self.ed, self.toma, self.paso) = (a, true, None);
         (self.voltea, self.gira, self.tgira) = (false, 0, None);
         self.f = i + (self.p == P::Apps) as usize;
-        self.todo()
+        if nueva || iba || self.f != antes { self.todo() } else { self.cambia_toma() }
     }
     /// En la Tira, dónde está la app del puesto `i`. La página lo usa para tomarla con el dedo o el ratón.
     #[allow(dead_code)]
@@ -1523,22 +1560,33 @@ impl Ui {
     }
     pub fn suelta_app(&mut self) {
         if self.toma {
+            let iba = self.paso.is_some();
             (self.toma, self.cambio, self.paso) = (false, true, None);
             (self.voltea, self.gira, self.tgira) = (false, 0, None);
-            self.todo()
+            if iba { self.todo() } else { self.cambia_toma() }
         }
     }
     /// Las teclas con una app tomada.
     pub fn tecla_toma(&mut self, k: K) {
         let Some(i) = self.apps.iter().position(|x| *x == self.ed) else { return self.suelta_app() };
         if self.voltea {
-            // vuelta hacia atrás: OK la quita y cualquier otra tecla la regresa
-            if k == K::Ok {
-                self.apps.remove(i);
-                return self.suelta_app();
+            // por detrás: arriba la mueve, abajo la quita, a un lado ya la va moviendo y lo demás la deja como estaba
+            match k {
+                K::Abajo => {
+                    self.apps.remove(i);
+                    self.suelta_app();
+                    return self.todo();
+                }
+                K::Atras | K::Menu => return self.suelta_app(),
+                K::Izq | K::Der if self.p != P::Apps => {
+                    self.voltea = false;
+                    self.cambia_toma()
+                }
+                _ => {
+                    self.voltea = false;
+                    return self.cambia_toma();
+                }
             }
-            self.voltea = false;
-            return self.todo();
         }
         let (n, lista) = (self.apps.len(), self.p == P::Apps);
         let c = if lista { 1 } else { self.columnas() };
@@ -1549,7 +1597,7 @@ impl Ui {
             K::Abajo if i / c < (n - 1) / c => (i + c).min(n - 1),
             K::Menu => {
                 self.voltea = true;
-                return self.todo();
+                return self.cambia_toma();
             }
             K::Ok | K::Largo | K::Atras => return self.suelta_app(),
             _ => return,

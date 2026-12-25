@@ -313,10 +313,12 @@ pub struct Ui {
     /// La app que se está moviendo.
     pub ed: usize,
     pub toma: bool,
-    /// La app tomada se da la vuelta y por detrás dice «Quitar»: hacia dónde va, cuánto ha girado (0 a 256) y último cuadro.
+    /// La app se da la vuelta y por detrás están sus opciones, mover arriba y quitar abajo: hacia dónde va, cuánto ha girado (0 a 256) y último cuadro.
     pub voltea: bool,
     pub gira: i32,
     pub tgira: Option<i32>,
+    /// El letrero de ayuda cambió.
+    pub letra: bool,
     /// Lista de canales abierta encima del canal, y por dónde va.
     pub lado: bool,
     pub lf: usize,
@@ -583,6 +585,7 @@ impl Ui {
             voltea: false,
             gira: 0,
             tgira: None,
+            letra: false,
             cambio: false,
             abre: None,
             aviso: "",
@@ -906,7 +909,7 @@ impl Ui {
                         i: if i < NA { APPS[i].icono } else { ic::TIENDA },
                         n: self.nombre(i).into(),
                         d: if self.toma && self.ed == i {
-                            if self.voltea { "Atrás: regresar" } else { "Menú: quitar" }.into()
+                            if self.voltea { "Abajo: quitar" } else { "Menú: quitar" }.into()
                         } else if !vi.contains(&i) {
                             "OK para ponerla".into()
                         } else if u == 0 {
@@ -1039,6 +1042,8 @@ impl Ui {
     }
     /// Menú encima de lo que se está viendo (HDMI, canales), sin quitarlo.
     pub fn panel(&mut self) {
+        // una app a medio mover o a media vuelta se queda donde está
+        self.suelta_app();
         self.pila.clear();
         self.p = P::Panel;
         self.f = 0;
@@ -1089,8 +1094,8 @@ impl Ui {
             // con la lista abierta, CH+ y CH− saltan de diez en diez
             (K::CanalMas, _) if n > 0 => self.lf = (self.lf + 10).min(n - 1),
             (K::CanalMenos, _) => self.lf = self.lf.saturating_sub(10),
-            (K::Largo, 1) if d.pais == MIOS && !self.lado => return Pide::Borra(self.lf),
-            (K::Largo, 1) if self.lf < n => return Pide::Favorito(self.lf),
+            (K::Menu | K::Largo, 1) if d.pais == MIOS && !self.lado => return Pide::Borra(self.lf),
+            (K::Menu | K::Largo, 1) if self.lf < n => return Pide::Favorito(self.lf),
             (K::Ok, 1) if self.lf < n => {
                 self.gs = self.gf;
                 return if self.lado { Pide::Salta(self.lf) } else { Pide::Abre(self.lf) };
@@ -1246,7 +1251,7 @@ impl Ui {
                     }
                 };
             }
-            P::Usb if d.cat == CANALES && !self.riel && k != K::Menu => return self.tecla_canales(k, d),
+            P::Usb if d.cat == CANALES && !self.riel && (k != K::Menu || self.col == 1) => return self.tecla_canales(k, d),
             P::Toca if d.cat == CANALES && self.lado => return self.tecla_canales(k, d),
             // en un canal las flechas no cambian nada: para eso están CH+ y CH−
             P::Toca if d.cat == CANALES => {
@@ -1285,7 +1290,9 @@ impl Ui {
             }
             _ => {}
         }
-        if k == K::Menu {
+        // Menú sobre una app del inicio la toma para moverla o quitarla; en lo demás lleva a la barra
+        let app = self.p == P::Inicio && !self.riel && self.f < self.apps.len();
+        if k == K::Menu && !app {
             if self.riel {
                 self.riel = false;
                 self.todo()
@@ -1405,9 +1412,10 @@ impl Ui {
                     }
                     None => self.ir(P::Apps),
                 },
-                K::Largo => match app {
+                K::Menu | K::Largo => match app {
                     Some(a) => {
-                        self.agarra(a)
+                        self.agarra(a);
+                        self.voltea = k == K::Menu
                     }
                     None => self.ir(P::Apps),
                 },
@@ -1522,7 +1530,7 @@ impl Ui {
             self.a_riel()
         }
     }
-    fn a_riel(&mut self) {
+    pub fn a_riel(&mut self) {
         self.riel = true;
         let p = self.pila.get(1).map_or(self.p, |x| x.0);
         self.rf = RIEL.iter().position(|r| r.2 == p).unwrap_or(0);
@@ -1535,6 +1543,10 @@ impl Ui {
     pub fn pintar(&mut self, l: &mut Lienzo, foto: &[u16], d: &Vivo) -> Vec<R> {
         if l.w < 1280 || l.b.len() < 1280 * 720 {
             return Vec::new();
+        }
+        if core::mem::take(&mut self.letra) {
+            let z = self.zona_letrero(d);
+            self.sucio.push(z)
         }
         let mut v = core::mem::take(&mut self.sucio);
         // nunca fuera de la pantalla
@@ -1790,7 +1802,7 @@ impl Ui {
         }
         if self.aviso.is_empty() {
             let n = format!("{} de {q}", self.lf.min(q - 1) + 1);
-            let ayuda = if self.lado || self.col == 0 { "" } else { "Mantén OK: favorito  ·  " };
+            let ayuda = if self.col == 0 { "" } else if d.pais == MIOS && !self.lado { "Menú: quitar  ·  " } else { "Menú: favorito  ·  " };
             l.derecha(F26, x1 - 28, y + 52, &format!("{ayuda}{n}"), t.sub);
         }
         let ry0 = y + 76;
@@ -2083,7 +2095,7 @@ impl Ui {
                 self.dib_hoja(l, &q)
             }
             let al: String = match self.p {
-                P::Apps => if self.voltea { "OK: quitar" } else if self.toma { "OK: soltar" } else { "OK: mover" }.into(),
+                P::Apps => if self.voltea { "Arriba: mover" } else if self.toma { "OK: soltar" } else { "OK: mover" }.into(),
                 P::Usb if !d.dir.is_empty() => d.dir.trim_start_matches('/').into(),
                 P::Usb if d.cat > 1 && !vivo => ["Fotos", "Videos", "Música"][(d.cat as usize - 2).min(2)].into(),
                 _ => String::new(),

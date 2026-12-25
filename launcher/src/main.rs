@@ -645,7 +645,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
     let mut abierta = 0;
     let (mut cedida, mut otra, mut vuelta, mut mira, mut antes) = (false, false, 0, 0, [0u8; 64]);
     let t0 = ms();
-    let (mut foco, mut reloj, mut leido, mut guarda, mut ok, mut red, mut busca) = (-1, ms(), false, 0, 0, ms(), 0);
+    let (mut foco, mut reloj, mut leido, mut guarda, mut red, mut busca) = (-1, ms(), false, 0, ms(), 0);
     let mut sano = false;
     let (mut pedido, mut tk, mut callo) = (false, -9000, 0);
     let mut quieta = false;
@@ -694,7 +694,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
         hito(c"enciendo en la caja", 0);
     }
     while !apm::FIN.load(SeqCst) && (lim == 0 || ms() - t0 < lim * 1000) {
-        p.esperar(if u.paso.is_some() || u.tic.is_some() || u.pasa.is_some() { 1 } else if ok != 0 { 50 } else { 200 });
+        p.esperar(if u.paso.is_some() || u.tic.is_some() || u.pasa.is_some() || u.tgira.is_some() { 1 } else { 200 });
         let g = apm::FOCO.load(SeqCst) as c_int;
         if control && g != 1 && ms() < 40000 {
             if ms() - mira > 400 {
@@ -790,7 +790,6 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
             p.mostrar(true);
             leido = true;
             pedido = true;
-            ok = 0;
         }
         if g != foco {
             if g != 1 && panel {
@@ -823,7 +822,6 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
             foco = g;
             leido = false;
             pedido = false;
-            ok = 0;
             if g == 1 {
                 u.tecla(K::Inicio, &d);
                 u.todo()
@@ -1188,22 +1186,8 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                 if sigue {
                     continue;
                 }
-                if ty == 1 && ok < 0 {
-                    ok = 0
-                }
             }
-            if q == K::Ok && u.p == P::Inicio && !u.riel && !control {
-                if ty == 1 {
-                    if ok == 0 {
-                        ok = ms().max(1)
-                    }
-                } else {
-                    if ok > 0 {
-                        ks.push(K::Ok)
-                    }
-                    ok = 0
-                }
-            } else if ty == 1 {
+            if ty == 1 {
                 ks.push(q)
             }
         }
@@ -1236,10 +1220,6 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                 ks.push(K::CanalMas)
             }
         }
-        if ok > 0 && ms() - ok > 650 {
-            ok = -1;
-            ks.push(K::Largo)
-        } // mantener OK
         if access(c"/tmp/indice.mando".as_ptr(), 4) == 0 {
             if let Some(b) = tv::leer(c"/tmp/indice.mando") {
                 unlink(c"/tmp/indice.mando".as_ptr());
@@ -1331,8 +1311,12 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
             if matches!(q, K::Ok | K::Largo) && (caja == 1 || ms() - tabre < 450) {
                 continue;
             }
-            let veia = u.p;
+            let (veia, tenia) = (u.p, u.toma);
             let pide = u.tecla(q, &d);
+            // recién soltada o quitada una app, otro OK no abre la que quedó debajo
+            if tenia && !u.toma {
+                tabre = ms() + 350
+            }
             if q == K::Ok && (u.p != veia || matches!(pide, Pide::Orden(_) | Pide::Caja(_))) {
                 tabre = ms()
             }
@@ -1457,7 +1441,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                     } else {
                         quita = Some(j);
                         tquita = ms();
-                        u.aviso = "Mantén OK otra vez para quitarlo"
+                        u.aviso = "Menú otra vez para quitarlo"
                     }
                     u.todo()
                 }
