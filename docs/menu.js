@@ -12,8 +12,8 @@ class Menu{
  tecla(k){this.avisa?.(k);const r=this.w.tecla(k);if(this.w.fondo()!==this.pone)this.foto(this.w.fondo()).then(()=>this.pinta());this.pinta();return r}
  // una escena: aspecto, fondo y teclas para llegar
  async escena({fondo=3,reloj=0,teclas=[],...g}){const y=++this.v;this.dibujo=0;this.w.de_cero();this.gusto({li:0,lt:1,lh:0,lv:2,ls:0,lc:0,an:0,le:0,...g});this.w.pon_reloj(reloj);await this.foto(fondo);if(y!==this.v)return;this.w.inicio();for(const k of teclas){this.w.tecla(k);this.w.anima(1e6);this.w.anima(2e6)}this.w.todo();this.pinta();return y}
- // repite unas teclas mientras nadie lo cambie
- async vive(ks,y=this.v,cada=620){if(quieto)return;for(;;)for(const k of ks){await ms(k===-1?2200:cada);while(!this.ve||document.hidden)await ms(400);if(y!==this.v)return;if(k>=0)this.tecla(k)}}
+ // repite unas teclas o cambios de aspecto mientras nadie lo cambie
+ async vive(ks,y=this.v,cada=620){if(quieto)return;for(;;)for(const k of ks){await ms(k===-1?2200:cada);while(!this.ve||document.hidden)await ms(400);if(y!==this.v)return;if(typeof k==='object'){const{fondo,...g}=k;this.w.inicio();this.gusto(g);if(fondo!==undefined)await this.foto(fondo);if(y!==this.v)return;this.pinta();await ms(700);if(y!==this.v)return}else if(k>=0)this.tecla(k)}}
 }
 const GUSTOS={le:['Estilo','Tarjetas','Muelle','Tira','Panel'],an:['Movimiento','Deslizar','Rebote','Suave','Rápida','Ninguna'],ba:['Barra','Izquierda','Derecha','Arriba','Abajo'],li:['Iconos','Color','Vidrio','Redondos'],lv:['Vidrio','Transparente','Poco','Borroso','Mucho'],lh:['Tamaño de la hora','Grande','Mediana','Pequeña'],lt:['Apps','Pequeñas','Medianas','Grandes'],ls:['Lo elegido','Del estilo','De vidrio','De color'],lc:['Color','Ámbar','Coral','Menta','Marfil']};
 const SITIOS=[[0,1,2,3],[],[2,0,1],[1,0,2]];

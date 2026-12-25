@@ -2,9 +2,9 @@
 document.documentElement.classList.add('js');
 // x: 1 = TV a la derecha; g, rx, rz: cómo se inclina; z: tamaño; l: luz; e: qué enseña; k: teclas que repite; q: qué se puede cambiar
 const ESCENAS = {
-  prueba: { x: 1, g: -13, rx: 3, l: '#1d6a86', e: {}, k: [3, 3, 1, 2, 2, 0] },
+  prueba: { x: 1, g: -13, rx: 3, l: '#1d6a86', e: {}, k: [3, 3, 1, { le: 1, fondo: 12, an: 1 }, 3, 3, 3, 3, { le: 2, fondo: 6 }, 3, 3, 3, { le: 3, fondo: 0 }, 3, 1, 2, { le: 1, li: 2, fondo: 5, an: 0 }, 3, 3, 3, { le: 0, li: 0, fondo: 3 }] },
   estilos: { x: 1, g: -9, rx: -4, rz: 1.5, l: '#2f7fa6', e: { le: 1, fondo: 5 }, k: [3, 3, 3, 3, 2, 2, 2, 2], q: ['le', 'li'] },
-  mover: { x: 0, g: 13, rx: 3, l: '#8a5fc0', e: { le: 1, fondo: 12, an: 1 }, k: [3, 3, 3, -1, -1, -1, 2, 2, 2], q: ['an', 'lc'] },
+  mover: { x: 0, g: 13, rx: 3, l: '#8a5fc0', e: { le: 1, fondo: 12, an: 1, ls: 2 }, k: [3, 3, 3, -1, -1, -1, 2, 2, 2], q: ['an', 'ls', 'lc'] },
   orden: { x: 1, g: -15, rx: 6, rz: -2, z: .96, l: '#35a06b', e: { le: 2, fondo: 6 }, k: [7, 5, 3, 3, 3, 4, -1], q: ['lh'] },
   canales: { x: 0, g: 9, rx: -5, rz: -1.5, z: 1.03, l: '#c4643f', e: { fondo: 3, teclas: [3, 3, 4] }, k: [1, 1, 1, 0, 0, 0] },
   imagen: { x: 1, g: -11, rx: 5, l: '#5a62c8', e: { le: 3, fondo: 0, teclas: [8, 1, 1, 4, 4] }, k: [1, 3, 3, 2, 2, 0] },
@@ -53,8 +53,22 @@ mira([$('.banda')], e => e.classList.add('ya'));
     luces[cual].classList.add('ve');
   };
   let va = '', gira = 0, r = 0, f = 1;
-  const suelta = () => { clearInterval(gira); m.corta(); pant.classList.remove('va'); dice.textContent = saludo };
-  const recorre = recorrido(m, pant, t => dice.textContent = t || saludo, () => pant.classList.add('va'));
+  const esc = $('#esc'), sub = $('#sub');
+  const suelta = () => { clearInterval(gira); m.corta(); esc.classList.remove('cine'); pant.classList.remove('va'); dice.textContent = saludo };
+  const recorre = recorrido(m, pant, t => { dice.textContent = t || saludo; sub.textContent = t }, () => {
+    // la TV pasa al centro, tan grande como quepa, y al terminar ofrece repetir
+    pant.classList.add('va');
+    const z = Math.min(innerWidth * .9 / pant.offsetWidth, (innerHeight - 130) / pant.offsetHeight);
+    // la escala parte del centro de la caja, que incluye el control de abajo
+    caja.style.setProperty('--cz', z);
+    caja.style.setProperty('--cy', (innerHeight - 90) / 2 - caja.offsetTop - caja.offsetHeight / 2 + (caja.offsetHeight - pant.offsetHeight) / 2 * z + 'px');
+    esc.classList.add('cine');
+    scrollTo({ top: esc.offsetTop, behavior: quieto ? 'auto' : 'smooth' });
+  });
+  const sale = () => { suelta(); m.v++; va = ''; llega('prueba') };
+  $('#sal').onclick = sale;
+  $('.tu', pant).addEventListener('click', suelta);
+  addEventListener('keydown', e => e.key === 'Escape' && esc.classList.contains('cine') && sale());
   juega(m, suelta);
   $('#rec').onclick = recorre;
   for (const x of xs) if (ESCENAS[x.id].q) ESCENAS[x.id].pinta = mandos($('.t', x), m, ESCENAS[x.id].q);
