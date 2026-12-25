@@ -13,7 +13,9 @@ Se maneja solo con el control. Libre, gratis y hecho en Rust.
 
 </div>
 
-> **Versión beta**, probada en la TCL L32S4600. El historial está en [Releases](https://github.com/CodeBreakCyber/tcl-launcher/releases).
+> **Versión beta**, probada en la TCL L32S4600.
+
+En la [página](https://codebreakcyber.github.io/tcl-launcher/) puedes probar el menú de verdad con un control como el de la TV: elegir estilo, mover apps, explorar canales y cambiar relojes y fondos.
 
 ## Qué trae
 
@@ -30,7 +32,15 @@ HDMI, antena y cable en una sola lista. Mientras ves algo, la tecla Menú abre v
 <table><tr><td width="50%"><img src="docs/tomas/fuentes.jpg" alt="Fuentes"><br><sub>Fuentes</sub></td><td width="50%"><img src="docs/tomas/panel.jpg" alt="Panel rápido"><br><sub>Panel rápido</sub></td></tr></table>
 
 ### Cuatro estilos
-Tarjetas, Muelle, Tira y Panel. Cada uno cambia el inicio y las pantallas interiores, y se combina con tres juegos de iconos, lo elegido con la forma de cada estilo, de vidrio o de color, iconos con bandeja o sueltos, vidrio de transparente a muy borroso y la hora, el clima y las apps donde prefieras.
+Tarjetas, Muelle, Tira y Panel. Cada uno cambia el inicio y las pantallas interiores, y se combina a tu gusto:
+
+| | Opciones |
+|---|---|
+| Iconos | De color, de vidrio o redondos; con bandeja o sueltos |
+| App elegida | Normal, de color o de vidrio |
+| Movimiento | Deslizar, rebote, suave, rápida o ninguna |
+| Vidrio | De transparente a muy borroso |
+| Tamaño y lugar | Apps, hora, clima y barra, sin que se encimen |
 
 <table><tr><td width="50%"><img src="docs/estilos/0.jpg" alt="Estilo Tarjetas"><br><sub>Tarjetas</sub></td><td width="50%"><img src="docs/estilos/1.jpg" alt="Estilo Muelle"><br><sub>Muelle</sub></td></tr><tr><td><img src="docs/estilos/2.jpg" alt="Estilo Tira"><br><sub>Tira</sub></td><td><img src="docs/estilos/3.jpg" alt="Estilo Panel"><br><sub>Panel</sub></td></tr></table>
 
@@ -53,7 +63,7 @@ Imagen, sonido, aspecto, red y sistema, sin pasar por el menú de fábrica.
 
 - **Sigue sin internet:** conserva la hora y usa el pronóstico guardado de 7 días.
 - **Fotos desde USB:** JPG, PNG y BMP. Video y música están en prueba.
-- **TV Box Android, opcional:** abre SmartTube y el navegador de la caja en HDMI 2, y la mueves con el control de la TV. [Cómo configurarla](tvbox/README.md).
+- **TV Box Android, opcional:** abre SmartTube y el navegador de la caja en HDMI 2, y la mueves con el control de la TV. Si se corta la conexión, vuelve sola. [Cómo configurarla](tvbox/README.md).
 
 <sub>Las capturas las dibuja el mismo programa que corre en la TV, con datos de ejemplo.</sub>
 
@@ -118,9 +128,9 @@ El menú se dibuja sin navegador ni motor gráfico y solo repinta lo que cambia.
 | Aparece | 8,6 segundos después de encender |
 | Memoria | Unos 10 MB; 13 MB como máximo medido |
 | Procesador en reposo | 0,3 % en una muestra de 10 segundos |
-| Tamaño | 2 MB el programa; 34 MB con los fondos. Pide 60 MB libres |
+| Tamaño | 2,4 MB el programa; 34 MB con los fondos. Pide 60 MB libres |
 | Imagen | 1280 × 720, dibujada por software y solo donde algo cambia |
-| Internet | Solo para el clima y ajustar la hora |
+| Internet | La hora, el clima y los canales que abras |
 
 </details>
 
