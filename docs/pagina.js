@@ -27,6 +27,18 @@ mira([$('#instalar')], () => {
   reloj = quieto ? 1 : setInterval(() => abre((abierta + 1) % 6), 4200);
 }, { threshold: .15 });
 
+// los enlaces de la página saltan a su sitio sin cruzar todas las secciones
+document.addEventListener('click', async e => {
+  const a = e.target.closest('a[href^="#"]'), z = a && $(a.hash || 'body');
+  if (!z || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  document.documentElement.classList.add('salta');
+  if (!quieto) await ms(150);
+  if (location.hash !== a.hash) location.hash = a.hash;
+  z.scrollIntoView();
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('salta')));
+});
+
 mira([$('.banda')], e => e.classList.add('ya'));
 
 (async () => {
@@ -138,7 +150,8 @@ mira([$('.banda')], e => e.classList.add('ya'));
   const alza = e => {
     if (e.pointerId !== dedo) return;
     dedo = null;
-    if (antes || movio) deja();
+    // si el dedo iba a bajar la página, el icono se suelta donde estaba
+    if (antes || movio || e.type === 'pointercancel') deja();
   };
   addEventListener('pointerup', alza);
   addEventListener('pointercancel', alza);
