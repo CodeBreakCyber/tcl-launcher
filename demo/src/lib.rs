@@ -117,6 +117,21 @@ pub extern "C" fn tomada() -> u32 {
     let u = &s().u;
     if u.toma { u.ed as u32 + 1 } else { 0 }
 }
+/// La app del puesto `i`, o -1.
+#[no_mangle]
+pub extern "C" fn cual(i: u32) -> i32 {
+    s().u.visibles().get(i as usize).map_or(-1, |a| *a as i32)
+}
+/// Dónde está en la Tira el puesto `i`: 0 x, 1 y, 2 ancho, 3 alto.
+#[no_mangle]
+pub extern "C" fn caja(i: u32, q: u32) -> i32 {
+    let r = s().u.caja_tira(i as usize);
+    [r.0, r.1, r.2, r.3][q as usize % 4]
+}
+#[no_mangle]
+pub extern "C" fn lleva(j: u32) {
+    s().u.lleva_app(j as usize)
+}
 #[no_mangle]
 pub extern "C" fn esta(a: u32) -> u32 {
     s().u.apps.contains(&(a as usize)) as u32

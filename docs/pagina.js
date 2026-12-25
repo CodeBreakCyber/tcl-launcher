@@ -84,35 +84,101 @@ mira([$('.banda')], e => e.classList.add('ya'));
   };
   const marca = (z, b) => $$('button', z).forEach(q => q.setAttribute('aria-pressed', q === b));
 
-  // tomar una app, llevarla, soltarla o quitarla: qué está tomado lo dice el propio menú
-  const APPS = [['YouTube', 0], ['TV Box', 7], ['TV en vivo', 6], ['USB', 3], ['Internet', 2], ['Celular', 5]];
-  const apps = grupo('orden', 'Toma una app', APPS.map(([n, a]) => `<button type="button" data-a="${a}">${n}</button>`).join(''));
-  const lleva = grupo('orden', 'Muévela y suéltala', '<button type="button" data-t="2" aria-label="A la izquierda">◀</button><button type="button" data-t="4">Soltar</button><button type="button" data-t="3" aria-label="A la derecha">▶</button>');
-  const quita = grupo('orden', 'O sácala', '<button type="button" data-t="8">Quitar del menú</button><button type="button" data-t="todo">Restaurar todas</button>');
-  $('div', quita).style.setProperty('--n', 2);
+  // Los iconos se agarran en la propia TV: hay un botón invisible sobre cada uno,
+  // así el navegador acierta aunque la TV esté inclinada, y también sirve el teclado.
+  const NOMBRES = ['YouTube', 'Netflix', 'Internet', 'Mi USB', 'Archivos', 'Ver mi celular', 'TV en vivo', 'TV Box'];
+  pant.insertAdjacentHTML('beforeend', '<div class="agarra" hidden><div class="saca"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13M10 11v5M14 11v5"/></svg>Quitar</div><p role="status"></p></div>');
+  const agarra = $('.agarra', pant), saca = $('.saca', agarra), pista = $('p', agarra);
+  const vuelve = grupo('orden', 'Volver a agregar', '');
+  let yo = false, sabe = false, movio = false, fuera = false, dedo = null, antes = false;
+  const puestos = () => $$('button', agarra).filter(b => !b.hidden);
   const alDia = () => {
-    if (va !== 'orden') return;
-    const t = m.w.tomada();
-    $$('[data-a]', apps).forEach(b => {
-      const esta = m.w.esta(+b.dataset.a), n = APPS.find(x => x[1] === +b.dataset.a)[0];
-      b.setAttribute('aria-pressed', t === +b.dataset.a + 1);
-      b.classList.toggle('fuera', !esta);
-      b.textContent = esta ? n : '+ ' + n;
-    });
-    $$('[data-t]:not([data-t=todo])', $('#orden')).forEach(b => b.disabled = !t);
+    agarra.hidden = va !== 'orden';
+    if (agarra.hidden) return;
+    const w = m.w, t = w.tomada() - 1;
+    let n = 0, en = 0;
+    for (; w.cual(n) >= 0; n++) {
+      const b = $$('button', agarra)[n] ?? agarra.appendChild(Object.assign(document.createElement('button'), { type: 'button' }));
+      const [x, y, an, al] = [0, 1, 2, 3].map(q => w.caja(n, q)), a = w.cual(n);
+      b.hidden = false;
+      b.style.cssText = `left:${x / 12.8}%;top:${y / 7.2}%;width:${an / 12.8}%;height:${al / 7.2}%`;
+      b.setAttribute('aria-label', a === t ? `${NOMBRES[a]}, tomada: flechas para mover, Supr para quitar` : `Mover ${NOMBRES[a]}`);
+      if (a === t) en = n;
+    }
+    $$('button', agarra).slice(n).forEach(b => b.hidden = true);
+    agarra.classList.toggle('con', t >= 0);
+    agarra.classList.toggle('yo', yo && t >= 0);
+    saca.classList.toggle('ya', fuera);
+    pista.textContent = t < 0 ? (sabe ? '' : 'Agarra un icono') : fuera ? 'Suéltalo para quitarlo' : movio ? 'Suéltalo donde quieras' : 'Muévelo';
+    pista.style.left = Math.max(12, Math.min(88, (w.caja(en, 0) + w.caja(en, 2) / 2) / 12.8)) + '%';
+    pista.style.top = w.caja(en, 1) / 7.2 + '%';
+    const no = NOMBRES.map((_, a) => a).filter(a => !w.esta(a) && quitadas.has(a));
+    vuelve.hidden = !no.length;
+    $('div', vuelve).innerHTML = no.map(a => `<button type="button" data-a="${a}">+ ${NOMBRES[a]}</button>`).join('');
   };
-  m.cambia = alDia;
-  ESCENAS.orden.pinta = alDia;
-  $('#orden').addEventListener('click', async e => {
-    const { a, t } = e.target.closest('button')?.dataset ?? {};
-    if (a === undefined && !t) return;
-    m.v++;
-    m.dibujo = 0;
-    if (a !== undefined) { m.w.toma(+a); m.pinta() }
-    else if (t === 'todo') await m.escena(ESCENAS.orden.e);
-    else if (m.w.tomada()) m.tecla(+t);
+  const quitadas = new Set();
+  const mio = () => { m.v++; m.dibujo = 0; yo = true };
+  const toma = a => { mio(); movio = fuera = false; m.w.toma(a); m.pinta(); alDia() };
+  const lleva = j => { if (m.w.cual(j) !== m.w.tomada() - 1) { movio = true; m.w.lleva(j); m.pinta() } alDia() };
+  const deja = () => {
+    const a = m.w.tomada() - 1;
+    if (a < 0) return;
+    if (fuera) quitadas.add(a);
+    sabe = true;
+    m.tecla(fuera ? 8 : 4);
+    fuera = movio = false;
     alDia();
+  };
+  const cerca = x => {
+    let j = 0, d = 1e9;
+    puestos().forEach((b, i) => { const r = b.getBoundingClientRect(), q = Math.abs(r.left + r.width / 2 - x); if (q < d) [d, j] = [q, i] });
+    return j;
+  };
+  agarra.addEventListener('pointerdown', e => {
+    if (e.button || dedo !== null) return;
+    const b = e.target.closest('button'), t = m.w.tomada() - 1;
+    if (!b && !e.target.closest('.saca')) return;
+    dedo = e.pointerId;
+    // si ya estaba tomada de un toque, el segundo toque dice dónde dejarla
+    antes = yo && t >= 0;
+    if (!b) { fuera = true; alDia() }
+    else if (antes) lleva(puestos().indexOf(b));
+    else toma(m.w.cual(puestos().indexOf(b)));
   });
+  addEventListener('pointermove', e => {
+    if (e.pointerId !== dedo) return;
+    fuera = !!document.elementFromPoint(e.clientX, e.clientY)?.closest('.saca');
+    if (fuera) { movio = true; alDia() } else lleva(cerca(e.clientX));
+  });
+  const alza = e => {
+    if (e.pointerId !== dedo) return;
+    dedo = null;
+    if (e.type === 'pointercancel') fuera = false;
+    if (antes || movio) deja();
+  };
+  addEventListener('pointerup', alza);
+  addEventListener('pointercancel', alza);
+  agarra.addEventListener('keydown', e => {
+    const i = puestos().indexOf(e.target), t = m.w.tomada() - 1, d = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (i < 0) return;
+    const ir = j => puestos()[Math.max(0, Math.min(puestos().length - 1, j))]?.focus({ preventScroll: true });
+    if (e.key === 'Enter' || e.key === ' ') t >= 0 && yo ? deja() : toma(m.w.cual(i));
+    else if (d && t >= 0 && yo) { lleva(Math.max(0, i + d)); ir(i + d) }
+    else if (d) ir(i + d);
+    else if (e.key === 'Delete' && t >= 0 && yo) { fuera = true; deja(); ir(i) }
+    else return;
+    e.preventDefault();
+  });
+  vuelve.addEventListener('click', e => {
+    const a = e.target.dataset.a;
+    if (a === undefined) return;
+    quitadas.delete(+a);
+    m.w.toma(+a);
+    mio();
+    m.tecla(4);
+  });
+  m.cambia = k => { if (!yo) movio = k === 2 || k === 3; alDia() };
+  ESCENAS.orden.pinta = () => { yo = movio = fuera = false; dedo = null; quitadas.clear(); alDia() };
 
   const vivo = grupo('canales', 'Pruébalo', [['ver', 'Ver un canal'], ['otro', 'Cambiar de canal'], ['lista', 'Volver a la lista'], ['mio', 'Añadir el tuyo']].map(([k, n]) => `<button type="button" data-c="${k}">${n}</button>`).join(''));
   $('div', vivo).style.setProperty('--n', 2);
@@ -166,6 +232,7 @@ mira([$('.banda')], e => e.classList.add('ya'));
     m.mia = 0;
     xs.forEach(x => x.classList.toggle('on', x.id === id));
     control.classList.toggle('no', id !== 'prueba');
+    agarra.hidden = true;
     q.setProperty('--x', s.x ? '65%' : '0%');
     for (const [k, v] of [['g', s.g], ['rx', s.rx], ['rz', s.rz ?? 0], ['z', s.z ?? 1], ['l', s.l]]) q.setProperty('--' + k, v);
     // se cambia lo que enseña a mitad del viaje

@@ -1453,6 +1453,27 @@ impl Ui {
         self.f = i + (self.p == P::Apps) as usize;
         self.todo()
     }
+    /// En la Tira, dónde está la app del puesto `i`. La página lo usa para tomarla con el dedo o el ratón.
+    #[allow(dead_code)]
+    pub fn caja_tira(&self, i: usize) -> R {
+        let (k, (de, m)) = (self.val(TAMA), self.ventana());
+        let w = [112, 128, 150][k];
+        let (a, b) = self.area();
+        let ((ox, oy), y) = (self.corre(2), [548, 528, 506][k]);
+        let x = anclado(self.val(HOR), a, b, w * m as i32 + 24) + ox;
+        (x + 12 + w * (i as i32 - de as i32), y + oy - 24, w, 696 - y)
+    }
+    /// Lleva la app tomada al puesto `j`.
+    #[allow(dead_code)]
+    pub fn lleva_app(&mut self, j: usize) {
+        if let Some(i) = self.apps.iter().position(|x| self.toma && *x == self.ed) {
+            let (a, j) = (self.apps.remove(i), j.min(self.apps.len()));
+            self.apps.insert(j, a);
+            if i != j {
+                self.mueve(j)
+            }
+        }
+    }
     pub fn suelta_app(&mut self) {
         if self.toma {
             (self.toma, self.cambio, self.paso) = (false, true, None);
