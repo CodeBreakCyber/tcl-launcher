@@ -10,7 +10,13 @@ if grep -q menu_tv /sys/power/wake_lock; then dormi=1; luz 0; fi
 l(){ echo "`cut -d. -f1 /proc/uptime` $1" >>$D/reposo.log; }
 # la TV no contesta pings, pero si a la pregunta de red (ARP) que el ping provoca: 0x2 = esta, 0x0 o nada = apagada
 ve(){ ping -c 1 -W 1 $T >/dev/null 2>&1; grep -q "^$T  *0x1  *0x2 " /proc/net/arp; }
-while :; do
+# opcional: con el archivo filtro (una direccion de DNS dentro), toda la caja pregunta los nombres a ese DNS, que no da paginas para adultos.
+# Va por debajo de las apps: vale igual para pestanas normales y privadas. Se repone solo si se pierde.
+filtro(){ [ -e $D/filtro ] || return; q=`cat $D/filtro`
+ for p in udp tcp; do iptables -t nat -C OUTPUT -p $p --dport 53 -j DNAT --to-destination $q:53 2>/dev/null || { iptables -t nat -I OUTPUT -p $p --dport 53 -j DNAT --to-destination $q:53; l filtro; }
+  ip6tables -C OUTPUT -p $p --dport 53 -j REJECT 2>/dev/null || ip6tables -I OUTPUT -p $p --dport 53 -j REJECT; done; }
+f=0; filtro
+while :; do f=$((f+1)); [ $((f%12)) = 0 ] && filtro
  if ve; then u=`s`; vista=1
   if [ $dormi = 1 ]; then dormi=0; dumpsys power | grep -q mWakefulness=Awake || input keyevent 224; echo menu_tv >/sys/power/wake_unlock; luz 1; l despierta; fi
  fi; n=$((`s`-u))
