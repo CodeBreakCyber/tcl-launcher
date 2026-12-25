@@ -24,7 +24,7 @@ pub const FON: usize = 8;
 pub const RES: usize = 9;
 pub const ANI: usize = 10;
 /// Sin tocar el control este rato, lo elegido baja.
-const QUIETO: i32 = 4000;
+const QUIETO: i32 = 2500;
 const ANIMA: [&str; 5] = ["Deslizar", "Rebote", "Suave", "Rápida", "Ninguna"];
 const RESALTE: [&str; 3] = ["Del estilo", "De color", "De vidrio"];
 #[derive(PartialEq, Clone, Copy)]
@@ -318,9 +318,8 @@ impl Ui {
                     // llega a la mitad del tiempo, se pasa un poco y vuelve
                     1 if p.t < 128 => (p.t * 3 - p.t * p.t / 128, 0),
                     1 => (256, (p.t - 128) * (256 - p.t) / 64),
-                    // arranca y llega despacio
-                    2 if p.t < 128 => (p.t * p.t / 128, 0),
-                    2 => (256 - (256 - p.t) * (256 - p.t) / 128, 0),
+                    // responde al instante y se va posando
+                    2 => (256 - (256 - p.t) * (256 - p.t) / 256 * (256 - p.t) / 256, 0),
                     _ => (frena(256 - p.t), 0),
                 };
                 let va = |a: i32, b: i32| a + (b - a) * k / 256 + de_mas(a, b) * pasa / 256;
@@ -392,18 +391,10 @@ impl Ui {
                 self.tic = None
             }
         }
-        if self.posado != antes {
-            if let Some(p) = &mut self.paso {
-                p.cuadro = (0, 0, 0, 0)
-            }
-            if zona.is_some() {
-                // su cuadro va dentro de lo que sigue
-                self.sucio.pop();
-            }
-            self.capa.0 = (0, 0, 0, 0);
+        // solo cambia lo elegido: si va de camino, su cuadro ya lo repinta
+        if self.posado != antes && zona.is_none() {
             let b = self.punto(self.f);
-            let z = if self.est[EST] == 1 { self.zona_apps() } else { zona.unwrap_or_else(|| self.zona_entre(b, b)) };
-            self.sucio.push(recorta(z))
+            self.sucio.push(recorta(self.zona_entre(b, b)))
         }
         sigue || self.tic.is_some()
     }
@@ -471,7 +462,7 @@ impl Ui {
     fn muelle(&self) -> (i32, i32, i32, i32) {
         let k = self.val(TAMA);
         let (b, sep) = ([52, 66, 80][k], [12, 16, 18][k]);
-        let m = b * 112 / 100 * self.alto() / 256;
+        let m = b * 112 / 100;
         (b, sep, m, 48 + self.ventana().1 as i32 * (b + sep) + if self.riel { 0 } else { m } + 34 + 5 * 52 - 8)
     }
     /// Cambió el foco entre las apps y la barra. En el muelle están juntas y basta con repintarlo.
@@ -818,8 +809,7 @@ impl Ui {
                 }
                 // cuánto crece cada app según lo lejos que está de la elegida: la suma no cambia, así que las lejanas no se mueven
                 let p = if self.riel { i32::MIN / 2 } else { self.donde().0 };
-                let alto = self.alto();
-                let crece = |i: i32| crece(i, p) * alto / 256;
+                let crece = |i: i32| crece(i, p);
                 let mut va = (1..3).map(|j| crece(de as i32 - j)).sum::<i32>() * b;
                 let (lo, hi) = self.tramo();
                 let mut lejos = Vec::new();
@@ -1003,7 +993,7 @@ impl Ui {
                 let x0 = 640 - w / 2 + ox;
                 let (lo, hi) = self.tramo();
                 let alto = self.alto();
-                let crece = |i: i32| crece(i, pt.0) * alto / 256;
+                let crece = |i: i32| crece(i, pt.0);
                 let mut va = (1..3).map(|j| crece(de as i32 - j)).sum::<i32>() * b;
                 let (mut altas, mut lejos) = (Vec::new(), Vec::new());
                 let mut centro = 0;
@@ -1026,6 +1016,8 @@ impl Ui {
                 }
                 altas.sort_unstable();
                 for (cerca, i, cx, q) in altas {
+                    // al bajar se achica en su sitio: las demás no se mueven
+                    let q = q - (q - b) * cerca / 256 * (256 - alto) / 400;
                     let cy = 668 - q / 2 - 18 * cerca / 256 * alto / 256 + oy;
                     l.alfa = cerca as u32 * 255 / 256;
                     elevado(l, (cx - q / 2, cy - q / 2, q, q), self.radio(q));
