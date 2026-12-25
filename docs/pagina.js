@@ -58,13 +58,16 @@ addEventListener('resize', () => {
   ancho = innerWidth;
   mide();
   abre(abierta, false); coloca() });
+// las tarjetas solo se pasan solas mientras se ve la sección, no cuando ya la dejaste atrás
+let veInst = false;
+new IntersectionObserver(([e]) => { veInst = e.isIntersecting }, { threshold: .15 }).observe($('#instalar'));
 mira([$('#instalar')], () => {
   if (reloj) return;
   mazos.forEach(z => z.classList.add('ya'));
   setTimeout(() => mazos.forEach(z => z.classList.add('lista')), 1500);
   // enseña los pasos una vez y vuelve al primero; si alguien toca, se queda donde lo dejó
   reloj = quieto ? 1 : setInterval(() => {
-    if (tocado || document.hidden) return;
+    if (tocado || document.hidden || !veInst) return;
     if (abierta === 5) para();
     abre((abierta + 1) % 6);
   }, 4200);
@@ -90,6 +93,9 @@ mira([$('.banda')], e => e.classList.add('ya'));
   const angosta = matchMedia('(max-width:820px)'), casa = control.parentNode;
   const mueve = () => angosta.matches ? $('#prueba .t').append(control) : casa.append(control);
   control.innerHTML = TECLAS_CONTROL;
+  // una pista «Pruébalo» con flecha encima del control, hasta que alguien lo usa
+  control.insertAdjacentHTML('beforeend', '<b class="prueb" aria-hidden="true">Pruébalo</b>');
+  for (const ev of ['pointerdown', 'keydown']) control.addEventListener(ev, () => control.classList.add('usado'));
   angosta.addEventListener('change', mueve);
   mueve();
   // y ahí cada cosa aparece cuando el dedo llega a ella
