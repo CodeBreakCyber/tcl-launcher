@@ -11,6 +11,9 @@ use core::ffi::{c_char, CStr};
 ayudantes::entrada_directa!();
 
 const PUERTO: u16 = 5555;
+/// Puerto de aquí, siempre el mismo. La caja atiende a uno solo: si la TV se apagó de golpe, sigue ocupada con la conexión
+/// de antes. Al llegar otra desde el mismo puerto, los dos núcleos ven que la vieja ya no vale y la sueltan.
+const MIO: u16 = 15555;
 const CONECTA: u32 = u32::from_le_bytes(*b"CNXN");
 const PIDE_CLAVE: u32 = u32::from_le_bytes(*b"AUTH");
 const ABRE: u32 = u32::from_le_bytes(*b"OPEN");
@@ -53,19 +56,53 @@ struct Mensaje<'a> {
 
 struct Conexion(usize);
 
+#[repr(C)]
+struct Direccion {
+    familia: u16,
+    puerto: [u8; 2],
+    ip: [u8; 4],
+    _relleno: [u8; 8],
+}
+
+impl Direccion {
+    fn nueva(puerto: u16, ip: [u8; 4]) -> Direccion {
+        Direccion { familia: 2, puerto: puerto.to_be_bytes(), ip, _relleno: [0; 8] }
+    }
+}
+
+const ATA: usize = 2;
+const PON: usize = 14;
+
+/// Llamada de red con cinco datos. Se escriben a mano: el compilador no sabe que el núcleo lee la lista.
+fn red(cual: usize, datos: [usize; 5]) -> isize {
+    let mut lista = core::mem::MaybeUninit::<[usize; 5]>::uninit();
+    unsafe {
+        lista.as_mut_ptr().write_volatile(datos);
+        llama(RED, cual, lista.as_ptr() as usize, 0, 0)
+    }
+}
+
+fn ajusta<const N: usize>(conexion: usize, nivel: usize, cual: usize, valor: &[u32; N]) {
+    let mut v = core::mem::MaybeUninit::<[u32; N]>::uninit();
+    unsafe { v.as_mut_ptr().write_volatile(*valor) };
+    red(PON, [conexion, nivel, cual, v.as_ptr() as usize, 4 * N]);
+}
+
 impl Conexion {
     fn abre(ip: &CStr) -> Conexion {
-        #[repr(C)]
-        struct Direccion {
-            familia: u16,
-            puerto: [u8; 2],
-            ip: [u8; 4],
-            _relleno: [u8; 8],
-        }
-        let d = Direccion { familia: 2, puerto: PUERTO.to_be_bytes(), ip: direccion(ip), _relleno: [0; 8] };
+        let mut yo = core::mem::MaybeUninit::<Direccion>::uninit();
+        let mut ella = core::mem::MaybeUninit::<Direccion>::uninit();
         unsafe {
             let s = llama(SOCKET, 2, 2, 0, 0); // en MIPS el tipo «flujo» es 2
-            if s < 0 || llama(CONNECT, s as usize, &raw const d as usize, 16, 0) < 0 {
+            if s < 0 {
+                salir(SIN_CONEXION)
+            }
+            // al terminar corta en seco, sin dejar el puerto ocupado; si otra orden lo está usando, sale por uno cualquiera
+            ajusta(s as usize, 0xffff, 0x80, &[1, 0]);
+            yo.as_mut_ptr().write_volatile(Direccion::nueva(MIO, [0; 4]));
+            red(ATA, [s as usize, yo.as_ptr() as usize, 16, 0, 0]);
+            ella.as_mut_ptr().write_volatile(Direccion::nueva(PUERTO, direccion(ip)));
+            if llama(CONNECT, s as usize, ella.as_ptr() as usize, 16, 0) < 0 {
                 salir(SIN_CONEXION)
             }
             Conexion(s as usize)
@@ -75,16 +112,9 @@ impl Conexion {
     /// Si a la caja le quitan la corriente no se despide: la conexión parecería viva para siempre y las teclas se perderían.
     /// Con esto el núcleo le pregunta cada pocos segundos y, si no contesta, la da por cortada en unos 10.
     fn vigila(&self) {
-        const PON: usize = 14;
         const TCP: usize = 6;
-        static AJUSTES: [(usize, usize, u32); 5] = [(0xffff, 8, 1), (TCP, 4, 4), (TCP, 5, 2), (TCP, 6, 3), (TCP, 18, 6000)];
-        for (nivel, cual, cuanto) in &AJUSTES {
-            // se escribe a mano: el compilador no sabe que el núcleo lee esta lista
-            let mut datos = core::mem::MaybeUninit::<[usize; 5]>::uninit();
-            unsafe {
-                datos.as_mut_ptr().write_volatile([self.0, *nivel, *cual, &raw const *cuanto as usize, 4]);
-                llama(RED, PON, datos.as_ptr() as usize, 0, 0);
-            }
+        for (nivel, cual, cuanto) in [(0xffff, 8, 1), (TCP, 4, 4), (TCP, 5, 2), (TCP, 6, 3), (TCP, 18, 6000)] {
+            ajusta(self.0, nivel, cual, &[cuanto]);
         }
     }
 

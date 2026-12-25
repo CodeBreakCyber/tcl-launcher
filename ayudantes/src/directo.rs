@@ -26,7 +26,18 @@ pub const POLL: usize = 4188;
 pub unsafe fn llama(n: usize, a: usize, b: usize, c: usize, d: usize) -> isize {
     let (r, error): (isize, usize);
     asm!(
+        // el núcleo no devuelve $1, hi ni lo como estaban, y el compilador a veces guarda algo ahí: se conservan a mano
+        ".set push",
+        ".set noat",
+        "move $16, $1",
+        "mfhi $17",
+        "mflo $18",
         "syscall",
+        "mtlo $18",
+        "mthi $17",
+        "move $1, $16",
+        ".set pop",
+        out("$16") _, out("$17") _, out("$18") _,
         inlateout("$2") n as isize => r,
         in("$4") a, in("$5") b, in("$6") c,
         inlateout("$7") d => error,

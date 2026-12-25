@@ -1,6 +1,7 @@
 #!/bin/sh
 # Apps de la TV Box: yt.sh abre youtube|internet|netflix (youtube = SmartTube, sin anuncios), yt.sh fuera. La caja solo atiende a un aparato a la vez.
 # La app se abre siempre desde cero y se cierra al salir: si queda viva, YouTube se cierra solo al volver (24-12).
+# TRABADA = la caja acepta la conexion pero no contesta en 10 s (142 = se acabo el tiempo).
 # LISTO = ya se puede pasar al HDMI; FALLO = la app se cierra sola al abrirla; SALIO = se cerro la app y hay que volver al menu.
 D=/OAD/indice; IP=`cat $D/caja.ip 2>/dev/null`; [ -n "$IP" ] || { echo 2 >/tmp/caja.fin; exit 2; } # caja.ip: la direccion de la TV Box; sin ella no hay nada que abrir
 ST=org.smarttube.stable; S=$ST/com.liskovsoft.smartyoutubetv2.tv.ui.main.SplashActivity
@@ -22,10 +23,10 @@ Y=`ifconfig wlan0 | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p'`; U="nohup sh /dat
 killall caja 2>/dev/null
 [ "$1" = abre ] && echo $P >/tmp/caja.app
 case "$1" in
-abre) i=0; N=4; [ `cut -d. -f1 /proc/uptime` -lt 90 ] && N=25; while [ $i -lt $N ]; do i=$((i+1))
+abre) i=0; T=0; N=4; [ `cut -d. -f1 /proc/uptime` -lt 90 ] && N=25; while [ $i -lt $N ]; do i=$((i+1))
  $D/caja $IP "$U P=$P; v(){ dumpsys window | grep mCurrentFocus | grep -q \$P; }; a(){ { ps; ps -A; } 2>/dev/null | grep -q \$P; }; input keyevent 224; $E for k in 1 2; do v || { am force-stop \$P; am start $A; }; n=0; until v; do n=\$((n+1)); [ \$n -gt 20 ] && break; [ \$n -gt 5 ] && ! a && break; sleep 0.4; done; sleep 1; v && break; done; v || a || { am force-stop \$P; echo FALLO; exit; }; echo LISTO; sleep 3; while v; do sleep 2; done; sleep 1; v && while v; do sleep 2; done; am force-stop \$P; $F echo SALIO" /tmp/caja.tec >/tmp/caja.sal 2>&1; R=$?
- grep -q -e LISTO -e FALLO /tmp/caja.sal && break; sleep 1; done; echo $R >/tmp/caja.fin;;
-mando) $D/caja $IP "$U"'echo LISTO; input keyevent 224; while :; do sleep 600; done' /tmp/caja.tec >/tmp/caja.sal 2>&1; echo $? >/tmp/caja.fin;;
+ grep -q -e LISTO -e FALLO /tmp/caja.sal && break; [ $R = 142 ] && { T=$((T+1)); [ $T -ge 2 ] && { echo TRABADA >/tmp/caja.sal; break; }; }; sleep 1; done; echo $R >/tmp/caja.fin;;
+mando) $D/caja $IP "$U"'echo LISTO; input keyevent 224; while :; do sleep 600; done' /tmp/caja.tec >/tmp/caja.sal 2>&1; R=$?; [ $R = 142 ] && ! grep -q LISTO /tmp/caja.sal && echo TRABADA >/tmp/caja.sal; echo $R >/tmp/caja.fin;;
 suelta) ;;
 fuera) X='input keyevent 3; sleep 1; for p in com.google.android.youtube.tv org.smarttube.stable com.netflix.mediaclient '`cat /tmp/caja.app 2>/dev/null`'; do am force-stop $p; done'; [ -e $D/chrome.dormido ] && X="$X; pm disable com.android.chrome"
  $D/caja $IP "$X" >/dev/null 2>&1;;

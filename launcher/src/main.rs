@@ -71,6 +71,8 @@ unsafe fn marca_apagado() {
     unlink(c"/OAD/indice/intento".as_ptr());
     system(c"(P=`pidof autorun`; F=/OAD/indice/apagado.log; echo == >>$F; for i in 1 2 3 4 5 6 7 8 9 10; do echo \"`cut -d' ' -f1 /proc/uptime` `sed 's/.*) //' /proc/$P/stat | cut -c1` `cat /proc/$P/wchan` `pidof MstarLauncher indice dialserver appmgr | tr ' ' ,` `tail -n 1 /tmp/indice.log`\" >>$F; sync; usleep 500000; done) 2>&1 &".as_ptr());
 }
+const TRABADA: &str = "La TV Box no contesta. Desenchúfala 10 segundos y vuelve a probar";
+const APAGADA: &str = "No encuentro la TV Box en el Wi-Fi. Enciéndela y prueba otra vez";
 unsafe fn conecta_caja() {
     unlink(c"/tmp/caja.fin".as_ptr());
     unlink(c"/tmp/caja.sal".as_ptr());
@@ -672,6 +674,8 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
     let (mut pw, mut nw) = (d.wifi, 0);
     let (mut caja, mut tcaja) = (0, 0);
     let (mut control, mut tcon, mut tred) = (false, 0, 0);
+    // la TV encendió en la entrada de la caja y todavía no se sabe si la caja contesta
+    let (mut espera_caja, mut trabada) = (false, false);
     let mut fallos = 0;
     let mut sinred = ms(); // control: se ve la TV Box y las teclas van para ella
                            // caja: 1 abriendo YouTube en la TV Box, 2 a la vista
@@ -680,6 +684,7 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
         fuera = false;
         control = true;
         caja = 3;
+        espera_caja = true;
         tcon = ms();
         abierta = ms().max(1);
         cedida = true;
@@ -923,6 +928,22 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                 }
             }
         }
+        if espera_caja && (caja != 3 || !control) {
+            espera_caja = false
+        } else if espera_caja {
+            // si la caja no contesta, su entrada se ve en negro: se vuelve al menú en vez de dejar la TV así
+            let s = tv::leer(c"/tmp/caja.sal").unwrap_or_default();
+            trabada |= s.starts_with(b"TRABADA");
+            if s.starts_with(b"LISTO") {
+                espera_caja = false
+            } else if ms() > (if trabada { 32000 } else { 45000 }) {
+                espera_caja = false;
+                control = false;
+                aviso = ms().max(1);
+                u.aviso = if trabada { TRABADA } else { APAGADA };
+                hito(c"la caja no contesta, vuelvo al menu", trabada as c_int);
+            }
+        }
         if caja == 1 {
             if u.abre.is_none() {
                 caja = 0;
@@ -944,10 +965,14 @@ unsafe extern "C" fn principal(c: c_int, v: *const *const c_char) -> c_int {
                 hito(c"la caja no abrio la app", ms() - tcaja);
                 u.abre = None;
                 aviso = ms().max(1);
-                u.aviso = if tv::leer(c"/tmp/caja.sal").map_or(false, |b| String::from_utf8_lossy(&b).contains("FALLO")) {
+                let s = tv::leer(c"/tmp/caja.sal").unwrap_or_default();
+                let s = String::from_utf8_lossy(&s);
+                u.aviso = if s.contains("FALLO") {
                     "Esa app se cierra sola en tu TV Box. Prueba a reinstalarla"
+                } else if s.contains("TRABADA") {
+                    TRABADA
                 } else {
-                    "No encuentro la TV Box en el Wi-Fi. Enciéndela y prueba otra vez"
+                    APAGADA
                 };
                 u.todo()
             }
